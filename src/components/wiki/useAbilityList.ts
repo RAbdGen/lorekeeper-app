@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { loadSrdClassesIndex, secondaryAbilities, type PrimaryAbility } from '@/data/classes';
+import { cardAbilities, loadSrdClassesIndex, type PrimaryAbility } from '@/data/classes';
 import { useT } from '@/i18n';
 
 /** "Strength or Dexterity" (Fighter), "Dexterity and Wisdom" (Monk). */
@@ -12,7 +12,7 @@ export function useAbilityList(): (primary: PrimaryAbility) => string {
   );
 }
 
-/** "d12 · Strength, then Constitution and Dexterity": hit die, primary ability, then the next best of the Standard Array. */
+/** "d12 · Strength, then Constitution": hit die, then the abilities of `cardAbilities`. */
 export function useClassCardLine(): (id: string) => string {
   const { t } = useT();
   const abilities = useAbilityList();
@@ -20,8 +20,8 @@ export function useClassCardLine(): (id: string) => string {
     (id) => {
       const c = loadSrdClassesIndex().classes.find((x) => x.id === id);
       if (!c) return '';
-      const secondary = secondaryAbilities(c);
-      const params = { die: c.hitDie, abilities: abilities(c.primaryAbility), secondary: abilities({ abilities: secondary, mode: 'all' }) };
+      const { main, then: secondary } = cardAbilities(c);
+      const params = { die: c.hitDie, abilities: abilities(main), secondary: abilities({ abilities: secondary, mode: 'all' }) };
       return t(secondary.length > 0 ? 'wiki.class.cardLineThen' : 'wiki.class.cardLine', params);
     },
     [t, abilities],
