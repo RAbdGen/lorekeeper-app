@@ -246,10 +246,28 @@ export interface ClassIndexEntry
   sidebars: { id: string; name: LocalizedText }[];
 }
 
-/** The three best scores of the Standard Array, highest first, without the primary ability. */
-export function secondaryAbilities(entry: Pick<ClassIndexEntry, 'primaryAbility' | 'standardArray'>): Ability[] {
-  const best = (Object.keys(entry.standardArray) as Ability[]).sort((a, b) => entry.standardArray[b] - entry.standardArray[a]).slice(0, 3);
-  return best.filter((a) => !entry.primaryAbility.abilities.includes(a));
+/** Our own advice where the rule below says too much, after the testers' feedback. */
+const CARD_ABILITIES: Record<string, { main: PrimaryAbility; then: Ability[] }> = {
+  // Few of its spells call for a roll: Charisma comes after Strength.
+  paladin: { main: { abilities: ['strength'], mode: 'all' }, then: ['charisma', 'constitution'] },
+  rogue: { main: { abilities: ['dexterity'], mode: 'all' }, then: [] },
+  warlock: { main: { abilities: ['charisma'], mode: 'all' }, then: [] },
+  wizard: { main: { abilities: ['intelligence'], mode: 'all' }, then: [] },
+};
+
+/**
+ * The abilities a class card names: two at most, save for the exceptions above. The primary ability of the
+ * SRD, then the next best score of its Standard Array, unless the class already needs two primary abilities.
+ */
+export function cardAbilities(
+  entry: Pick<ClassIndexEntry, 'id' | 'primaryAbility' | 'standardArray'>,
+): { main: PrimaryAbility; then: Ability[] } {
+  const main = entry.primaryAbility;
+  const exception = CARD_ABILITIES[entry.id];
+  if (exception) return exception;
+  if (main.mode === 'all' && main.abilities.length > 1) return { main, then: [] };
+  const rest = (Object.keys(entry.standardArray) as Ability[]).filter((a) => !main.abilities.includes(a));
+  return { main, then: rest.sort((a, b) => entry.standardArray[b] - entry.standardArray[a]).slice(0, 1) };
 }
 
 export interface SrdClassesIndex {

@@ -4,12 +4,12 @@ import { join } from 'node:path';
 
 import { CLASS_IDS, CLASS_SPELLCASTING, CLASS_HIT_DIE, isSkillId, maxSpellSlots, proficiencyBonus, SKILL_IDS } from '../../rules';
 import {
+  cardAbilities,
   loadSrdClass,
   loadSrdClassesIndex,
   loadSrdFeatRules,
   loadSrdFeatText,
   loadSrdSubclassesOf,
-  secondaryAbilities,
   SRD_CLASSES_VERSION,
   type ClassFeature,
   type SrdClass,
@@ -174,11 +174,25 @@ describe.each(classes.map((c) => [c.id, c] as const))('class %s', (id, c) => {
 describe('Standard Array by Class', () => {
   const entry = (id: string) => loadSrdClassesIndex().classes.find((c) => c.id === id)!;
 
-  it('keeps the three best scores that are not already the primary ability', () => {
-    expect(secondaryAbilities(entry('barbarian'))).toEqual(['constitution', 'dexterity']);
-    expect(secondaryAbilities(entry('fighter'))).toEqual(['constitution']);
-    expect(secondaryAbilities(entry('paladin'))).toEqual(['constitution']);
-    expect(secondaryAbilities(entry('wizard'))).toEqual(['wisdom', 'constitution']);
+  it('names the abilities a class card advises, two at most except for the Paladin', () => {
+    const line = (id: string) => {
+      const { main, then } = cardAbilities(entry(id));
+      return [main.abilities.join(main.mode === 'all' ? '+' : '/'), ...then].join(' > ');
+    };
+    expect(Object.fromEntries(CLASS_IDS.map((id) => [id, line(id)]))).toEqual({
+      barbarian: 'strength > constitution',
+      bard: 'charisma > dexterity',
+      cleric: 'wisdom > strength',
+      druid: 'wisdom > constitution',
+      fighter: 'strength/dexterity > constitution',
+      monk: 'dexterity+wisdom',
+      paladin: 'strength > charisma > constitution',
+      ranger: 'dexterity+wisdom',
+      rogue: 'dexterity',
+      sorcerer: 'charisma > constitution',
+      warlock: 'charisma',
+      wizard: 'intelligence',
+    });
   });
 
   it('is a permutation of 15, 14, 13, 12, 10, 8 for every class', () => {
