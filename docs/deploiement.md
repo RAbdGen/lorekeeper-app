@@ -15,8 +15,9 @@ Sans le secret `EXPO_TOKEN` ou sans `projectId` dans `app.json`, les deux workfl
 
 - **OTA suffisante** : TypeScript, textes, styles, données, migrations SQLite, numéro de `version`.
 - **Nouvel APK** : module natif, version d'Expo, plugin, icône, permission.
+- **Piège** : `.gitignore` et les `scripts` de `package.json` entrent aussi dans l'empreinte. Les modifier coupe les mises à jour des APK déjà installés : à faire seulement avec un nouvel APK. Pour ignorer un fichier local, utiliser `.git/info/exclude`.
 
-Pour savoir si un changement touche l'empreinte, comparer avant et après :
+Avant chaque publication sur `beta`, vérifier sur le commit final que l'empreinte est celle de l'APK distribué (`ea8ea2d3bc9e2b04949eb8bcb5eff33450d67614` pour la v0.1.0) :
 
 ```bash
 npx expo-updates runtimeversion:resolve --platform android

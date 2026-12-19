@@ -45,7 +45,6 @@ example
 # Claude Code (local)
 .claude/skills/
 .claude/settings.local.json
-.claude/worktrees/
 
 # SRD build: downloaded PDFs and extracted layout
 scripts/srd/.cache/
