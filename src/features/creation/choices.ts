@@ -18,6 +18,8 @@ export interface GuidedChoices {
   alignment: Alignment | null;
   /** 2024: the skill that the species lets pick (Elf: Keen Senses, Human: Skillful), see `speciesSkillChoice`. */
   speciesSkill: SkillId | null;
+  /** 2014: the skills the race lets pick (Half-Elf: two of any), see `raceSkillSpec`. Optional in a stored draft (older ones have none). */
+  raceSkills: SkillId[];
   /** Skills picked from the list of the class (the first class). */
   classSkills: SkillId[];
   /** Level 1+ class choices by feature id (`divine-order`, `fighting-style`, `eldritch-invocations`): see `classChoiceSpecs`. */
@@ -82,6 +84,7 @@ export function emptyChoices(): GuidedChoices {
     background: null,
     alignment: null,
     speciesSkill: null,
+    raceSkills: [],
     classSkills: [],
     classOptions: {},
     backgroundTool: '',
@@ -115,14 +118,14 @@ export function isPristine(c: GuidedChoices): boolean {
   );
 }
 
-/** Another species forgets the option of the previous one, and the increases picked for it. */
+/** Another species forgets the option of the previous one, and the increases and skills picked for it. */
 export function chooseSpecies(c: GuidedChoices, ref: string, label: string): GuidedChoices {
-  return c.species?.ref === ref ? c : { ...c, species: { ref, optionRef: null, label }, raceBonus: {}, speciesSkill: null };
+  return c.species?.ref === ref ? c : { ...c, species: { ref, optionRef: null, label }, raceBonus: {}, speciesSkill: null, raceSkills: [] };
 }
 
 export function chooseSpeciesOption(c: GuidedChoices, ref: string, optionRef: string, label: string): GuidedChoices {
   const same = c.species?.ref === ref && c.species.optionRef === optionRef;
-  return { ...c, species: { ref, optionRef, label }, raceBonus: same ? c.raceBonus : {}, speciesSkill: c.species?.ref === ref ? c.speciesSkill : null };
+  return { ...c, species: { ref, optionRef, label }, raceBonus: same ? c.raceBonus : {}, speciesSkill: c.species?.ref === ref ? c.speciesSkill : null, raceSkills: c.species?.ref === ref ? c.raceSkills : [] };
 }
 
 export function chooseBackground(c: GuidedChoices, ref: string, label: string): GuidedChoices {

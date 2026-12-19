@@ -62,7 +62,7 @@ describe('2014 steps', () => {
   it('walk a level 1 character to the recap, with the steps that have 2014 data', () => {
     const c = dwarfCleric();
     expect(visibleSteps(ctx(c), stepsWritten('2014'))).toEqual([
-      'species', 'class', 'classChoices', 'subclass', 'abilities', 'raceBonuses', 'background', 'spells', 'persona', 'recap',
+      'species', 'class', 'subclass', 'background', 'classChoices', 'abilities', 'raceBonuses', 'spells', 'persona', 'recap',
     ]);
     // Nothing is asked that the character cannot use: no 2024 step, and nothing the data does not have.
     expect(stepsWritten('2014').has('equipment')).toBe(false);
@@ -245,7 +245,7 @@ describe('deriveCharacter in 2014', () => {
       speed: '9',
     });
     expect(Object.entries(draft.savingThrows).flatMap(([a, s]) => (s.proficient ? [a] : []))).toEqual(['intelligence', 'wisdom']);
-    expect(Object.entries(draft.skills).flatMap(([k, s]) => (s.rank > 0 ? [k] : [])).sort()).toEqual(['arcana', 'insight', 'investigation', 'religion']);
+    expect(Object.entries(draft.skills).flatMap(([k, s]) => (s.rank > 0 ? [k] : [])).sort()).toEqual(['arcana', 'insight', 'investigation', 'perception', 'religion']); // Perception: the elf's Keen Senses
     expect(deriveSpells(c).map((s) => s.status)).toEqual(['known', 'known', 'known', 'known', 'known', 'known', 'known', 'known', 'known']);
     expect(deriveSpells(c).map((s) => s.slug).slice(0, 4)).toEqual(['srd51-fire-bolt', 'srd51-light', 'srd51-mage-hand', 'srd51-burning-hands']);
     // No subclass at level 1 for a 2014 Wizard: the step is not asked.

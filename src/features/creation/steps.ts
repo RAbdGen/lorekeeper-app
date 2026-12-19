@@ -20,7 +20,9 @@ import {
   primaryClass,
   spellCountsFor,
   speciesSkillChoice,
+  raceSkillSpec,
 } from './classData';
+import type { GuidedChoices } from './choices';
 import type { StepContext, StepId } from './plan';
 import { raceBonusSpec, raceBonuses, validRaceBonus } from './raceBonuses';
 import { backgroundPackages, classPackages, pickedPackage } from './startingEquipment';
@@ -31,6 +33,7 @@ export const STEP_ERRORS = [
   'raceRequired',
   'optionRequired',
   'speciesSkillRequired',
+  'raceSkillsIncomplete',
   'backgroundRequired',
   'nameRequired',
   'classRequired',
@@ -112,6 +115,8 @@ const CLASS_STEPS = {
       const { classSkills, classOptions } = ctx.choices;
       if (classSkills.length !== classSkillChoice(ctx.edition, chosen.classId).count) errors.push('skillsIncomplete');
       else if (classSkills.some((s) => originSkills(ctx).includes(s))) errors.push('skillOverlap');
+      // 2014: the skills the race lets pick (Half-Elf) are asked on this step, once the race and the background are known.
+      if (ctx.choices.raceSkills.length !== raceSkillSpec(ctx).pick) errors.push('raceSkillsIncomplete');
       const specs = classChoiceSpecs(chosen.classId, chosen.level, ctx.edition);
       if (specs.some((s) => (classOptions[s.id]?.length ?? 0) !== Math.min(s.count, s.options.length))) errors.push('classOptionRequired');
       return errors;
@@ -125,7 +130,8 @@ const CLASS_STEPS = {
           return option ? [localized(option.name, locale)] : [];
         }),
       );
-      return line(names(ctx.choices.classSkills, (s) => t(`skill.${s}`)), picked.join(', ') || null);
+      const skill = (s: GuidedChoices['classSkills'][number]) => t(`skill.${s}`);
+      return line(names(ctx.choices.raceSkills, skill), names(ctx.choices.classSkills, skill), picked.join(', ') || null);
     },
   },
   subclass: {
@@ -241,7 +247,11 @@ export const STEP_LOGIC = {
       return errors;
     },
     summary: (ctx, { t, locale }) =>
-      line(filled(resolveSpecies(ctx.lookup, speciesFields(ctx), locale).label), ctx.choices.speciesSkill && t(`skill.${ctx.choices.speciesSkill}`)),
+      line(
+        filled(resolveSpecies(ctx.lookup, speciesFields(ctx), locale).label),
+        ctx.choices.speciesSkill && t(`skill.${ctx.choices.speciesSkill}`),
+        names(raceSkillSpec(ctx).fixed, (s) => t(`skill.${s}`)),
+      ),
   },
   background: {
     errors: ({ choices }) => (choices.background === null ? ['backgroundRequired'] : []),

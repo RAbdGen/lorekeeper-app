@@ -1,7 +1,7 @@
 import { createCharacterDraft, getCharacterDraft, listCharacterDrafts } from '../../../db/characterDrafts';
 import { migrateDatabase } from '../../../db/migrate';
 import { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
-import { chooseBackground, emptyChoices } from '../choices';
+import { chooseBackground, chooseSpecies, emptyChoices } from '../choices';
 import { DRAFT_VERSION, serializeChoices } from '../draftJson';
 import { listDrafts, loadDraft, saveDraft, startDraft } from '../drafts';
 import { GUIDED_CREATION_ENABLED, newCharacterRoute } from '../flags';
@@ -25,12 +25,13 @@ describe('drafts', () => {
   it('start, save, resume', async () => {
     const id = await startDraft(db, '2014');
     expect(await getCharacterDraft(db, id)).toMatchObject({ mode: 'guided', edition: '2014', step: 'species', draftVersion: DRAFT_VERSION });
-    const choices = chooseBackground(named('Testeur'), 'srd:2014:acolyte', 'Acolyte');
-    await saveDraft(db, id, { step: 'persona', choices });
+    // The race is chosen, the class is the step reached: nothing before it is left undone.
+    const choices = chooseBackground(chooseSpecies(named('Testeur'), 'srd:2014:human', 'Humain'), 'srd:2014:acolyte', 'Acolyte');
+    await saveDraft(db, id, { step: 'class', choices });
     const found = await loadDraft(db, id);
     expect(found).toMatchObject({
       status: 'ready',
-      draft: { id, edition: '2014', step: 'persona', choices: { name: 'Testeur', background: { ref: 'srd:2014:acolyte', label: 'Acolyte' } } },
+      draft: { id, edition: '2014', step: 'class', choices: { name: 'Testeur', background: { ref: 'srd:2014:acolyte', label: 'Acolyte' } } },
     });
     expect(await loadDraft(db, id + 1)).toBeNull();
   });

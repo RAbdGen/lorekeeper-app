@@ -10,6 +10,7 @@ const full = (): GuidedChoices => ({
   background: { ref: null, label: 'Historique supprimé' },
   alignment: 'neutral-good',
   speciesSkill: 'perception',
+  raceSkills: ['arcana', 'history'],
   classSkills: ['arcana', 'history'],
   classOptions: { 'divine-order': ['protector'], 'eldritch-invocations': ['armor-of-shadows', 'eldritch-mind'] },
   backgroundTool: 'Jeu de dés',
@@ -77,6 +78,8 @@ describe('stored choices', () => {
     ['a missing key', (c) => delete c.backstory],
     ['an unknown species skill', (c) => (c.speciesSkill = 'juggling')],
     ['a species skill as a list', (c) => (c.speciesSkill = ['arcana'])],
+    ['an unknown race skill', (c) => (c.raceSkills = ['juggling'])],
+    ['a race skill listed twice', (c) => (c.raceSkills = ['arcana', 'arcana'])],
     ['an unknown class skill', (c) => (c.classSkills = ['arcana', 'juggling'])],
     ['a skill twice', (c) => (c.classSkills = ['arcana', 'arcana'])],
     ['skills as a text', (c) => (c.classSkills = 'arcana')],
@@ -148,13 +151,13 @@ describe('isPristine', () => {
 describe('drafts written before the class steps', () => {
   const oldJson = () => {
     const raw = JSON.parse(serializeChoices(full()));
-    for (const key of ['speciesSkill', 'classSkills', 'classOptions', 'backgroundTool', 'languages', 'abilityMethod', 'abilityScores', 'boost', 'cantrips', 'spells', 'equipment']) delete raw[key];
+    for (const key of ['speciesSkill', 'raceSkills', 'classSkills', 'classOptions', 'backgroundTool', 'languages', 'abilityMethod', 'abilityScores', 'boost', 'cantrips', 'spells', 'equipment']) delete raw[key];
     return JSON.stringify(raw);
   };
 
   it('are still read, the new choices empty', () => {
     const back = parseChoices(DRAFT_VERSION, oldJson());
-    expect(back).toMatchObject({ name: 'Testeuse « é » 🜁', speciesSkill: null, classSkills: [], classOptions: {}, backgroundTool: '', languages: [], abilityMethod: null, boost: null, cantrips: [], spells: [], equipment: { class: null, background: null } });
+    expect(back).toMatchObject({ name: 'Testeuse « é » 🜁', speciesSkill: null, raceSkills: [], classSkills: [], classOptions: {}, backgroundTool: '', languages: [], abilityMethod: null, boost: null, cantrips: [], spells: [], equipment: { class: null, background: null } });
     expect(back.abilityScores).toEqual(emptyChoices().abilityScores);
     expect(back.classes.map((r) => r.classId)).toEqual(['wizard', 'fighter']);
     expect(DRAFT_VERSION).toBe(1);

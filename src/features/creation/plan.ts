@@ -84,11 +84,12 @@ function raceGivesBonuses({ choices: { species }, lookup }: StepContext): boolea
 export const STEP_PLANS: Readonly<Record<CharacterEdition, readonly PlannedStep[]>> = {
   '2024': [
     { id: 'class' },
-    { id: 'classChoices', applies: hasClass },
     { id: 'subclass', applies: hasSubclass },
     { id: 'background' },
     { id: 'featAndTool', applies: backgroundGives((b) => b.feat !== null || b.tools.length > 0) },
     { id: 'species' },
+    // After the background and the species: they give skills that the class must not offer again.
+    { id: 'classChoices', applies: hasClass },
     { id: 'languages' },
     { id: 'equipment', applies: (ctx) => hasClass(ctx) && ctx.choices.background !== null },
     { id: 'abilities' },
@@ -101,11 +102,12 @@ export const STEP_PLANS: Readonly<Record<CharacterEdition, readonly PlannedStep[
   '2014': [
     { id: 'species' },
     { id: 'class' },
-    { id: 'classChoices', applies: hasClass },
     { id: 'subclass', applies: hasSubclass },
+    { id: 'background' },
+    // After the race and the background: they give skills (and the Half-Elf picks two) that the class must not offer again.
+    { id: 'classChoices', applies: hasClass },
     { id: 'abilities' },
     { id: 'raceBonuses', applies: raceGivesBonuses },
-    { id: 'background' },
     { id: 'languagesAndTools' },
     { id: 'equipment' },
     { id: 'spells', applies: hasSpells },

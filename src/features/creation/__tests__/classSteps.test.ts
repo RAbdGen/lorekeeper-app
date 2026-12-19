@@ -71,7 +71,7 @@ describe('steps written', () => {
 
   it('walks a Wizard to the recap, in the order of the rules', () => {
     expect(visibleSteps(ctx(wizard()), stepsWritten('2024'))).toEqual([
-      'class', 'classChoices', 'background', 'featAndTool', 'species', 'languages', 'equipment', 'abilities', 'boosts', 'alignment', 'spells', 'identity', 'recap',
+      'class', 'background', 'featAndTool', 'species', 'classChoices', 'languages', 'equipment', 'abilities', 'boosts', 'alignment', 'spells', 'identity', 'recap',
     ]);
     // A Fighter casts nothing; a level 3 one has its subclass step.
     expect(visibleSteps(ctx(fighter()), stepsWritten('2024'))).not.toContain('spells');
@@ -262,7 +262,7 @@ describe('the skill of the species', () => {
     expect(skills({ ...wizard(), speciesSkill: 'perception' })).toEqual(['arcana', 'history', 'investigation', 'medicine', 'perception']);
   });
 
-  it('is forgotten when the species changes, or when another source gives the same skill', () => {
+  it('is forgotten when the species changes, or when the background gives the same skill; the class never takes it away', () => {
     expect(chooseSpecies(elf('survival'), 'srd:2024:human', 'Humain').speciesSkill).toBeNull();
     expect(chooseSpecies(elf('survival'), 'srd:2024:elf', 'Elfe').speciesSkill).toBe('survival');
     expect(reconciled(elf('survival')).speciesSkill).toBe('survival');
@@ -271,7 +271,10 @@ describe('the skill of the species', () => {
     // Sage trains Arcana and History; the Wizard picks Investigation and Medicine.
     const human = (skill: GuidedChoices['speciesSkill']) => ({ ...wizard(), speciesSkill: skill });
     expect(reconciled(human('arcana')).speciesSkill).toBeNull();
-    expect(reconciled(human('investigation')).speciesSkill).toBeNull();
+    // The species is chosen before the class: its pick stays and the class step tells the overlap.
+    expect(reconciled(human('investigation')).speciesSkill).toBe('investigation');
+    expect(reconciled(human('investigation')).classSkills).toEqual(['investigation', 'medicine']);
+    expect(errors('classChoices', human('investigation'))).toEqual(['skillOverlap']);
     expect(reconciled(human('stealth')).speciesSkill).toBe('stealth');
   });
 

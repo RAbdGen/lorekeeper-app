@@ -9,7 +9,9 @@ import { useClassCardLine } from '@/components/wiki';
 import { indexKey } from '@/data/officialIndex';
 import {
   GUIDED_MAX_LEVEL,
+  backgroundSkills,
   originSkills,
+  raceSkillSpec,
   chooseClass,
   chooseSubclass,
   classChoiceSpecs,
@@ -23,6 +25,7 @@ import { localized, subclassEntries } from '@/features/origins';
 import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
+import { SKILL_IDS } from '@/rules';
 import { spacing } from '@/theme';
 import { OriginChoices } from './OriginChoices';
 import { Heading, Intro } from './parts';
@@ -118,14 +121,35 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
   const chosen = primaryClass(ctx.choices);
   if (!chosen) return null;
   const skills = classSkillChoice(ctx.edition, chosen.classId);
-  const { classSkills, classOptions } = ctx.choices;
+  const { classSkills, classOptions, raceSkills } = ctx.choices;
   const granted = originSkills(ctx);
+  const race = raceSkillSpec(ctx);
+  // The skills of the race are asked here too (2014 Half-Elf), from all skills but those the background or the class already have.
+  const raceOffered = SKILL_IDS.filter((s) => (!backgroundSkills(ctx).includes(s) && !classSkills.includes(s)) || raceSkills.includes(s));
   // A skill taken twice (the background changed afterwards) stays visible, so that it can be given up.
   const offered = skills.from.filter((s) => !granted.includes(s) || classSkills.includes(s));
   const specs = classChoiceSpecs(chosen.classId, chosen.level, ctx.edition);
   return (
     <>
       <Intro text={t('creation.guide.classChoices.intro')} />
+      {race.pick > 0 ? (
+        <>
+          <Heading>{t('creation.guide.classChoices.raceSkillsTitle')}</Heading>
+          <Text variant="small" color="textMuted">
+            {t('creation.guide.classChoices.raceSkillsCount', { picked: raceSkills.length, count: race.pick })}
+          </Text>
+          <View style={styles.chips} accessibilityLabel={t('creation.guide.classChoices.raceSkillsTitle')}>
+            {raceOffered.map((skill) => (
+              <Chip
+                key={skill}
+                label={t(`skill.${skill}`)}
+                selected={raceSkills.includes(skill)}
+                onPress={() => update((c) => ({ ...c, raceSkills: toggled(c.raceSkills, skill, race.pick) }))}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
       <Heading>{t('creation.guide.classChoices.skillsTitle')}</Heading>
       <Text variant="small" color="textMuted">
         {t('creation.guide.classChoices.skillsCount', { picked: classSkills.length, count: skills.count })}
