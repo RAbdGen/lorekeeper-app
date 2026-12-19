@@ -17,7 +17,7 @@ import {
   useSummaryLines,
 } from '@/components/origins';
 import { Text } from '@/components/ui';
-import { useAbilityList } from '@/components/wiki';
+import { FeatureDrawer, useAbilityList } from '@/components/wiki';
 import { loadSrdClass, type SrdClass } from '@/data/classes';
 import { filterOriginEntries, localized, otherLocale, subclassEntries, type OriginEntry } from '@/features/origins';
 import { classFeaturesByLevel } from '@/features/wiki';
@@ -144,12 +144,12 @@ function ClassPage({ classId }: { classId: SrdClass['id'] }) {
                 );
               }
               return (
-                <View key={feature.id} style={detailStyles.stack}>
-                  <TraitBlock name={label} text={localized(feature.text, locale)} />
+                <FeatureDrawer key={feature.id} title={label}>
+                  <Markup text={localized(feature.text, locale)} />
                   {feature.options?.list.map((option) => (
                     <TraitBlock key={option.id} name={localized(option.name, locale)} text={localized(option.text, locale)} />
                   ))}
-                </View>
+                </FeatureDrawer>
               );
             })}
             {group.subclassFeature ? (
