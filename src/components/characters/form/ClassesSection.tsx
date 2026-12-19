@@ -19,9 +19,10 @@ import {
   type CharacterDraft,
 } from '@/features/characters';
 import { resolveSubclass } from '@/features/origins';
+import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
-import { CLASS_IDS, MAX_CHARACTER_LEVEL, type ClassId } from '@/rules';
+import { MAX_CHARACTER_LEVEL, type ClassId } from '@/rules';
 
 import { Stepper } from '../ActionSheets';
 import { Hint, RemoveButton } from './parts';
@@ -50,9 +51,10 @@ export function ClassesSection({ draft, update, errorText, lookup, request }: Se
       level: Number.isNaN(level) ? undefined : level,
     });
   };
+  const classIds = useClassIds();
   const classOptions = useMemo<SheetOption<ClassId>[]>(
-    () => CLASS_IDS.map((value) => ({ value, label: t(`class.${value}`) })),
-    [t],
+    () => classIds.map((value) => ({ value, label: t(`class.${value}`) })),
+    [t, classIds],
   );
   const patchClass = (key: string, change: Partial<CharacterDraft['classes'][number]>) =>
     update((d) => ({ ...d, classes: d.classes.map((c) => (c.key === key ? { ...c, ...change } : c)) }));

@@ -31,11 +31,12 @@ import {
   type SpellFilters,
   type SpellListItem,
 } from '@/features/spells';
+import { useClassIds } from '@/hooks/useClassIds';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useGrimoireEdition } from '@/hooks/useGrimoireEdition';
 import { useSpellEntries } from '@/hooks/useSpellEntries';
 import { useLocale, useT } from '@/i18n';
-import { CLASS_IDS, type ClassId } from '@/rules/classes';
+import type { ClassId } from '@/rules/classes';
 import { colors, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
 const SEARCH_DEBOUNCE_MS = 150;
@@ -91,9 +92,10 @@ export default function GrimoireScreen() {
     () => SPELL_SCHOOLS.map((value) => ({ value, label: t(`school.${value}`), color: schoolColors[value] })),
     [t],
   );
+  const classIds = useClassIds();
   const classOptions = useMemo<SheetOption<ClassId>[]>(
-    () => CLASS_IDS.map((value) => ({ value, label: t(`class.${value}`) })),
-    [t],
+    () => classIds.map((value) => ({ value, label: t(`class.${value}`) })),
+    [t, classIds],
   );
 
   const renderItem = useCallback(

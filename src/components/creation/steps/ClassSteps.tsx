@@ -20,9 +20,9 @@ import {
   toggled,
 } from '@/features/creation';
 import { localized, subclassEntries } from '@/features/origins';
+import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
-import { CLASS_IDS } from '@/rules';
 import { spacing } from '@/theme';
 import { OriginChoices } from './OriginChoices';
 import { Heading, Intro } from './parts';
@@ -37,7 +37,7 @@ export function ClassStep({ ctx, update }: StepProps) {
   const abilities = useAbilityList();
   const chosen = primaryClass(ctx.choices);
   const level = ctx.choices.classes[0].level;
-  const ordered = useMemo(() => [...CLASS_IDS].sort((a, b) => t(`class.${a}`).localeCompare(t(`class.${b}`), locale)), [t, locale]);
+  const ordered = useClassIds();
   const levels = Array.from({ length: GUIDED_MAX_LEVEL }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
   // 2014: level 1, and the wiki and the digests are the 2024 ones (there is no 2014 class text in the data).
   const is2014 = ctx.edition === '2014';
