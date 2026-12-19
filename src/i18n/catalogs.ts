@@ -25,6 +25,7 @@ import { enImport, frImport, type ImportCatalog } from './importCatalogs';
 import { enOrigins, frOrigins, type OriginCatalogText } from './originCatalogs';
 import { enPlay, frPlay, type PlayCatalogText } from './playCatalogs';
 import { enTheme, frTheme, type ThemeCatalogText } from './themeCatalogs';
+import { enUpdates, frUpdates, type UpdateCatalogText } from './updateCatalogs';
 import { enWiki, frWiki, type WikiCatalogText } from './wikiCatalogs';
 
 export interface Catalog
@@ -35,6 +36,7 @@ export interface Catalog
     OriginCatalogText,
     PlayCatalogText,
     ThemeCatalogText,
+    UpdateCatalogText,
     WikiCatalogText {
   app: { name: string };
   tabs: { characters: string; grimoire: string; wiki: string; settings: string };
@@ -149,6 +151,7 @@ export const en: Catalog = {
   ...enBackup,
   ...enPlay,
   ...enTheme,
+  ...enUpdates,
   ...enWiki,
   grimoire: {
     title: 'Grimoire',
@@ -290,6 +293,7 @@ export const fr: Catalog = {
   ...frBackup,
   ...frPlay,
   ...frTheme,
+  ...frUpdates,
   ...frWiki,
   grimoire: {
     title: 'Grimoire',

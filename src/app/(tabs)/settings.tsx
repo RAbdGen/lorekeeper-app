@@ -1,12 +1,14 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
+import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackupSettingsCard } from '@/components/backup';
 import { Icon, PressableScale, Text } from '@/components/ui';
+import { ChangelogSheet } from '@/components/updates';
 import {
   SRD51_ATTRIBUTION,
   SRD51_ATTRIBUTION_FR,
@@ -17,6 +19,7 @@ import {
   SRD_LICENSE_URL,
   SRD_SOURCE_URL,
 } from '@/data/attribution';
+import { CHANGELOG } from '@/data/changelog';
 import { getSchemaVersion } from '@/db';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
@@ -31,6 +34,7 @@ export default function SettingsScreen() {
   const { locale, preference, setPreference } = useLocale();
   const [playEffects, setPlayEffects] = usePlayEffects();
   const insets = useSafeAreaInsets();
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [schemaVersion, setSchemaVersion] = useState<number | null>(null);
 
   useEffect(() => {
@@ -151,6 +155,22 @@ export default function SettingsScreen() {
         <Text variant="headline" accessibilityRole="header">
           {t('settings.aboutSection')}
         </Text>
+        <PressableScale
+          onPress={() => setChangelogOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('updates.whatsNew')}
+          accessibilityHint={t('updates.settingsHint')}
+          pressedScale={0.985}
+          style={[styles.card, styles.navCard]}
+        >
+          <View style={styles.navText}>
+            <Text variant="bodyStrong">{t('updates.whatsNew')}</Text>
+            <Text variant="small" color="textMuted">
+              {t('updates.settingsHint')}
+            </Text>
+          </View>
+          <Icon name="chevron-right" color={colors.textMuted} size={20} />
+        </PressableScale>
         <View style={styles.card}>
           <Text variant="bodyStrong">{t('settings.srdTitle')}</Text>
           <Text variant="small" color="textMuted" style={styles.attribution} selectable>
@@ -183,10 +203,18 @@ export default function SettingsScreen() {
         <Text variant="caption" color="textFaint">
           {t('settings.appVersion', { version: Constants.expoConfig?.version ?? '' })}
         </Text>
+        {Updates.createdAt ? (
+          <Text variant="caption" color="textFaint">
+            {t('updates.publishedAt', {
+              date: Updates.createdAt.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+            })}
+          </Text>
+        ) : null}
         <Text variant="caption" color="textFaint">
           {schemaLabel}
         </Text>
       </View>
+      <ChangelogSheet visible={changelogOpen} entries={CHANGELOG} onClose={() => setChangelogOpen(false)} />
     </ScrollView>
   );
 }

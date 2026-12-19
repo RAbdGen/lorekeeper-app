@@ -1,7 +1,8 @@
-import { Tabs } from 'expo-router/js-tabs';
+import { BottomTabBar, Tabs } from 'expo-router/js-tabs';
 import { StyleSheet } from 'react-native';
 
 import { Icon } from '@/components/ui';
+import { UpdateNotice } from '@/components/updates';
 import { useT } from '@/i18n';
 import { colors, fontFamilies, spacing } from '@/theme';
 
@@ -13,6 +14,12 @@ export default function TabsLayout() {
   const { t } = useT();
   return (
     <Tabs
+      tabBar={(props) => (
+        <>
+          <UpdateNotice />
+          <BottomTabBar {...props} />
+        </>
+      )}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.background },
