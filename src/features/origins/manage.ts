@@ -20,7 +20,7 @@ export interface CustomSpeciesGroup {
 export interface CustomOriginGroups {
   species: CustomSpeciesGroup[];
   backgrounds: CustomOrigin[];
-  /** In the order of the classes, without the empty ones. */
+  /** In the order of `classIds`, without the empty ones. */
   subclasses: { classId: ClassId; items: CustomOrigin[] }[];
   /** Options found (a species listed only for its options does not count). */
   count: number;
@@ -31,7 +31,7 @@ export interface CustomOriginGroups {
  * they have some), backgrounds, subclasses by class, each sorted by name in the current language. The
  * search matches the names in both languages; a species that matches keeps all its options.
  */
-export function customOriginGroups(lookup: OriginLookup, locale: Locale, query: string): CustomOriginGroups {
+export function customOriginGroups(lookup: OriginLookup, locale: Locale, query: string, classIds: readonly ClassId[] = CLASS_IDS): CustomOriginGroups {
   const tokens = searchTokens(query);
   const matches = (names: readonly string[]) =>
     names.some((name) => {
@@ -64,7 +64,7 @@ export function customOriginGroups(lookup: OriginLookup, locale: Locale, query: 
     });
 
   const backgrounds = sortByName(ofKind('background').filter(matchesOrigin));
-  const subclasses = CLASS_IDS.flatMap((classId) => {
+  const subclasses = classIds.flatMap((classId) => {
     const items = sortByName(ofKind('subclass').filter((o) => o.classId === classId && matchesOrigin(o)));
     return items.length > 0 ? [{ classId, items }] : [];
   });

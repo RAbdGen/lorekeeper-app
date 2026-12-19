@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { DigestCard, Markup, OptionChoice } from '@/components/origins';
 import { Chip } from '@/components/spells';
 import { PressableScale, Segmented, Text } from '@/components/ui';
-import { useAbilityList } from '@/components/wiki';
+import { useClassCardLine } from '@/components/wiki';
 import { indexKey } from '@/data/officialIndex';
 import {
   GUIDED_MAX_LEVEL,
@@ -22,9 +22,10 @@ import {
   toggled,
 } from '@/features/creation';
 import { localized, subclassEntries } from '@/features/origins';
+import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
-import { CLASS_IDS, SKILL_IDS } from '@/rules';
+import { SKILL_IDS } from '@/rules';
 import { spacing } from '@/theme';
 import { OriginChoices } from './OriginChoices';
 import { Heading, Intro } from './parts';
@@ -36,10 +37,10 @@ export function ClassStep({ ctx, update }: StepProps) {
   const { locale } = useLocale();
   const router = useRouter();
   const guard = useNavigationGuard();
-  const abilities = useAbilityList();
+  const cardLine = useClassCardLine();
   const chosen = primaryClass(ctx.choices);
   const level = ctx.choices.classes[0].level;
-  const ordered = useMemo(() => [...CLASS_IDS].sort((a, b) => t(`class.${a}`).localeCompare(t(`class.${b}`), locale)), [t, locale]);
+  const ordered = useClassIds();
   const levels = Array.from({ length: GUIDED_MAX_LEVEL }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
   // 2014: level 1, and the wiki and the digests are the 2024 ones (there is no 2014 class text in the data).
   const is2014 = ctx.edition === '2014';
@@ -97,7 +98,7 @@ export function ClassStep({ ctx, update }: StepProps) {
               ) : (
                 <>
                   <Text variant="small" color="textMuted">
-                    {t('wiki.class.cardLine', { die: cls.hitDie, abilities: abilities(cls.primaryAbility) })}
+                    {cardLine(id)}
                   </Text>
                   <Text variant="small" color="textFaint">
                     {t('creation.guide.class.saves', { list: cls.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') })}

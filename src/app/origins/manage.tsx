@@ -17,12 +17,13 @@ import {
 } from '@/db';
 import { customOriginGroups, excerpt, otherLocale, speciesEntries } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useClassIds } from '@/hooks/useClassIds';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useLocale, useT } from '@/i18n';
-import { CLASS_IDS, type ClassId } from '@/rules';
+import type { ClassId } from '@/rules';
 import { colors, radii, screenGutter, spacing } from '@/theme';
 
 /** What the creation asks for before the form: the kind, then the class or the species. */
@@ -60,7 +61,8 @@ export default function ManageCustomOriginsScreen() {
     }, [db]),
   );
 
-  const groups = customOriginGroups(lookup, locale, search);
+  const classIds = useClassIds();
+  const groups = customOriginGroups(lookup, locale, search, classIds);
   const empty = lookup.customs.size === 0;
 
   const edit = (origin: CustomOrigin) => guard(() => openCustomForm(router, { kind: origin.kind, id: origin.id, depth: 1 }));
@@ -76,7 +78,7 @@ export default function ManageCustomOriginsScreen() {
     value,
     label: t(`origins.customForm.kind.${value}`),
   }));
-  const classOptions: SheetOption<ClassId>[] = CLASS_IDS.map((value) => ({ value, label: t(`class.${value}`) }));
+  const classOptions: SheetOption<ClassId>[] = classIds.map((value) => ({ value, label: t(`class.${value}`) }));
   const speciesOptions: SheetOption<string>[] = speciesEntries(lookup, locale).map((e) => ({
     value: e.ref,
     label:

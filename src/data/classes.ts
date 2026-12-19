@@ -239,9 +239,17 @@ export interface ClassIndexEntry
     SrdClass,
     'id' | 'edition' | 'name' | 'primaryAbility' | 'hitDie' | 'savingThrows' | 'spellcasting' | 'subclassLevel' | 'subclasses'
   > {
+  /** "Standard Array by Class" of the SRD: where the class puts 15, 14, 13, 12, 10 and 8. */
+  standardArray: Record<Ability, number>;
   features: { id: string; name: LocalizedText; levels: number[]; options: { id: string; name: LocalizedText }[] }[];
   optionLists: { id: string; name: LocalizedText; options: { id: string; name: LocalizedText }[] }[];
   sidebars: { id: string; name: LocalizedText }[];
+}
+
+/** The three best scores of the Standard Array, highest first, without the primary ability. */
+export function secondaryAbilities(entry: Pick<ClassIndexEntry, 'primaryAbility' | 'standardArray'>): Ability[] {
+  const best = (Object.keys(entry.standardArray) as Ability[]).sort((a, b) => entry.standardArray[b] - entry.standardArray[a]).slice(0, 3);
+  return best.filter((a) => !entry.primaryAbility.abilities.includes(a));
 }
 
 export interface SrdClassesIndex {
