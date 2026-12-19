@@ -256,7 +256,7 @@ export const speciesSkillChoice = ({ edition, choices }: StepContext): readonly 
 
 /**
  * The 2014 races of the SRD 5.1 that give skills, by ref: Elf (Keen Senses: Perception), Half-Orc (Menacing:
- * Intimidation) and Half-Elf (Skill Versatility: two of any). `classSteps.test.ts` checks that the traits are still there.
+ * Intimidation) and Half-Elf (Skill Versatility: two of any). `raceSkills.test.ts` checks that the traits are still there.
  * Dwarf Stonecunning is left out: it gives a proficiency in one case only.
  */
 const RACE_SKILLS_2014: Record<string, { fixed: readonly SkillId[]; pick: number }> = {
