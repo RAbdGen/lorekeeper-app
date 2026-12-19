@@ -52,6 +52,11 @@ export const CLASS_SPELLCASTING: Record<ClassId, ClassSpellcasting> = {
   wizard: { progression: 'full', ability: 'intelligence' },
 };
 
+/** `CLASS_IDS` follows the English names; a list on screen follows the names it shows. */
+export function classIdsByName(nameOf: (id: ClassId) => string, locale: string): ClassId[] {
+  return [...CLASS_IDS].sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale));
+}
+
 export function isClassId(value: string): value is ClassId {
   return (CLASS_IDS as readonly string[]).includes(value);
 }
