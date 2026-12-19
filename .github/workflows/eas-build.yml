@@ -1,0 +1,79 @@
+name: EAS Build
+
+# Lance un build APK sur les serveurs EAS. Jamais à chaque push : le palier gratuit limite le nombre de builds.
+# Déclenchement : à la main (onglet Actions > Run workflow, profil "preview" par défaut) ou en poussant un tag de version (v1.2.3).
+# Un tag construit le profil "beta" (APK des amis testeurs, canal OTA "beta"), à la main on choisit "preview" ou "beta".
+# Sans secret EXPO_TOKEN (ou sans projectId dans app.json), le job se termine en succès sans rien lancer.
+# Mise en route : docs/deploiement.md
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Profil de build EAS
+        type: choice
+        options: [preview, beta]
+        default: preview
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: eas-build
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check prerequisites
+        id: gate
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice title=EAS Build ignoré::Secret EXPO_TOKEN absent (voir docs/deploiement.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif ! grep -q '"projectId"' app.json; then
+            echo "::warning title=EAS Build ignoré::EXPO_TOKEN présent mais app.json n'a pas de projectId : lancer 'eas init' et committer app.json (voir docs/deploiement.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup EAS CLI
+        if: steps.gate.outputs.enabled == 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # --no-wait : le step se termine une fois le build mis en file chez EAS (aucune minute Actions pendant la compilation).
+      # --non-interactive : exige que les identifiants Android (keystore) aient été créés par un premier build lancé en local.
+      # `npm ci` est nécessaire côté CI : EAS CLI lit la config via expo et résout le runtimeVersion
+      # (politique "fingerprint") depuis node_modules avant d'envoyer le projet. La compilation, elle, se fait chez EAS.
+      - name: Install dependencies
+        if: steps.gate.outputs.enabled == 'true'
+        run: npm ci
+
+      - name: Trigger EAS build
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          PROFILE: ${{ github.event_name == 'push' && 'beta' || inputs.profile }}
+        run: eas build --platform android --profile "$PROFILE" --non-interactive --no-wait

@@ -1,0 +1,85 @@
+name: EAS Update
+
+# Publie une mise à jour OTA : canal "preview" après chaque CI verte sur main (téléphone du propriétaire),
+# canal "beta" seulement sur un tag de version v* ou à la main (APK des amis testeurs).
+# Sans secret EXPO_TOKEN (ou sans projectId dans app.json), le job se termine en succès sans rien publier.
+# Mise en route : docs/deploiement.md
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+# Seule la dernière mise à jour compte : on remplace une publication en attente.
+concurrency:
+  group: eas-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: OTA ${{ github.event_name == 'workflow_run' && 'preview' || 'beta' }}
+    # workflow_run : uniquement après un push sur main dont la CI est verte (pas pour les PR, pas pour une CI rouge).
+    # Tag ou lancement manuel : toujours, vers le canal beta.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # On construit exactement le commit que la CI vient de valider.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      # Les secrets ne sont pas lisibles dans un `if:` de job : on les teste ici et on expose un booléen.
+      - name: Check prerequisites
+        id: gate
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice title=EAS Update ignoré::Secret EXPO_TOKEN absent (voir docs/deploiement.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif ! grep -q '"projectId"' app.json; then
+            echo "::warning title=EAS Update ignoré::EXPO_TOKEN présent mais app.json n'a pas de projectId : lancer 'eas init' et committer app.json (voir docs/deploiement.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup EAS CLI
+        if: steps.gate.outputs.enabled == 'true'
+        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        if: steps.gate.outputs.enabled == 'true'
+        run: npm ci
+
+      # --channel : l'update vise la branche EAS liée au canal (eas-cli crée et lie canal et branche s'ils n'existent pas).
+      # --auto : le message de l'update est celui du dernier commit. --environment est obligatoire depuis le SDK 55.
+      # --platform android : l'app ne vise pas le web (l'export web échoue sur le .wasm d'expo-sqlite), ni iOS pour l'instant.
+      - name: Publish update
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          CHANNEL: ${{ github.event_name == 'workflow_run' && 'preview' || 'beta' }}
+        run: eas update --auto --platform android --channel "$CHANNEL" --environment preview --non-interactive

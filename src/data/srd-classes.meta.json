@@ -1,0 +1,41 @@
+{
+  "version": "5.2.1+837896807989",
+  "srdVersion": "5.2.1",
+  "edition": "2024",
+  "counts": {
+    "classes": 12,
+    "levels": 240,
+    "features": 174,
+    "featureOptions": 35,
+    "optionLists": 2,
+    "listedOptions": 38,
+    "sidebars": 2,
+    "feats": 17,
+    "featsByCategory": {
+      "origin": 4,
+      "general": 2,
+      "fighting-style": 4,
+      "epic-boon": 7
+    }
+  },
+  "sources": {
+    "srd521English": {
+      "pdf": "SRD_CC_v5.2.1.pdf",
+      "url": "https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf",
+      "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+      "chapters": [
+        "Classes",
+        "Feats"
+      ]
+    },
+    "srd521French": {
+      "pdf": "FR_SRD_CC_v5.2.1.pdf",
+      "url": "https://media.dndbeyond.com/compendium-images/srd/5.2/FR_SRD_CC_v5.2.1.pdf",
+      "sha256": "480604d949a3bb77f639cf31c1e9e1e7ebb04ae481d943db662ba546828d94bf",
+      "chapters": [
+        "Classes",
+        "Dons"
+      ]
+    }
+  }
+}

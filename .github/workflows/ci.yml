@@ -1,0 +1,57 @@
+name: CI
+
+# Pull requests (code qui sera fusionné) et pushes sur main (garde-fou après fusion).
+# Pas de déclencheur "push" sur toutes les branches : une branche avec une PR serait testée deux fois
+# (push + pull_request) et les minutes Actions d'un dépôt privé sont comptées. Pour tester une branche
+# sans PR, ouvrir une PR en brouillon ou lancer le workflow à la main (workflow_dispatch).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Un nouveau push sur la même PR/branche annule le run précédent encore en cours.
+# Sur main on n'annule rien : chaque commit fusionné garde son résultat (et déclenche le déploiement OTA).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 24 : LTS, et dans la plage `engines` de react-native 0.88 (^22.13 || ^24.3 || >=26).
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
+      - name: Expo Doctor
+        run: npx --yes expo-doctor
+
+      # Contrôle que le bundle JS Android se construit (Metro + Babel + React Compiler).
+      - name: Export Android bundle
+        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/export-ci"

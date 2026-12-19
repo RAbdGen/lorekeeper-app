@@ -1,0 +1,217 @@
+import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { DigestCard, Markup, OptionChoice } from '@/components/origins';
+import { Chip } from '@/components/spells';
+import { PressableScale, Segmented, Text } from '@/components/ui';
+import { useAbilityList } from '@/components/wiki';
+import { indexKey } from '@/data/officialIndex';
+import {
+  GUIDED_MAX_LEVEL,
+  originSkills,
+  chooseClass,
+  chooseSubclass,
+  classChoiceSpecs,
+  classSkillChoice,
+  primaryClass,
+  setClassLevel,
+  srdClass,
+  toggled,
+} from '@/features/creation';
+import { localized, subclassEntries } from '@/features/origins';
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { useLocale, useT } from '@/i18n';
+import { CLASS_IDS } from '@/rules';
+import { spacing } from '@/theme';
+import { OriginChoices } from './OriginChoices';
+import { Heading, Intro } from './parts';
+import type { StepProps } from './types';
+
+/** The twelve classes of the SRD, with their level. */
+export function ClassStep({ ctx, update }: StepProps) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  const router = useRouter();
+  const guard = useNavigationGuard();
+  const abilities = useAbilityList();
+  const chosen = primaryClass(ctx.choices);
+  const level = ctx.choices.classes[0].level;
+  const ordered = useMemo(() => [...CLASS_IDS].sort((a, b) => t(`class.${a}`).localeCompare(t(`class.${b}`), locale)), [t, locale]);
+  const levels = Array.from({ length: GUIDED_MAX_LEVEL }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
+  // 2014: level 1, and the wiki and the digests are the 2024 ones (there is no 2014 class text in the data).
+  const is2014 = ctx.edition === '2014';
+  return (
+    <>
+      <Intro text={t('creation.guide.class.intro')} />
+      {is2014 ? (
+        <Text variant="small" color="textMuted">
+          {t('creation.guide.class.note2014')}
+        </Text>
+      ) : (
+        <>
+          <Heading>{t('creation.guide.class.levelTitle')}</Heading>
+          <Text variant="small" color="textMuted">
+            {t('creation.guide.class.levelHelp')}
+          </Text>
+          <Segmented
+            options={levels}
+            value={String(Math.min(level, GUIDED_MAX_LEVEL))}
+            onChange={(value) => update((c) => setClassLevel(c, Number(value)))}
+            accessibilityLabel={t('creation.guide.class.levelTitle')}
+          />
+        </>
+      )}
+      <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t('creation.step.class')}>
+        {ordered.map((id) => {
+          const cls = srdClass(id);
+          const digest = is2014 ? undefined : ctx.lookup.catalog.digests.get(indexKey({ kind: 'class', edition: '2024', id }));
+          return (
+            <OptionChoice
+              key={id}
+              title={t(`class.${id}`)}
+              selected={chosen?.classId === id}
+              onPress={() => update((c) => chooseClass(c, id))}
+              footer={
+                is2014 ? undefined : (
+                <PressableScale
+                  onPress={() => guard(() => router.push({ pathname: '/wiki/class/[id]', params: { id } }))}
+                  accessibilityRole="link"
+                  accessibilityLabel={t('creation.detailsLabel', { name: t(`class.${id}`) })}
+                  hitSlop={{ top: 6, bottom: 6 }}
+                  style={styles.link}
+                >
+                  <Text variant="label" color="accent">
+                    {t('creation.details')}
+                  </Text>
+                </PressableScale>
+                )
+              }
+            >
+              {is2014 ? (
+                <Text variant="small" color="textMuted">
+                  {t('creation.guide.class.card2014', { die: cls.hitDie, list: cls.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') })}
+                </Text>
+              ) : (
+                <>
+                  <Text variant="small" color="textMuted">
+                    {t('wiki.class.cardLine', { die: cls.hitDie, abilities: abilities(cls.primaryAbility) })}
+                  </Text>
+                  <Text variant="small" color="textFaint">
+                    {t('creation.guide.class.saves', { list: cls.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') })}
+                  </Text>
+                </>
+              )}
+              {digest ? <DigestCard digest={digest} locale={locale} compact /> : null}
+            </OptionChoice>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
+/** The skills of the class, then each option the data lists for it. */
+export function ClassChoicesStep({ ctx, update }: StepProps) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  const chosen = primaryClass(ctx.choices);
+  if (!chosen) return null;
+  const skills = classSkillChoice(ctx.edition, chosen.classId);
+  const { classSkills, classOptions } = ctx.choices;
+  const granted = originSkills(ctx);
+  // A skill taken twice (the background changed afterwards) stays visible, so that it can be given up.
+  const offered = skills.from.filter((s) => !granted.includes(s) || classSkills.includes(s));
+  const specs = classChoiceSpecs(chosen.classId, chosen.level, ctx.edition);
+  return (
+    <>
+      <Intro text={t('creation.guide.classChoices.intro')} />
+      <Heading>{t('creation.guide.classChoices.skillsTitle')}</Heading>
+      <Text variant="small" color="textMuted">
+        {t('creation.guide.classChoices.skillsCount', { picked: classSkills.length, count: skills.count })}
+      </Text>
+      <View style={styles.chips} accessibilityLabel={t('creation.guide.classChoices.skillsTitle')}>
+        {offered.map((skill) => (
+          <Chip
+            key={skill}
+            label={t(`skill.${skill}`)}
+            selected={classSkills.includes(skill)}
+            onPress={() => update((c) => ({ ...c, classSkills: toggled(c.classSkills, skill, skills.count) }))}
+          />
+        ))}
+      </View>
+      {granted.some((s) => skills.from.includes(s)) ? (
+        <Text variant="caption" color="textMuted">
+          {t('creation.guide.classChoices.fromBackground', { list: granted.filter((s) => skills.from.includes(s)).map((s) => t(`skill.${s}`)).join(', ') })}
+        </Text>
+      ) : null}
+      {specs.map((spec) => {
+        const picked = classOptions[spec.id] ?? [];
+        return (
+          <View key={spec.id} style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={localized(spec.name, locale)}>
+            <Heading>{localized(spec.name, locale)}</Heading>
+            <Text variant="small" color="textMuted">
+              {t('creation.guide.classChoices.pickCount', { count: spec.count, picked: picked.length })}
+            </Text>
+            {spec.options.map((option) => {
+              const selected = picked.includes(option.id);
+              return (
+                <OptionChoice
+                  key={option.id}
+                  title={localized(option.name, locale)}
+                  selected={selected}
+                  onPress={() =>
+                    update((c) => {
+                      const now = c.classOptions[spec.id] ?? [];
+                      const next = spec.count === 1 ? [option.id] : toggled(now, option.id, spec.count);
+                      return { ...c, classOptions: { ...c.classOptions, [spec.id]: next } };
+                    })
+                  }
+                >
+                  {option.requires ? (
+                    <Text variant="caption" color="textMuted">
+                      {t('creation.guide.classChoices.requires', { text: localized(option.requires, locale) })}
+                    </Text>
+                  ) : null}
+                  {selected || spec.options.length <= 4 ? <Markup text={localized(option.text, locale)} /> : null}
+                </OptionChoice>
+              );
+            })}
+          </View>
+        );
+      })}
+      <Text variant="small" color="textMuted">
+        {t(ctx.edition === '2014' ? 'creation.guide.classChoices.notGuided2014' : 'creation.guide.classChoices.notGuided')}
+      </Text>
+    </>
+  );
+}
+
+/** The subclasses of the class: the SRD one, the index's, the user's own. */
+export function SubclassStep({ ctx, update, optionsFailed, retryOptions }: StepProps) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  const { lookup, choices } = ctx;
+  const classId = choices.classes[0].classId;
+  const entries = useMemo(() => (classId ? subclassEntries(lookup, classId, locale) : []), [lookup, classId, locale]);
+  return (
+    <OriginChoices
+      kind="subclass"
+      classId={classId ?? undefined}
+      label={t('origins.title.subclass', { class: classId ? t(`class.${classId}`) : '' })}
+      intro={t('creation.guide.subclass.intro')}
+      entries={entries}
+      current={choices.classes[0].subclass}
+      onChoose={(entry) => update((c) => chooseSubclass(c, entry.ref, entry.name))}
+      ctx={ctx}
+      optionsFailed={optionsFailed}
+      retryOptions={retryOptions}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  link: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+});

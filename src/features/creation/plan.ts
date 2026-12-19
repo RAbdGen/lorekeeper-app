@@ -1,0 +1,131 @@
+import type { CharacterEdition } from '../../db/characters';
+import { effectiveSpellSlots } from '../../rules/spellcasting';
+import type { ClassId } from '../../rules/classes';
+import { findBackground, findSpecies, findSpeciesOption, type OriginLookup } from '../origins/catalog';
+import type { GuidedChoices } from './choices';
+
+export const STEP_IDS = [
+  'class',
+  'classChoices',
+  'subclass',
+  'background',
+  'featAndTool',
+  'species',
+  'languages',
+  'languagesAndTools',
+  'equipment',
+  'abilities',
+  'boosts',
+  'raceBonuses',
+  'alignment',
+  'persona',
+  'spells',
+  'identity',
+  'recap',
+] as const;
+export type StepId = (typeof STEP_IDS)[number];
+
+/** Everything a step may look at: it has no state of its own. */
+export interface StepContext {
+  edition: CharacterEdition;
+  choices: GuidedChoices;
+  lookup: OriginLookup;
+}
+
+export interface PlannedStep {
+  id: StepId;
+  /** False: the step has nothing to ask for these choices, it is skipped. Default: always asked. Pure. */
+  applies?: (ctx: StepContext) => boolean;
+}
+
+/** The classes already chosen, with their level. */
+const chosenClasses = ({ choices }: StepContext): { classId: ClassId; level: number }[] =>
+  choices.classes.flatMap(({ classId, level }) => (classId ? [{ classId, level }] : []));
+
+const hasClass = (ctx: StepContext) => chosenClasses(ctx).length > 0;
+
+/** A class high enough to have its subclass, in the rules of the character. */
+const hasSubclass = (ctx: StepContext) =>
+  chosenClasses(ctx).some(({ classId, level }) =>
+    ctx.lookup.catalog.file.subclasses.some((s) => s.classId === classId && s.edition === ctx.edition && s.firstLevel <= level),
+  );
+
+/** Casts spells at these levels: a 2014 paladin does not at level 1. */
+function hasSpells(ctx: StepContext): boolean {
+  const classes = chosenClasses(ctx);
+  if (classes.length === 0) return false;
+  const { slots, pact } = effectiveSpellSlots(classes, ctx.edition);
+  return pact !== null || slots.some((n) => n > 0);
+}
+
+/** What the catalog does not know (the user's own option, a name left alone) is asked: only the user knows. */
+function backgroundGives(test: (background: NonNullable<ReturnType<typeof findBackground>>) => boolean) {
+  return ({ choices: { background }, lookup }: StepContext): boolean => {
+    if (background === null) return false;
+    const srd = findBackground(lookup.catalog, background.ref);
+    return srd === null || test(srd);
+  };
+}
+
+function raceGivesBonuses({ choices: { species }, lookup }: StepContext): boolean {
+  if (species === null) return false;
+  const srd = findSpecies(lookup.catalog, species.ref);
+  if (srd === null) return true;
+  if (srd.abilityBonuses !== null) return true;
+  if (species.optionRef === null) return false;
+  const option = findSpeciesOption(lookup.catalog, species.optionRef);
+  return option === null || option.option.abilityBonuses !== null;
+}
+
+/**
+ * The steps of each edition, in the order the rules ask them. All of them, even those not written yet:
+ * `visibleSteps` keeps the ones that have a screen.
+ */
+export const STEP_PLANS: Readonly<Record<CharacterEdition, readonly PlannedStep[]>> = {
+  '2024': [
+    { id: 'class' },
+    { id: 'classChoices', applies: hasClass },
+    { id: 'subclass', applies: hasSubclass },
+    { id: 'background' },
+    { id: 'featAndTool', applies: backgroundGives((b) => b.feat !== null || b.tools.length > 0) },
+    { id: 'species' },
+    { id: 'languages' },
+    { id: 'equipment', applies: (ctx) => hasClass(ctx) && ctx.choices.background !== null },
+    { id: 'abilities' },
+    { id: 'boosts', applies: backgroundGives((b) => b.abilityOptions.length > 0) },
+    { id: 'alignment' },
+    { id: 'spells', applies: hasSpells },
+    { id: 'identity' },
+    { id: 'recap' },
+  ],
+  '2014': [
+    { id: 'species' },
+    { id: 'class' },
+    { id: 'classChoices', applies: hasClass },
+    { id: 'subclass', applies: hasSubclass },
+    { id: 'abilities' },
+    { id: 'raceBonuses', applies: raceGivesBonuses },
+    { id: 'background' },
+    { id: 'languagesAndTools' },
+    { id: 'equipment' },
+    { id: 'spells', applies: hasSpells },
+    { id: 'persona' },
+    { id: 'recap' },
+  ],
+};
+
+/** The steps to walk through: those that have a screen (`available`) and something to ask. */
+export function visibleSteps(ctx: StepContext, available: ReadonlySet<StepId>): StepId[] {
+  return STEP_PLANS[ctx.edition].filter((s) => available.has(s.id) && (s.applies?.(ctx) ?? true)).map((s) => s.id);
+}
+
+/**
+ * Where a draft resumes: its step, else the closest one before it (the step is skipped now, or has no screen
+ * in this version), else the first one.
+ */
+export function resumeStep(ctx: StepContext, available: ReadonlySet<StepId>, step: string): StepId {
+  const visible = visibleSteps(ctx, available);
+  const order = STEP_PLANS[ctx.edition].map((s) => s.id);
+  const at = order.findIndex((id) => id === step);
+  return visible.filter((id) => order.indexOf(id) <= at).at(-1) ?? visible[0];
+}

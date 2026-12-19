@@ -1,0 +1,72 @@
+{
+  "expo": {
+    "name": "Lorekeeper",
+    "slug": "lorekeeper",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "lorekeeper",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#14110F",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "ios": {
+      "icon": "./assets/expo.icon"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#14110F",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.rabdgen.lorekeeper"
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#14110F",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "fr",
+            "en"
+          ]
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "bf3776d3-9372-40d3-9015-48ac820cb8ae"
+      }
+    },
+    "owner": "wiisteer",
+    "updates": {
+      "url": "https://u.expo.dev/bf3776d3-9372-40d3-9015-48ac820cb8ae"
+    }
+  }
+}

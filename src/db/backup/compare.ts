@@ -1,0 +1,165 @@
+import { customOriginRef, customRefId } from '../originRefs';
+import { isUserSlug, type BackupCharacter, type BackupData, type BackupOrigin, type BackupSpell, type Row } from './schema';
+
+/** Ids, slugs and dates do not make two things different: the same option on two phones has others. */
+function content(row: Row, without: readonly string[] = []): [string, unknown][] {
+  return Object.entries(row)
+    .filter(([column]) => !['created_at', 'updated_at', ...without].includes(column))
+    .sort(([a], [b]) => (a < b ? -1 : 1));
+}
+
+const sortedRows = (rows: readonly Row[]) => rows.map((row) => JSON.stringify(content(row))).sort();
+
+const originKey = (origin: BackupOrigin, parent: string | null) => JSON.stringify([content(origin.row, ['parent_ref']), parent]);
+
+const spellKey = (spell: BackupSpell, base: string | null) =>
+  JSON.stringify([content(spell.row, ['slug', 'imported_at']), sortedRows(spell.classes), sortedRows(spell.translations), base]);
+
+/** Content of every option, by id of its file or database. */
+function originKeys(data: BackupData): Map<number, string> {
+  const byId = new Map(data.customOrigins.map((o) => [o.id, o]));
+  return new Map(
+    data.customOrigins.map((origin) => {
+      const ref = origin.row.parent_ref as string | null;
+      const parent = byId.get(customRefId(ref) ?? -1);
+      return [origin.id, originKey(origin, parent ? originKey(parent, null) : ref)];
+    }),
+  );
+}
+
+/** Content of every user spell, by slug. The base counts by its content, one level deep (a file could loop). */
+function spellKeys(data: BackupData): Map<string, string> {
+  const bySlug = new Map(data.spells.map((s) => [String(s.row.slug), s]));
+  return new Map(
+    data.spells.map((spell) => {
+      const base = spell.base === null ? undefined : bySlug.get(spell.base);
+      return [String(spell.row.slug), spellKey(spell, base ? spellKey(base, null) : spell.base)];
+    }),
+  );
+}
+
+/** What a character is, whatever the ids: two characters with the same fingerprint are the same sheet. */
+function fingerprints(data: BackupData): Map<BackupCharacter, string> {
+  const origins = originKeys(data);
+  const spells = spellKeys(data);
+  const ref = (value: Row[string]) => origins.get(customRefId(value as string | null) ?? -1) ?? value;
+  return new Map(
+    data.characters.map((character) => {
+      const { row, children } = character;
+      const shape = {
+        row: content({
+          ...row,
+          species_ref: ref(row.species_ref),
+          species_option_ref: ref(row.species_option_ref),
+          background_ref: ref(row.background_ref),
+        }),
+        children: content(
+          Object.fromEntries(
+            Object.entries(children).map(([table, rows]) => {
+              const plain = rows.map((r) => {
+                if (table === 'character_classes') return { ...r, subclass_ref: ref(r.subclass_ref) };
+                if (table === 'character_spells') return { ...r, spell: spells.get(String(r.spell)) ?? r.spell };
+                return r;
+              });
+              return [table, JSON.stringify(sortedRows(plain))];
+            }),
+          ),
+        ),
+      };
+      return [character, JSON.stringify(shape)];
+    }),
+  );
+}
+
+export interface MissingSpell {
+  character: string;
+  slug: string;
+}
+
+/**
+ * The file without the SRD spells this app does not know (its SRD data may be older or newer): the rest of
+ * the character is kept and each spell left out is reported, by id of character in the file.
+ */
+export function withoutUnknownSpells(
+  data: BackupData,
+  srdSlugs: ReadonlySet<string>,
+): { data: BackupData; missing: Map<number, MissingSpell[]> } {
+  const known = (slug: string) => isUserSlug(slug) || srdSlugs.has(slug);
+  const missing = new Map<number, MissingSpell[]>();
+  return {
+    missing,
+    data: {
+      customOrigins: data.customOrigins,
+      spells: data.spells.map((s) => (s.base === null || known(s.base) ? s : { ...s, base: null })),
+      characters: data.characters.map((character) => {
+        const rows = character.children.character_spells;
+        const lost = rows.filter((r) => !known(String(r.spell)));
+        if (lost.length === 0) return character;
+        missing.set(
+          character.id,
+          lost.map((r) => ({ character: String(character.row.name), slug: String(r.spell) })),
+        );
+        return {
+          ...character,
+          children: { ...character.children, character_spells: rows.filter((r) => known(String(r.spell))) },
+        };
+      }),
+    },
+  };
+}
+
+export interface Matches {
+  /** Id in the file → id of the identical option of the database. */
+  origins: Map<number, number>;
+  /** Slug in the file → slug of the identical spell of the database. */
+  spells: Map<string, string>;
+  /** Ids (in the file) of the characters the database already has. */
+  identical: Set<number>;
+}
+
+/** Takes one of the values left under a key, `preferred` if it is there. One use each: twins stay twins. */
+function take<T>(pool: Map<string, T[]>, key: string, preferred?: T): T | undefined {
+  const left = pool.get(key);
+  if (!left || left.length === 0) return undefined;
+  const index = preferred === undefined ? 0 : Math.max(0, left.indexOf(preferred));
+  return left.splice(index, 1)[0];
+}
+
+function pool<T>(entries: Iterable<readonly [T, string]>): Map<string, T[]> {
+  const result = new Map<string, T[]>();
+  for (const [value, key] of entries) result.set(key, [...(result.get(key) ?? []), value]);
+  return result;
+}
+
+/** What of the file is already in the database, by content. */
+export function matchUserData(file: BackupData, current: BackupData): Matches {
+  const origins = new Map<number, number>();
+  // An option of a reused species is the same one only under that species, hence the real refs here.
+  const free = pool(current.customOrigins.map((o) => [o.id, originKey(o, o.row.parent_ref as string | null)] as const));
+  const parentsFirst = [...file.customOrigins].sort(
+    (a, b) => Number(a.row.parent_ref !== null) - Number(b.row.parent_ref !== null),
+  );
+  for (const origin of parentsFirst) {
+    let parent = origin.row.parent_ref as string | null;
+    const parentId = customRefId(parent);
+    if (parentId !== null) {
+      const reused = origins.get(parentId);
+      if (reused === undefined) continue;
+      parent = customOriginRef(reused);
+    }
+    const id = take(free, originKey(origin, parent));
+    if (id !== undefined) origins.set(origin.id, id);
+  }
+
+  const spells = new Map<string, string>();
+  const freeSpells = pool(spellKeys(current));
+  for (const [slug, key] of spellKeys(file)) {
+    const same = take(freeSpells, key, slug);
+    if (same !== undefined) spells.set(slug, same);
+  }
+
+  const here = new Set(fingerprints(current).values());
+  const identical = new Set<number>();
+  for (const [character, print] of fingerprints(file)) if (here.has(print)) identical.add(character.id);
+  return { origins, spells, identical };
+}

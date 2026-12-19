@@ -1,0 +1,29 @@
+import type { SqlDatabase } from '../types';
+import { migration001Initial } from './001_initial';
+import { migration002AppMeta } from './002_app_meta';
+import { migration003CharacterSheet } from './003_character_sheet';
+import { migration004SpellRuleset } from './004_spell_ruleset';
+import { migration005Srd2014Spells } from './005_srd_2014_spells';
+import { migration006OriginRefs } from './006_origin_refs';
+import { migration007CharacterDrafts } from './007_character_drafts';
+
+export interface Migration {
+  /** Target `user_version`. Must be 1, 2, 3… in list order. */
+  version: number;
+  name: string;
+  /** Runs inside a transaction opened by the runner; must not open its own. */
+  up(db: SqlDatabase): Promise<void>;
+  /** Set for table rebuilds; see `migrate.ts`. */
+  disableForeignKeys?: boolean;
+}
+
+/** Ordered, append-only. Never edit a migration that has shipped. */
+export const MIGRATIONS: readonly Migration[] = [
+  migration001Initial,
+  migration002AppMeta,
+  migration003CharacterSheet,
+  migration004SpellRuleset,
+  migration005Srd2014Spells,
+  migration006OriginRefs,
+  migration007CharacterDrafts,
+];

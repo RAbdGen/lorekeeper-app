@@ -1,0 +1,17 @@
+{
+  "version": "5.2.1+b82a90e32f28",
+  "srdVersion": "5.2.1",
+  "spellCount": 339,
+  "sources": {
+    "englishText": {
+      "description": "SRD_CC_v5.2.1.pdf (spells chapter), slugs and cross-checks from 5e-bits/5e-database",
+      "pdfSha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+      "fiveEDatabaseCommit": "b910e6981ce5de122738b331156954b6781b583e",
+      "fiveEDatabaseFileSha256": "16aa8e47a84c6b21ccc101c1ee7ab5b8a026da940985bc826b6b58aa1fe0b6bc"
+    },
+    "frenchText": {
+      "description": "FR_SRD_CC_v5.2.1.pdf (spells chapter)",
+      "pdfSha256": "480604d949a3bb77f639cf31c1e9e1e7ebb04ae481d943db662ba546828d94bf"
+    }
+  }
+}

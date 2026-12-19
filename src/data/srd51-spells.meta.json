@@ -1,0 +1,18 @@
+{
+  "version": "5.1+6c2e8f5b62aa",
+  "srdVersion": "5.1",
+  "edition": "2014",
+  "spellCount": 319,
+  "sources": {
+    "englishText": {
+      "description": "SRD_CC_v5.1.pdf (spells chapter and class spell lists), slugs and cross-checks from 5e-bits/5e-database",
+      "pdfSha256": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
+      "fiveEDatabaseCommit": "b910e6981ce5de122738b331156954b6781b583e",
+      "fiveEDatabaseFileSha256": "6ba39de71c28b8fa5439c1a0bdc0f57874aadc7b09b7281ac805e7fe16019d6f"
+    },
+    "frenchText": {
+      "description": "SRD_CC_v5.1_FR.pdf (spells chapter and class spell lists)",
+      "pdfSha256": "f5cdd4d34c8e61f9c2db5cbaeaf7c75f245a3de001136b7e9037a653c7aa1ccc"
+    }
+  }
+}
