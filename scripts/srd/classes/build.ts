@@ -19,13 +19,15 @@ import { registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ABILITIES, type Ability } from '../../../src/rules/abilities.ts';
+import type { ClassId } from '../../../src/rules/classes.ts';
 import type { ClassIndexEntry, SrdClass } from '../../../src/data/classes.ts';
 import type { LocalizedText, SrdOriginsFile } from '../../../src/data/origins.ts';
 import { Report } from '../origins/report.ts';
 import type { ParseNotes } from '../parseChapter.ts';
 import { EN_PDF, FR_PDF, fetchPinned, sha256Of } from '../sources.ts';
 import { foldKey } from '../textUtils.ts';
-import { loadClassesDoc, readLetters, type Lang } from './docs.ts';
+import { loadClassesDoc, readLetters, type ClassesDoc, type Lang } from './docs.ts';
 import { mergeClass, mergeFeats, type Rules } from './merge.ts';
 import { CLASSES, FEATS, FEATURE_OPTIONS, MISSING_FROM_SPELL_LIST, OPTION_LISTS, SIDEBARS, TABLE_ALIASES } from './names.ts';
 import { markup, readClass, readFeats } from './read.ts';
@@ -87,6 +89,31 @@ function tableShapes(text: string): number[][] {
 
 const detail = (list: readonly string[]): string => `(${list.length})${list.map((l) => `\n      ${l}`).join('')}`;
 
+const SCORES = [15, 14, 13, 12, 10, 8];
+const HEADERS = { en: /^Class Str\. Dex\. Con\. Int\. Wis\. Cha\.$/, fr: /^Classe For Dex Con Int Sag Cha$/ };
+
+/** Both tables, read, checked (twelve classes, each a permutation of the six scores, same in both languages), by class. */
+function checkStandardArrays(docs: Record<Lang, ClassesDoc>, report: Report): Record<ClassId, Record<Ability, number>> {
+  const out = {} as Record<ClassId, Record<Ability, number>>;
+  const read = { en: {} as Record<string, number[]>, fr: {} as Record<string, number[]> };
+  for (const lang of ['en', 'fr'] as const) {
+    const t = docs[lang].standardArray;
+    report.check(HEADERS[lang].test(t.header), `${docs[lang].id} p.${t.page}: columns of the Standard Array table are "${t.header}", in the order of ABILITIES`);
+    report.check(t.rows.length === 12, `${docs[lang].id}: ${t.rows.length} rows in the Standard Array table, 12 expected`);
+    for (const r of t.rows) read[lang][r.name] = r.scores.map((x) => (/^\d+$/.test(x) ? Number(x) : NaN));
+  }
+  for (const def of CLASSES) {
+    const en = read.en[def.en];
+    const fr = read.fr[def.fr];
+    report.check(en !== undefined && fr !== undefined, `class ${def.id}: a Standard Array row in both languages`);
+    if (!en || !fr) continue;
+    report.check(JSON.stringify([...en].sort((a, b) => b - a)) === JSON.stringify(SCORES), `class ${def.id}: the EN scores ${en.join(' ')} are 15, 14, 13, 12, 10, 8`);
+    report.check(JSON.stringify(en) === JSON.stringify(fr), `class ${def.id}: same scores in both languages (EN ${en.join(' ')}, FR ${fr.join(' ')})`);
+    out[def.id] = Object.fromEntries(ABILITIES.map((a, k) => [a, en[k]])) as Record<Ability, number>;
+  }
+  return out;
+}
+
 async function main(): Promise<void> {
   const report = new Report();
   const notes: ParseNotes = { guessedHyphens: [], warnings: [] };
@@ -110,6 +137,9 @@ async function main(): Promise<void> {
     report.check(doc.levelTables.length === 12 && doc.traits.length === 12, `${doc.id}: ${doc.levelTables.length} features tables and ${doc.traits.length} traits boxes, 12 of each expected`);
     report.check(doc.sidebars.length === SIDEBARS.length, `${doc.id}: ${doc.sidebars.length} sidebars, ${SIDEBARS.length} expected`);
   }
+
+  report.section('Standard Array by Class');
+  const standardArrays = checkStandardArrays(docs, report);
 
   report.section('Classes');
   const ctx = { cleaner, report, rules, subclasses: origins.subclasses };
@@ -176,6 +206,7 @@ async function main(): Promise<void> {
     edition: c.edition,
     name: c.name,
     primaryAbility: c.primaryAbility,
+    standardArray: standardArrays[c.id],
     hitDie: c.hitDie,
     savingThrows: c.savingThrows,
     spellcasting: c.spellcasting,
