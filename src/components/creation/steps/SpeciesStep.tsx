@@ -2,11 +2,11 @@ import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CreateCard, OptionChoice, openCustomForm } from '@/components/origins';
+import { CreateCard, CustomText, OptionChoice, openCustomForm } from '@/components/origins';
 import { Chip } from '@/components/spells';
 import { Text } from '@/components/ui';
 import { backgroundSkills, chooseSpecies, chooseSpeciesOption, speciesSkillChoice } from '@/features/creation';
-import { speciesEntries, speciesWithOption, type OriginEntry } from '@/features/origins';
+import { findCustom, speciesEntries, speciesWithOption, type OriginEntry } from '@/features/origins';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
 import { spacing } from '@/theme';
@@ -51,17 +51,20 @@ function Options({ entry, ctx, update }: Pick<StepProps, 'ctx' | 'update'> & { e
   return (
     <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel={title}>
       <Text variant="bodyStrong">{title}</Text>
-      {entry.options.map((option) => (
-        <OptionChoice
-          key={option.ref}
-          title={option.name}
-          selected={option.ref === ctx.choices.species?.optionRef}
-          onPress={() => update((c) => chooseSpeciesOption(c, entry.ref, option.ref, speciesWithOption(entry.name, option.name)))}
-          badges={{ tier: option.tier, edition: option.edition, characterEdition: ctx.edition }}
-        >
-          <DigestView kind="species_option" optionRef={option.ref} catalog={ctx.lookup.catalog} />
-        </OptionChoice>
-      ))}
+      {entry.options.map((option) => {
+        const custom = findCustom(ctx.lookup, option.ref);
+        return (
+          <OptionChoice
+            key={option.ref}
+            title={option.name}
+            selected={option.ref === ctx.choices.species?.optionRef}
+            onPress={() => update((c) => chooseSpeciesOption(c, entry.ref, option.ref, speciesWithOption(entry.name, option.name)))}
+            badges={{ tier: option.tier, edition: option.edition, characterEdition: ctx.edition }}
+          >
+            {custom ? <CustomText origin={custom} /> : <DigestView kind="species_option" optionRef={option.ref} catalog={ctx.lookup.catalog} />}
+          </OptionChoice>
+        );
+      })}
       <CreateCard
         title={t('creation.create')}
         onPress={() => guard(() => openCustomForm(router, { kind: 'species_option', parentRef: entry.ref }))}

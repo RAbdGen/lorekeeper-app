@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon, PressableScale, Text } from '@/components/ui';
-import { classSpells, primaryClass, spellCountsFor, spellName, toggled } from '@/features/creation';
+import { classSpellsByName, primaryClass, spellCountsFor, spellName, toggled } from '@/features/creation';
 import { useLocale, useT } from '@/i18n';
 import { colors, hitTarget, radii, schoolColors, spacing } from '@/theme';
 import { Heading, Intro } from './parts';
@@ -13,11 +14,12 @@ export function SpellsStep({ ctx, update }: StepProps) {
   const { t } = useT();
   const { locale } = useLocale();
   const chosen = primaryClass(ctx.choices);
+  const classId = chosen?.classId;
+  const list = useMemo(() => (classId ? classSpellsByName(classId, ctx.edition, locale) : []), [classId, ctx.edition, locale]);
   if (!chosen) return null;
   const { cantrips, spells } = ctx.choices;
   const is2014 = ctx.edition === '2014';
   const counts = spellCountsFor(ctx);
-  const list = classSpells(chosen.classId, ctx.edition);
   const levelsOf = (spell: SrdSpellInput) => spell.level >= 1 && spell.level <= counts.maxLevel;
   const rows = (items: SrdSpellInput[], picked: string[], count: number, set: (next: string[]) => void) =>
     items.map((spell) => (

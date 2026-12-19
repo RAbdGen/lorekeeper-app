@@ -4,15 +4,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, DescriptionView } from '@/components/spells';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
-import type { GrantedSpellRef, OriginTier } from '@/features/origins';
+import { otherLocale, type GrantedSpellRef, type OriginTier } from '@/features/origins';
 import { parseDescription, parsePlainText } from '@/features/spells';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useSpellNames } from '@/hooks/useSpellNames';
-import { useT, type Locale } from '@/i18n';
+import { useLocale, useT, type Locale } from '@/i18n';
 import type { OfficialDigest } from '@/data/officialIndex';
 import type { AbilityBonuses } from '@/data/origins';
-import type { OriginEdition } from '@/db';
+import type { CustomOrigin, OriginEdition } from '@/db';
 import type { Ability } from '@/rules';
 import { colors, radii, screenGutter, spacing } from '@/theme';
 
@@ -88,6 +88,13 @@ export function Markup({ text, selectable }: { text: string; selectable?: boolea
 export function UserText({ text, selectable }: { text: string; selectable?: boolean }) {
   const blocks = useMemo(() => parsePlainText(text), [text]);
   return <DescriptionView blocks={blocks} selectable={selectable} />;
+}
+
+/** The description of an option of the user, in the language of the app or else in the other one. */
+export function CustomText({ origin }: { origin: CustomOrigin }) {
+  const { locale } = useLocale();
+  const text = origin.description[locale].trim() || origin.description[otherLocale(locale)].trim();
+  return text ? <UserText text={text} selectable={false} /> : null;
 }
 
 /** A trait or a feature: its name, then its text. */

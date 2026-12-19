@@ -217,6 +217,18 @@ describe('character spells', () => {
     ]);
   });
 
+  it('sorts the accented names with the others, not after Z', async () => {
+    const names = { 'test-a': 'Zèle', 'test-b': 'Éclair', 'test-c': 'Feu' };
+    const text = SPELL.translations.en!;
+    await upsertSrdSpells(db, Object.entries(names).map(([slug, name]) => ({ ...SPELL, slug, translations: { fr: { ...text, name } } })));
+    const c = await createCharacter(db, { name: 'A' });
+    for (const slug of Object.keys(names)) {
+      const spell = (await getSpellBySlug(db, slug, 'fr'))!;
+      await addCharacterSpell(db, c.id, { spellId: spell.id, status: 'known' });
+    }
+    expect((await listCharacterSpells(db, c.id, 'fr')).map((s) => s.spell.name)).toEqual(['Éclair', 'Feu', 'Zèle']);
+  });
+
   it('requires the source class to be one of the character classes', async () => {
     await upsertSrdSpells(db, [SPELL]);
     const spell = (await getSpellBySlug(db, SPELL.slug, 'en'))!;

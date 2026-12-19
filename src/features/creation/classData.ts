@@ -212,10 +212,15 @@ export const spellStatus2014 = (classId: ClassId): 'known' | 'prepared' => {
 
 let spellList: SrdSpellInput[] | null = null;
 let spellList2014: SrdSpellInput[] | null = null;
-/** The SRD spells of a class in the rules of the edition (`srd51-` slugs for 2014), cantrips first, by level then slug. */
+/** The SRD spells of a class in the rules of the edition (`srd51-` slugs for 2014), in no useful order: see `classSpellsByName` for a list on screen. */
 export function classSpells(classId: ClassId, edition: CharacterEdition = '2024'): SrdSpellInput[] {
   const all = edition === '2014' ? (spellList2014 ??= loadSrd51Spells()) : (spellList ??= loadSrdSpells());
-  return all.filter((s) => s.classes.includes(classId) && (s.edition ?? '2024') === edition).sort((a, b) => a.level - b.level || a.slug.localeCompare(b.slug));
+  return all.filter((s) => s.classes.includes(classId) && (s.edition ?? '2024') === edition);
+}
+
+/** The same, by level then by the name shown (the slugs follow the English names). */
+export function classSpellsByName(classId: ClassId, edition: CharacterEdition, locale: Locale): SrdSpellInput[] {
+  return classSpells(classId, edition).sort((a, b) => a.level - b.level || spellName(a, locale).localeCompare(spellName(b, locale), locale));
 }
 
 export const srdSpell = (slug: string): SrdSpellInput | null => {

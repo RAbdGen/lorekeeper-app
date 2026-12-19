@@ -483,7 +483,7 @@ describe('what an index entry never says', () => {
     const read = (file: string) => readFileSync(join(__dirname, '..', '..', '..', file), 'utf8');
     expect(read('components/origins/IndexEntryDetail.tsx')).not.toMatch(/SrdFooter|sourceSrd/);
     const species = read('app/origins/species.tsx');
-    const index = species.slice(species.indexOf('function IndexSpecies'), species.indexOf('function CustomText'));
+    const index = species.slice(species.indexOf('function IndexSpecies'), species.indexOf('function CustomSpecies'));
     expect(index.length).toBeGreaterThan(500);
     expect(index).not.toMatch(/SrdFooter|sourceSrd/);
     // The SRD pages keep it.

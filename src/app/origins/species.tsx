@@ -6,6 +6,7 @@ import {
   ChooseBar,
   CreateCard,
   CustomOriginDetail,
+  CustomText,
   DetailSection,
   DigestCard,
   FactCard,
@@ -19,7 +20,6 @@ import {
   OriginMissing,
   SrdFooter,
   TraitBlock,
-  UserText,
   detailStyles,
   intParam,
   openCustomForm,
@@ -398,12 +398,6 @@ function IndexSpecies({ entry, lookup, params }: { entry: OfficialIndexEntry; lo
       ) : null}
     </View>
   );
-}
-
-function CustomText({ origin }: { origin: CustomOrigin }) {
-  const { locale } = useLocale();
-  const text = origin.description[locale].trim() || origin.description[otherLocale(locale)].trim();
-  return text ? <UserText text={text} selectable={false} /> : null;
 }
 
 function CustomSpecies({ origin, lookup, params }: { origin: CustomOrigin; lookup: OriginLookup; params: Params }) {
