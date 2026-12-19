@@ -70,13 +70,13 @@ function Options({ entry, ctx, update }: Pick<StepProps, 'ctx' | 'update'> & { e
   );
 }
 
-/** The skill the species lets pick (Elf, Human): the ones the background or the class already give are not offered. */
+/** The skill the species lets pick (Elf, Human): the ones the background already gives are not offered (the class comes after). */
 function SkillPick({ ctx, update }: Pick<StepProps, 'ctx' | 'update'>) {
   const { t } = useT();
   const from = speciesSkillChoice(ctx);
   if (!from) return null;
-  const { speciesSkill, classSkills } = ctx.choices;
-  const taken = [...backgroundSkills(ctx), ...classSkills];
+  const { speciesSkill } = ctx.choices;
+  const taken = backgroundSkills(ctx);
   return (
     <View style={styles.options}>
       <Text variant="bodyStrong">{t('creation.species.skillTitle')}</Text>

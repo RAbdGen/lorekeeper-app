@@ -195,7 +195,7 @@ function alignment(value: unknown): GuidedChoices['alignment'] {
 }
 
 /** Written by the steps after the first ones: a draft from before them has none, and gets the empty value. */
-const OPTIONAL_CHOICES = ['speciesSkill', 'classSkills', 'classOptions', 'backgroundTool', 'languages', 'abilityMethod', 'abilityScores', 'boost', 'raceBonus', 'cantrips', 'spells', 'equipment'] as const;
+const OPTIONAL_CHOICES = ['speciesSkill', 'raceSkills', 'classSkills', 'classOptions', 'backgroundTool', 'languages', 'abilityMethod', 'abilityScores', 'boost', 'raceBonus', 'cantrips', 'spells', 'equipment'] as const;
 
 /** Reads the stored choices, everything checked; throws a `DraftReadError`. The rows get new keys. */
 export function parseChoices(version: number, json: string): GuidedChoices {
@@ -216,6 +216,7 @@ export function parseChoices(version: number, json: string): GuidedChoices {
     background: origin(o.background, 'background'),
     alignment: alignment(o.alignment),
     speciesSkill: o.speciesSkill === undefined || o.speciesSkill === null ? null : skill(o.speciesSkill, 'speciesSkill'),
+    raceSkills: o.raceSkills === undefined ? [] : (list(o.raceSkills, 'raceSkills', MAX_PICKS, isSkillId) as SkillId[]),
     classSkills: o.classSkills === undefined ? defaults.classSkills : (list(o.classSkills, 'classSkills', MAX_PICKS, isSkillId) as GuidedChoices['classSkills']),
     classOptions: o.classOptions === undefined ? defaults.classOptions : classOptions(o.classOptions),
     backgroundTool: o.backgroundTool === undefined ? '' : string(o.backgroundTool, 'backgroundTool'),

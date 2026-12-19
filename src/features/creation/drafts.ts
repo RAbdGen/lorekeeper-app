@@ -7,9 +7,12 @@ import {
 } from '../../db/characterDrafts';
 import type { CharacterEdition } from '../../db/characters';
 import type { SqlDatabase } from '../../db/types';
+import { getOriginCatalog, makeLookup } from '../origins/catalog';
 import { emptyChoices, isPristine, type GuidedChoices } from './choices';
 import { DRAFT_VERSION, DraftReadError, parseChoices, serializeChoices, type UnreadableReason } from './draftJson';
-import { STEP_PLANS } from './plan';
+import { STEP_PLANS, visibleSteps } from './plan';
+import { reconcileChoices } from './reconcile';
+import { stepLogic, stepsWritten, type WrittenStepId } from './steps';
 
 export interface GuidedDraft {
   id: number;
@@ -42,9 +45,28 @@ export async function listDrafts(db: SqlDatabase): Promise<StoredDraft[]> {
   return drafts.filter((d) => d.status === 'unreadable' || !isPristine(d.draft.choices));
 }
 
+/**
+ * A draft stored when the steps came in another order may stand past steps that are now earlier and not done (the
+ * class choices used to come before the background). It resumes at the first of them; a draft on the recap stays there.
+ * The draft written by this version never has such a step: each step is done before the next one is reached.
+ */
+export function rewindDraft(draft: GuidedDraft): GuidedDraft {
+  const { edition, step } = draft;
+  const order = STEP_PLANS[edition].map((s) => s.id);
+  const at = order.findIndex((id) => id === step);
+  if (step === 'recap' || at < 0) return draft;
+  const ctx = { edition, choices: draft.choices, lookup: makeLookup(getOriginCatalog(), []) };
+  const reconciled = { ...ctx, choices: reconcileChoices(ctx) };
+  const undone = visibleSteps(reconciled, stepsWritten(edition)).find(
+    (id) => order.indexOf(id) <= at && stepLogic(id as WrittenStepId).errors(reconciled).length > 0,
+  );
+  return undone && undone !== step ? { ...draft, step: undone } : draft;
+}
+
 export async function loadDraft(db: SqlDatabase, id: number): Promise<StoredDraft | null> {
   const row = await getCharacterDraft(db, id);
-  return row ? readDraft(row) : null;
+  const found = row && readDraft(row);
+  return found?.status === 'ready' ? { status: 'ready', draft: rewindDraft(found.draft) } : found;
 }
 
 const contentOf = (step: string, choices: GuidedChoices) => ({ step, draftVersion: DRAFT_VERSION, json: serializeChoices(choices) });

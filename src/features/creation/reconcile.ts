@@ -7,6 +7,7 @@ import {
   classSkillChoice,
   backgroundSkills,
   speciesSkillChoice,
+  raceSkillSpec,
   classSpells,
   isStandardLanguage,
   maxGuidedLevel,
@@ -86,10 +87,15 @@ export function reconcileChoices(ctx: StepContext): GuidedChoices {
       ? choices.equipment
       : { class: offered(classPackages(ctx), choices.equipment.class), background: offered(backgroundPackages(ctx), choices.equipment.background) };
 
-  // The skill of the species: only from its list, and not one that the background or the class already gives.
+  // The skill of the species is chosen before the class skills: only from its list, and not one that the background gives.
+  // One that the class also took stays (the species wins): the class step flags the overlap, it never loses a pick silently.
   const fromSpecies = speciesSkillChoice(ctx);
-  const taken = [...backgroundSkills(ctx), ...next.classSkills];
+  const taken = backgroundSkills(ctx);
   next.speciesSkill = choices.speciesSkill && fromSpecies?.includes(choices.speciesSkill) && !taken.includes(choices.speciesSkill) ? choices.speciesSkill : null;
+
+  // 2014: the skills picked for the race (any, but none that the background or the race already gives); none for another race.
+  const race = raceSkillSpec(ctx);
+  next.raceSkills = unique(choices.raceSkills.filter((s) => !taken.includes(s) && !race.fixed.includes(s))).slice(0, race.pick);
 
   return same(next, choices) ? choices : next;
 }

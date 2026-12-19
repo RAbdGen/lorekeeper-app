@@ -80,6 +80,10 @@ export interface CreationCatalog {
         skillsTitle: string;
         /** `{{picked}}`, `{{count}}`. */
         skillsCount: string;
+        /** 2014: the skills the race lets pick (Half-Elf). */
+        raceSkillsTitle: string;
+        /** `{{picked}}`, `{{count}}`. */
+        raceSkillsCount: string;
         /** `{{list}}`. */
         fromBackground: string;
         /** `{{picked}}`, `{{count}}`. */
@@ -289,6 +293,7 @@ export const enCreation: CreationCatalog = {
       raceRequired: 'Choose a race to continue.',
       optionRequired: 'Choose one of its options to continue.',
       speciesSkillRequired: 'Choose the skill your species gives you to continue.',
+      raceSkillsIncomplete: 'Choose the skills your race lets you pick, all different from your other skills.',
       backgroundRequired: 'Choose a background to continue.',
       nameRequired: 'Give your character a name to continue.',
       classRequired: 'Choose a class to continue.',
@@ -314,7 +319,7 @@ export const enCreation: CreationCatalog = {
       introRace: 'Your race gives your character innate traits and ability score increases.',
       options: 'Options of {{name}}',
       skillTitle: 'Skill',
-      skillHint: 'Your species gives you proficiency in one skill, to choose here. Skills your background or class already give are not offered.',
+      skillHint: 'Your species gives you proficiency in one skill, to choose here. Skills your background already gives are not offered. Your class skills come next, from what is left.',
     },
     background: {
       intro2024:
@@ -345,6 +350,8 @@ export const enCreation: CreationCatalog = {
         intro: 'Your class gives you a few skills to choose from its list, and sometimes a choice that shapes how it plays.',
         skillsTitle: 'Skills',
         skillsCount: 'Skills: {{picked}} of {{count}}',
+        raceSkillsTitle: 'Skills from your race',
+        raceSkillsCount: 'Your race lets you pick skills of your choice: {{picked}} of {{count}}. A skill you already have from your background or class is not offered.',
         fromBackground: 'Already given by your background or species: {{list}}',
         pickCount: 'Choose {{count}} ({{picked}} chosen)',
         requires: 'Requires: {{text}}',
@@ -538,6 +545,7 @@ export const frCreation: CreationCatalog = {
       raceRequired: 'Choisissez une race pour continuer.',
       optionRequired: 'Choisissez l’une de ses options pour continuer.',
       speciesSkillRequired: 'Choisissez la compétence que votre espèce vous donne pour continuer.',
+      raceSkillsIncomplete: 'Choisissez les compétences que votre race vous laisse choisir, toutes différentes de vos autres compétences.',
       backgroundRequired: 'Choisissez un historique pour continuer.',
       nameRequired: 'Donnez un nom à votre personnage pour continuer.',
       classRequired: 'Choisissez une classe pour continuer.',
@@ -563,7 +571,7 @@ export const frCreation: CreationCatalog = {
       introRace: 'Votre race donne à votre personnage des traits innés et des bonus de caractéristiques.',
       options: 'Options de {{name}}',
       skillTitle: 'Compétence',
-      skillHint: 'Votre espèce vous donne la maîtrise d’une compétence, à choisir ici. Celles que votre historique ou votre classe donnent déjà ne sont pas proposées.',
+      skillHint: 'Votre espèce vous donne la maîtrise d’une compétence, à choisir ici. Celles que votre historique donne déjà ne sont pas proposées. Les compétences de votre classe viennent ensuite, parmi celles qui restent.',
     },
     background: {
       intro2024:
@@ -594,6 +602,8 @@ export const frCreation: CreationCatalog = {
         intro: 'Votre classe vous donne quelques compétences à choisir dans sa liste, et parfois un choix qui change sa façon de jouer.',
         skillsTitle: 'Compétences',
         skillsCount: 'Compétences : {{picked}} sur {{count}}',
+        raceSkillsTitle: 'Compétences de votre race',
+        raceSkillsCount: 'Votre race vous laisse choisir des compétences : {{picked}} sur {{count}}. Une compétence que votre historique ou votre classe vous donne déjà n’est pas proposée.',
         fromBackground: 'Déjà données par votre historique ou votre espèce : {{list}}',
         pickCount: 'Choisissez-en {{count}} ({{picked}} choisi)',
         requires: 'Prérequis : {{text}}',

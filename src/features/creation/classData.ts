@@ -243,7 +243,7 @@ export const backgroundSkills = ({ choices, lookup }: StepContext): SkillId[] =>
 /**
  * The species of the SRD 5.2.1 that let pick a skill, by their ref: Elf (Keen Senses: Insight, Perception or Survival) and
  * Human (Skillful: any one). The data keeps these traits as text only; `classSteps.test.ts` checks that they are still there.
- * 2014 has none yet: its races give their skills fixed or, for the Half-Elf, two to pick (not guided).
+ * 2014 has none: its races give their skills fixed or, for the Half-Elf, two to pick (see `raceSkillSpec`).
  */
 const SPECIES_SKILL: Record<string, readonly SkillId[]> = {
   'srd:2024:elf': ['insight', 'perception', 'survival'],
@@ -254,8 +254,29 @@ const SPECIES_SKILL: Record<string, readonly SkillId[]> = {
 export const speciesSkillChoice = ({ edition, choices }: StepContext): readonly SkillId[] | null =>
   (edition === '2024' && choices.species?.ref && SPECIES_SKILL[choices.species.ref]) || null;
 
-/** The skills that the origin already gives: the background's, and the one picked for the species. */
-export const originSkills = (ctx: StepContext): SkillId[] => [...backgroundSkills(ctx), ...(ctx.choices.speciesSkill ? [ctx.choices.speciesSkill] : [])];
+/**
+ * The 2014 races of the SRD 5.1 that give skills, by ref: Elf (Keen Senses: Perception), Half-Orc (Menacing:
+ * Intimidation) and Half-Elf (Skill Versatility: two of any). `classSteps.test.ts` checks that the traits are still there.
+ * Dwarf Stonecunning is left out: it gives a proficiency in one case only.
+ */
+const RACE_SKILLS_2014: Record<string, { fixed: readonly SkillId[]; pick: number }> = {
+  'srd:2014:elf': { fixed: ['perception'], pick: 0 },
+  'srd:2014:half-orc': { fixed: ['intimidation'], pick: 0 },
+  'srd:2014:half-elf': { fixed: [], pick: 2 },
+};
+const NO_RACE_SKILLS = { fixed: [], pick: 0 } as const;
+
+/** 2014: the skills the race gives (`fixed`, no action) and how many of any it lets pick (`pick`). */
+export const raceSkillSpec = ({ edition, choices }: StepContext): { fixed: readonly SkillId[]; pick: number } =>
+  (edition === '2014' && choices.species?.ref && RACE_SKILLS_2014[choices.species.ref]) || NO_RACE_SKILLS;
+
+/** The skills that the origin already gives: the background's, the one picked for the 2024 species, the race's (2014, fixed and picked). */
+export const originSkills = (ctx: StepContext): SkillId[] => [
+  ...backgroundSkills(ctx),
+  ...(ctx.choices.speciesSkill ? [ctx.choices.speciesSkill] : []),
+  ...raceSkillSpec(ctx).fixed,
+  ...ctx.choices.raceSkills,
+];
 
 export interface BackgroundTools {
   fixed: LocalizedText[];
