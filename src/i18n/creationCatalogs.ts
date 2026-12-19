@@ -348,7 +348,7 @@ export const enCreation: CreationCatalog = {
       },
       classChoices: {
         intro: 'Your class gives you a few skills to choose from its list, and sometimes a choice that shapes how it plays.',
-        skillsTitle: 'Skills',
+        skillsTitle: 'Skills from your class',
         skillsCount: 'Skills: {{picked}} of {{count}}',
         raceSkillsTitle: 'Skills from your race',
         raceSkillsCount: 'Your race lets you pick skills of your choice: {{picked}} of {{count}}. A skill you already have from your background or class is not offered.',
@@ -600,7 +600,7 @@ export const frCreation: CreationCatalog = {
       },
       classChoices: {
         intro: 'Votre classe vous donne quelques compétences à choisir dans sa liste, et parfois un choix qui change sa façon de jouer.',
-        skillsTitle: 'Compétences',
+        skillsTitle: 'Compétences de votre classe',
         skillsCount: 'Compétences : {{picked}} sur {{count}}',
         raceSkillsTitle: 'Compétences de votre race',
         raceSkillsCount: 'Votre race vous laisse choisir des compétences : {{picked}} sur {{count}}. Une compétence que votre historique ou votre classe vous donne déjà n’est pas proposée.',
