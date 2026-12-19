@@ -68,7 +68,7 @@ Avancer par petites tranches testables sur le téléphone.
 ## Déploiement
 
 - Projet EAS `@wiisteer/lorekeeper` (`app.json` : `owner`, `extra.eas.projectId`, `updates.url`). Secret GitHub `EXPO_TOKEN` en place.
-- `runtimeVersion` en politique `fingerprint` : une OTA n'atteint jamais un APK au code natif incompatible ; tout changement natif (nouveau module, config native) exige un nouvel APK.
+- `runtimeVersion` en politique `fingerprint` : une OTA n'atteint jamais un APK au code natif incompatible ; tout changement natif (nouveau module, config native) exige un nouvel APK. **`.gitignore` et les `scripts` de `package.json` comptent aussi** : ne pas y toucher entre deux APK ; vérifier l'empreinte sur le commit final avant toute publication `beta`.
 - **OTA** : `eas-update.yml` publie sur le canal `preview` après chaque CI verte sur `main`.
 - **APK** : `eas-build.yml`, profil `preview`, à la main (`workflow_dispatch`) ou sur tag `v*`. Palier gratuit EAS limité en builds : jamais à chaque push.
 - Guide complet : `docs/deploiement.md`.
