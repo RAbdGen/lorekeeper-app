@@ -18,9 +18,15 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
     changes: {
       fr: [
         'Mises à jour : l’application vous prévient quand une mise à jour est prête, puis vous montre les nouveautés. Elles restent lisibles dans les Réglages.',
+        'Classes : une ou deux caractéristiques conseillées pour la plupart, trois pour le Paladin.',
+        'Sorts : ils sont triés par ordre alphabétique dans la création guidée et sur la fiche.',
+        'Création guidée : la description de vos sous-races perso s’affiche.',
       ],
       en: [
         'Updates: the app tells you when an update is ready, then shows you what is new. You can read it again in Settings.',
+        'Classes: one or two suggested abilities for most of them, three for the Paladin.',
+        'Spells: they are in alphabetical order in guided creation and on the sheet.',
+        'Guided creation: the description of your custom subraces is shown.',
       ],
     },
   },
