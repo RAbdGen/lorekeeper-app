@@ -1,3 +1,3 @@
 export { FeatureDrawer } from './FeatureDrawer';
 export { WikiCard } from './WikiCard';
-export { useAbilityList } from './useAbilityList';
+export { useAbilityList, useClassCardLine } from './useAbilityList';

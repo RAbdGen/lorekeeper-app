@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { DigestCard, Markup, OptionChoice } from '@/components/origins';
 import { Chip } from '@/components/spells';
 import { PressableScale, Segmented, Text } from '@/components/ui';
-import { useAbilityList } from '@/components/wiki';
+import { useClassCardLine } from '@/components/wiki';
 import { indexKey } from '@/data/officialIndex';
 import {
   GUIDED_MAX_LEVEL,
@@ -34,7 +34,7 @@ export function ClassStep({ ctx, update }: StepProps) {
   const { locale } = useLocale();
   const router = useRouter();
   const guard = useNavigationGuard();
-  const abilities = useAbilityList();
+  const cardLine = useClassCardLine();
   const chosen = primaryClass(ctx.choices);
   const level = ctx.choices.classes[0].level;
   const ordered = useClassIds();
@@ -95,7 +95,7 @@ export function ClassStep({ ctx, update }: StepProps) {
               ) : (
                 <>
                   <Text variant="small" color="textMuted">
-                    {t('wiki.class.cardLine', { die: cls.hitDie, abilities: abilities(cls.primaryAbility) })}
+                    {cardLine(id)}
                   </Text>
                   <Text variant="small" color="textFaint">
                     {t('creation.guide.class.saves', { list: cls.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') })}

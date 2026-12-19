@@ -9,6 +9,7 @@ import {
   loadSrdFeatRules,
   loadSrdFeatText,
   loadSrdSubclassesOf,
+  secondaryAbilities,
   SRD_CLASSES_VERSION,
   type ClassFeature,
   type SrdClass,
@@ -167,6 +168,21 @@ describe.each(classes.map((c) => [c.id, c] as const))('class %s', (id, c) => {
       const widths = (text: string) => lines(text, '| ').map((l) => l.split(' | ').length);
       expect([path, widths(t.fr)]).toEqual([path, widths(t.en)]);
     }
+  });
+});
+
+describe('Standard Array by Class', () => {
+  const entry = (id: string) => loadSrdClassesIndex().classes.find((c) => c.id === id)!;
+
+  it('keeps the three best scores that are not already the primary ability', () => {
+    expect(secondaryAbilities(entry('barbarian'))).toEqual(['constitution', 'dexterity']);
+    expect(secondaryAbilities(entry('fighter'))).toEqual(['constitution']);
+    expect(secondaryAbilities(entry('paladin'))).toEqual(['constitution']);
+    expect(secondaryAbilities(entry('wizard'))).toEqual(['wisdom', 'constitution']);
+  });
+
+  it('is a permutation of 15, 14, 13, 12, 10, 8 for every class', () => {
+    for (const c of loadSrdClassesIndex().classes) expect(Object.values(c.standardArray).sort((a, b) => b - a)).toEqual([15, 14, 13, 12, 10, 8]);
   });
 });
 

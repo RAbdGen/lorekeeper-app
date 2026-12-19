@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native
 
 import { EmptyState, SearchField } from '@/components/spells';
 import { Text } from '@/components/ui';
-import { WikiCard, useAbilityList } from '@/components/wiki';
+import { WikiCard, useClassCardLine } from '@/components/wiki';
 import { loadSrdClassesIndex } from '@/data/classes';
 import { localized } from '@/features/origins';
 import { filterClasses } from '@/features/wiki';
@@ -23,7 +23,7 @@ export default function WikiClassesScreen() {
   const { locale } = useLocale();
   const router = useRouter();
   const guard = useNavigationGuard();
-  const abilities = useAbilityList();
+  const cardLine = useClassCardLine();
   const bottom = useBottomInset(spacing.xxl, useKeyboardVisible());
   const headerHeight = useHeaderHeight();
   const [edition] = useGrimoireEdition();
@@ -58,7 +58,7 @@ export default function WikiClassesScreen() {
             <WikiCard
               key={c.id}
               title={localized(c.name, locale)}
-              lines={[t('wiki.class.cardLine', { die: c.hitDie, abilities: abilities(c.primaryAbility) })]}
+              lines={[cardLine(c.id)]}
               onPress={() => guard(() => router.push({ pathname: '/wiki/class/[id]', params: { id: c.id } }))}
             />
           ))}

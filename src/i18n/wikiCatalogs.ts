@@ -25,6 +25,8 @@ export interface WikiCatalogText {
     class: {
       /** Line of a class card: `{{die}}` is the size of the Hit Point Die, `{{abilities}}` the primary ability. */
       cardLine: string;
+      /** Same, with `{{secondary}}`: the next best abilities of the SRD Standard Array. */
+      cardLineThen: string;
       hitDie: string;
       primaryAbility: string;
       savingThrows: string;
@@ -86,6 +88,7 @@ export const enWiki: WikiCatalogText = {
     and: ' and ',
     class: {
       cardLine: 'd{{die}} · {{abilities}}',
+      cardLineThen: 'd{{die}} · {{abilities}}, then {{secondary}}',
       hitDie: 'Hit Point Die',
       primaryAbility: 'Primary ability',
       savingThrows: 'Saving throws',
@@ -142,6 +145,7 @@ export const frWiki: WikiCatalogText = {
     and: ' et ',
     class: {
       cardLine: 'd{{die}} · {{abilities}}',
+      cardLineThen: 'd{{die}} · {{abilities}}, puis {{secondary}}',
       hitDie: 'Dé de vie',
       primaryAbility: 'Caractéristique principale',
       savingThrows: 'Jets de sauvegarde',

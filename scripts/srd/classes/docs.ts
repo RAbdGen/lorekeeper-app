@@ -46,8 +46,16 @@ export interface RawSidebar {
   nodes: Node[];
 }
 
+/** "Standard Array by Class" (Character Creation): header cells and one row per class, as printed. */
+export interface RawStandardArray {
+  page: number;
+  header: string;
+  rows: { name: string; scores: string[] }[];
+}
+
 export interface ClassesDoc extends SrdDoc {
   lang: Lang;
+  standardArray: RawStandardArray;
   levelTables: RawLevelTable[];
   traits: RawTraits[];
   sidebars: RawSidebar[];
@@ -222,6 +230,28 @@ function readTraits(page: readonly PdfItem[], caption: PdfItem, labels: readonly
   return { traits: { page: caption.page, caption: squash(caption.text), entries }, used: new Set([caption, ...box]) };
 }
 
+/**
+ * The table sits in the Character Creation chapter, in one column, as cells of the table font: a bold title row,
+ * then one row per class (its name, six scores). Reading stops at the first item that is not a cell.
+ */
+function readStandardArray(all: readonly PdfItem[], lang: Lang): RawStandardArray {
+  const title = lang === 'en' ? 'Standard Array by Class' : 'Valeurs standard par classe';
+  const caption = all.filter((i) => isCaption(i) && squash(i.text) === title);
+  if (caption.length !== 1) throw new Error(`${lang}52: ${caption.length} titles "${title}", 1 expected`);
+  const [c] = caption;
+  const below = all.filter((i) => i.page === c.page && columnOf(i) === columnOf(c) && i.top > c.top && i.text.trim() !== '').sort(byPosition);
+  const cells = below.slice(0, Math.max(0, below.findIndex((i) => !isCell(i))));
+  const rows: PdfItem[][] = [];
+  for (const i of cells) {
+    const r = rows[rows.length - 1];
+    if (r && Math.abs(i.top - r[0].top) <= 4) r.push(i);
+    else rows.push([i]);
+  }
+  const [head, ...body] = rows;
+  const words = (r: PdfItem[]) => squash([...r].sort((a, b) => a.left - b.left).map((i) => i.text).join(' ')).split(' ');
+  return { page: c.page, header: words(head).join(' '), rows: body.map((r) => ({ name: words(r)[0], scores: words(r).slice(1) })) };
+}
+
 /** Labels of the traits box, in the order of the box ("Tool Proficiencies" is missing for most classes). */
 export const TRAIT_LABELS = {
   primary: { en: 'Primary Ability', fr: 'Caractéristique principale' },
@@ -324,7 +354,7 @@ export function loadClassesDoc(lang: Lang, pdfPath: string, notes: ParseNotes): 
   where = id;
   const nodes = repairNodes(buildNodes(lines, { layout, vocab, notes, fullWidth: bodyFullWidth(lines, layout) }), joiner);
   const raw = all.filter((i) => i.page >= from && i.page <= to && i.top >= HEADER_TOP && i.top < FOOTER_TOP);
-  return { id, lang, layout, items, lines, nodes, levelTables, traits, sidebars, joiner, vocab, rawLetters: letterCount(raw.map((i) => i.text)), problems };
+  return { id, lang, standardArray: readStandardArray(all, lang), layout, items, lines, nodes, levelTables, traits, sidebars, joiner, vocab, rawLetters: letterCount(raw.map((i) => i.text)), problems };
 }
 
 const letterCount = (texts: readonly string[]): number => texts.reduce((n, t) => n + (t.match(/[\p{L}\p{N}]/gu) ?? []).length, 0);
