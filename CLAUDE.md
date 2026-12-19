@@ -71,7 +71,7 @@ Avancer par petites tranches testables sur le téléphone.
 - `runtimeVersion` en politique `fingerprint` : une OTA n'atteint jamais un APK au code natif incompatible ; tout changement natif (nouveau module, config native) exige un nouvel APK. **`.gitignore` et les `scripts` de `package.json` comptent aussi** : ne pas y toucher entre deux APK ; vérifier l'empreinte sur le commit final avant toute publication `beta`.
 - **OTA** : `eas-update.yml` publie sur le canal `preview` après chaque CI verte sur `main`.
 - **APK** : `eas-build.yml`, profil `preview`, à la main (`workflow_dispatch`) ou sur tag `v*`. Palier gratuit EAS limité en builds : jamais à chaque push.
-- **Annonce** : toute publication sur `beta` s'accompagne d'une entrée dans `CHANGELOG.md` (dans la PR, avant de publier) et d'un message d'annonce court, avec les nouveautés, que l'utilisateur envoie à ses testeurs.
+- **Annonce dans l'app** : toute publication sur `beta` ajoute une entrée FR/EN en tête de `src/data/changelog.ts` (dans la PR, avant de publier ; un `id` publié ne change jamais). `UpdateNotice` (au-dessus des onglets) prévient qu'une mise à jour est prête, puis affiche les nouveautés au premier lancement ; elles restent lisibles dans Réglages > À propos. Fournir aussi un court message à envoyer aux testeurs.
 - Guide complet : `docs/deploiement.md`.
 
 ## Commandes
