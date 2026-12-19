@@ -12,7 +12,7 @@ import {
   toggled,
   type GuidedChoices,
 } from '../choices';
-import { speciesSkillChoice, boostBonuses, classChoiceSpecs, classTraining, classSpells, finalScores, spellCounts } from '../classData';
+import { speciesSkillChoice, boostBonuses, classChoiceSpecs, classTraining, classSpells, classSpellsByName, finalScores, spellCounts, spellName } from '../classData';
 import { deriveCharacter, deriveSpells } from '../derive';
 import { visibleSteps, type StepContext, type StepId } from '../plan';
 import { reconcileChoices } from '../reconcile';
@@ -238,6 +238,18 @@ describe('spells step', () => {
     expect(slugs).toContain('fire-bolt');
     expect(slugs).not.toContain('sacred-flame');
     expect(classSpells('wizard').every((s) => (s.edition ?? '2024') === '2024')).toBe(true);
+  });
+
+  it.each(['2024', '2014'] as const)('lists the spells by level, then by the name shown (%s)', (edition) => {
+    for (const locale of ['fr', 'en'] as const) {
+      const list = classSpellsByName('wizard', edition, locale);
+      expect(list).toHaveLength(classSpells('wizard', edition).length);
+      for (const level of [0, 1]) {
+        const names = list.filter((s) => s.level === level).map((s) => spellName(s, locale));
+        expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, locale)));
+      }
+      expect(list.map((s) => s.level)).toEqual(list.map((s) => s.level).sort((a, b) => a - b));
+    }
   });
 });
 

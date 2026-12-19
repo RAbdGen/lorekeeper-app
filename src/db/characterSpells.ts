@@ -135,6 +135,8 @@ export async function listCharacterSpells(
   if (rows.length === 0) return [];
   const spells = await listSpells(db, { locale, ids: [...new Set(rows.map((r) => r.spell_id))] });
   const byId = new Map(spells.map((s) => [s.id, s]));
+  // Not the order of the query: SQLite puts the accented names ("Éclair") after Z.
+  spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, locale) || a.id - b.id);
   const order = new Map(spells.map((s, index) => [s.id, index]));
   return rows
     .filter((row) => byId.has(row.spell_id))
