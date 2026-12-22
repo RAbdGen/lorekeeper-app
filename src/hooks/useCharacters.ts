@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 
 import {
   getCharacter,
+  getClassResources,
   getSpellSlots,
   listCharacterSpells,
   listCharacters,
@@ -11,6 +12,7 @@ import {
   type CharacterSpell,
   type CharacterSummary,
   type Locale,
+  type ResourceState,
   type SpellSlotState,
 } from '@/db';
 
@@ -58,6 +60,7 @@ export interface CharacterSheetData {
   character: Character;
   spells: CharacterSpell[];
   slots: SpellSlotState;
+  resources: ResourceState[];
 }
 
 export function useCharacterSheet(characterId: number, locale: Locale) {
@@ -66,11 +69,12 @@ export function useCharacterSheet(characterId: number, locale: Locale) {
     if (!Number.isInteger(characterId)) return null;
     const character = await getCharacter(db, characterId);
     if (!character) return null;
-    const [spells, slots] = await Promise.all([
+    const [spells, slots, resources] = await Promise.all([
       listCharacterSpells(db, characterId, locale),
       getSpellSlots(db, characterId),
+      getClassResources(db, characterId),
     ]);
-    return { character, spells, slots };
+    return { character, spells, slots, resources };
   }, [db, characterId, locale]);
   return useFocusedLoad<CharacterSheetData>(load);
 }

@@ -6,6 +6,8 @@ export type DataErrorCode =
   /** A custom origin still used by a character (or the parent of another custom origin). */
   | 'origin_in_use'
   | 'no_slot_available'
+  /** A class resource (Ki, Rage, Lay on Hands…) has less left than asked. */
+  | 'no_resource_available'
   | 'schema_too_new'
   | 'migration_failed';
 

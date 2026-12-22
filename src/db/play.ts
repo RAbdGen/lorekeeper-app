@@ -50,6 +50,7 @@ export interface PlaySnapshot {
   slots: { level: number; used: number }[];
   hitDice: { id: number; used: number }[];
   features: { id: number; used: number }[];
+  resources: { id: string; used: number }[];
 }
 
 export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Promise<PlaySnapshot> {
@@ -64,6 +65,7 @@ export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Pr
     slots: await db.getAllAsync('SELECT slot_level AS level, used FROM character_spell_slots WHERE character_id = ?', [characterId]),
     hitDice: await db.getAllAsync('SELECT id, hit_dice_used AS used FROM character_classes WHERE character_id = ?', [characterId]),
     features: await db.getAllAsync('SELECT id, uses_spent AS used FROM character_features WHERE character_id = ?', [characterId]),
+    resources: await db.getAllAsync('SELECT resource_id AS id, used FROM character_resources WHERE character_id = ? ORDER BY resource_id', [characterId]),
   };
 }
 
@@ -79,6 +81,10 @@ export async function restorePlaySnapshot(db: SqlDatabase, characterId: number, 
     await db.runAsync('DELETE FROM character_spell_slots WHERE character_id = ?', [characterId]);
     for (const { level, used } of snapshot.slots) {
       await db.runAsync('INSERT INTO character_spell_slots (character_id, slot_level, used) VALUES (?, ?, ?)', [characterId, level, used]);
+    }
+    await db.runAsync('DELETE FROM character_resources WHERE character_id = ?', [characterId]);
+    for (const { id, used } of snapshot.resources) {
+      await db.runAsync('INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, ?, ?)', [characterId, id, used]);
     }
     for (const { id, used } of snapshot.hitDice) {
       await db.runAsync('UPDATE character_classes SET hit_dice_used = ? WHERE id = ? AND character_id = ?', [used, id, characterId]);

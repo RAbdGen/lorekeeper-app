@@ -6,8 +6,8 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmountSheet, BloodOverlay, CastBurst, CastSheet, HpBar, type AmountKind } from '@/components/play';
-import { DeathSaveRow, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
+import { AmountSheet, BloodOverlay, CastBurst, CastSheet, HpBar, type AmountKind, type PoolKind } from '@/components/play';
+import { DeathSaveRow, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
   changeVitals,
@@ -15,11 +15,14 @@ import {
   expendPactSlot,
   expendSpellSlot,
   longRest,
+  regainClassResource,
   restorePlaySnapshot,
   shortRest,
+  spendClassResource,
   takePlaySnapshot,
   type CharacterSpell,
   type PlaySnapshot,
+  type ResourceState,
 } from '@/db';
 import { groupByLevel, sheetNumbers } from '@/features/characters';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
@@ -73,8 +76,9 @@ function vibrate(feel: Feel) {
 }
 
 function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () => void; onLeave: () => void }) {
-  const { character, spells, slots } = data;
+  const { character, spells, slots, resources } = data;
   const { t } = useT();
+  const { locale } = useLocale();
   const db = useSQLiteContext();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -82,6 +86,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const reducedMotion = useReducedMotion();
   const [effects] = usePlayEffects();
   const [amountKind, setAmountKind] = useState<AmountKind | null>(null);
+  const [pool, setPool] = useState<{ resource: ResourceState; kind: PoolKind } | null>(null);
   const [casting, setCasting] = useState<CharacterSpell | null>(null);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -105,7 +110,15 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const enqueue = (task: () => Promise<string>) => {
     queue.current = queue.current
       .then(task)
-      .catch((e: unknown) => t(e instanceof DataError && e.code === 'no_slot_available' ? 'play.noSlotLeft' : 'play.error'))
+      .catch((e: unknown) =>
+        t(
+          e instanceof DataError && e.code === 'no_slot_available'
+            ? 'play.noSlotLeft'
+            : e instanceof DataError && e.code === 'no_resource_available'
+              ? 'play.resources.none'
+              : 'play.error',
+        ),
+      )
       .then((text) => {
         setMessage(text);
         setUndoCount(history.current.length);
@@ -142,6 +155,14 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       () => changeVitals(db, character.id, kind === 'damage' ? { kind, amount, critical } : { kind, amount }),
       kind === 'damage' ? () => feel('hit') : undefined,
     );
+
+  const changeResource = (resource: ResourceState, kind: PoolKind, amount: number) => {
+    const name = resource.name[locale];
+    act(
+      t(kind === 'spend' ? 'play.resources.spent' : 'play.resources.regained', { name, amount }),
+      () => (kind === 'spend' ? spendClassResource : regainClassResource)(db, character.id, resource.id, amount),
+    );
+  };
 
   const cast = (spell: CharacterSpell, mode: CastMode) => {
     const { name, school } = spell.spell;
@@ -272,6 +293,29 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           </SheetSection>
         ) : null}
 
+        {resources.length > 0 ? (
+          <SheetSection title={t('play.resources.title')}>
+            {resources.map((r) => {
+              const name = r.name[locale];
+              const isPool = r.kind === 'pool';
+              return (
+                <ResourceTrack
+                  key={r.id}
+                  name={name}
+                  max={r.max}
+                  used={r.used}
+                  pool={isPool}
+                  a11yLabel={t('play.resources.label', { name, available: r.available, max: r.max })}
+                  spendLabel={t(isPool ? 'play.resources.spendAmount' : 'play.resources.spend', { name })}
+                  regainLabel={t(isPool ? 'play.resources.regainAmount' : 'play.resources.regain', { name })}
+                  onSpend={() => (isPool ? setPool({ resource: r, kind: 'spend' }) : changeResource(r, 'spend', 1))}
+                  onRegain={() => (isPool ? setPool({ resource: r, kind: 'regain' }) : changeResource(r, 'regain', 1))}
+                />
+              );
+            })}
+          </SheetSection>
+        ) : null}
+
         {groups.map((group) => (
           <SheetSection
             key={group.level}
@@ -345,6 +389,19 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           onConfirm={(amount, critical) => {
             setAmountKind(null);
             changeHp(amountKind, amount, critical);
+          }}
+        />
+      ) : null}
+      {pool ? (
+        <AmountSheet
+          kind={pool.kind}
+          title={t(pool.kind === 'spend' ? 'play.resources.spendTitle' : 'play.resources.regainTitle', { name: pool.resource.name[locale] })}
+          max={pool.kind === 'spend' ? pool.resource.available : pool.resource.used}
+          canBeCritical={false}
+          onClose={() => setPool(null)}
+          onConfirm={(amount) => {
+            changeResource(pool.resource, pool.kind, amount);
+            setPool(null);
           }}
         />
       ) : null}

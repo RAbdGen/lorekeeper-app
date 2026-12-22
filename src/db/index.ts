@@ -2,6 +2,7 @@ export * from './appMeta';
 export * from './characterDrafts';
 export * from './characterSpells';
 export * from './characters';
+export * from './classResources';
 export * from './customOrigins';
 export * from './errors';
 export * from './migrate';

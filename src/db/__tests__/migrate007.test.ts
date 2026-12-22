@@ -2,7 +2,8 @@ import { dump, emptyBackupDb, fillBackupDb } from '../../test-utils/backupFixtur
 import type { NodeSqliteDatabase } from '../../test-utils/nodeSqlite';
 import { getCharacter, listCharacters } from '../characters';
 import { createCharacterDraft } from '../characterDrafts';
-import { getSchemaVersion, latestSchemaVersion, migrateDatabase } from '../migrate';
+import { getSchemaVersion, migrateDatabase } from '../migrate';
+import { MIGRATIONS } from '../migrations';
 
 let db: NodeSqliteDatabase;
 
@@ -31,7 +32,7 @@ describe('migration v7 (character drafts)', () => {
     // The fixture fills every table of the user's data.
     expect((await rows('SELECT COUNT(*) AS n FROM character_original_texts'))[0].n).toBeGreaterThan(0);
 
-    expect(await migrateDatabase(db)).toBe(latestSchemaVersion());
+    expect(await migrateDatabase(db, MIGRATIONS.slice(0, 7))).toBe(7);
 
     expect(await getSchemaVersion(db)).toBe(7);
     expect(await content()).toEqual(before.content);

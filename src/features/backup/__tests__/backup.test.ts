@@ -587,20 +587,34 @@ describe('versions', () => {
     for (let v = FIRST_BACKUP_SCHEMA; v < latestSchemaVersion(); v += 1) expect(BACKUP_STEPS[v]).toBeDefined();
   });
 
-  it('restores a backup written by schema 6, by addition and by replacement', async () => {
-    const old = await emptyBackupDb(6);
-    await fillBackupDb(old);
-    const made = await createBackup(old, meta);
-    old.close();
-    expect(JSON.parse(made.text).schemaVersion).toBe(6);
-    expect(made.verified).toBe(true);
-    const read = parseBackup(made.text);
-    // Dates aside, the very content the current schema would write.
+  // A database older than schema 8 cannot be read by this app, so the old file is the current one with the
+  // table that schema 8 added taken out.
+  it.each([6, 7])('restores a backup written by schema %i, by addition and by replacement', async (version) => {
+    const old = tamper((b) => {
+      b.schemaVersion = version;
+      for (const c of b.data.characters) delete c.children.character_resources;
+    });
+    const read = parseBackup(old);
     expect(read.counts).toEqual(backup.counts);
+    const expected = parseBackup(text).data;
+    expect(expected.characters.some((c) => c.children.character_resources.length > 0)).toBe(true);
+    for (const c of expected.characters) c.children.character_resources = [];
     await applyBackup(target, read.data, all(read.data));
-    sameUpToIds(await readBackupData(target), read.data);
+    sameUpToIds(await readBackupData(target), expected);
     await applyBackup(target, read.data, { kind: 'replace', expected: await readBackupData(target) });
-    sameUpToIds(await readBackupData(target), read.data);
+    sameUpToIds(await readBackupData(target), expected);
+  });
+
+  it('carries the class resources through a backup, and refuses an unknown one', async () => {
+    const rows = (data: BackupData) => data.characters.flatMap((c) => c.children.character_resources);
+    expect(rows(backup.data)).toEqual([
+      { resource_id: 'lay_on_hands', used: 15 },
+      { resource_id: 'rage', used: 2 },
+    ]);
+    await applyBackup(target, backup.data, all(backup.data));
+    expect(rows(await readBackupData(target))).toEqual(rows(backup.data));
+    const bad = tamper((b) => (b.data.characters[0].children.character_resources[0].resource_id = 'mana'));
+    expect(codeOf(() => parseBackup(bad))).toBe('invalid');
   });
 
   it('leaves the data of the current schema alone', () => {

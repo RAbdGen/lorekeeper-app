@@ -6,6 +6,7 @@ import { migration004SpellRuleset } from './004_spell_ruleset';
 import { migration005Srd2014Spells } from './005_srd_2014_spells';
 import { migration006OriginRefs } from './006_origin_refs';
 import { migration007CharacterDrafts } from './007_character_drafts';
+import { migration008ClassResources } from './008_class_resources';
 
 export interface Migration {
   /** Target `user_version`. Must be 1, 2, 3… in list order. */
@@ -26,4 +27,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration005Srd2014Spells,
   migration006OriginRefs,
   migration007CharacterDrafts,
+  migration008ClassResources,
 ];
