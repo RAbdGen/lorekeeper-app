@@ -13,6 +13,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'class-resources',
+    date: '2026-12-22',
+    changes: {
+      fr: [
+        'Mode Jeu : les ressources de classe se comptent comme les emplacements de sort. Points de crédo ou de ki du moine, points de sorcellerie, rages du barbare, imposition des mains du paladin et forme sauvage du druide. Les repos les rendent selon les règles.',
+        'Création guidée : les bonus raciaux (ou ceux de l’historique en 2024) se choisissent avant les caractéristiques, et chaque total s’affiche, par exemple 14 + 2 = 16.',
+      ],
+      en: [
+        'Play mode: class resources are counted like spell slots. The Monk’s Focus or Ki Points, Sorcery Points, the Barbarian’s Rages, the Paladin’s Lay on Hands and the Druid’s Wild Shape. Rests restore them by the rules.',
+        'Guided creation: the racial bonuses (or the background ones in 2024) are chosen before the ability scores, and each total is shown, for example 14 + 2 = 16.',
+      ],
+    },
+  },
+  {
     id: 'update-notice',
     date: '2026-12-19',
     changes: {
