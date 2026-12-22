@@ -71,7 +71,7 @@ describe('steps written', () => {
 
   it('walks a Wizard to the recap, in the order of the rules', () => {
     expect(visibleSteps(ctx(wizard()), stepsWritten('2024'))).toEqual([
-      'class', 'background', 'featAndTool', 'species', 'classChoices', 'languages', 'equipment', 'abilities', 'boosts', 'alignment', 'spells', 'identity', 'recap',
+      'class', 'background', 'featAndTool', 'species', 'classChoices', 'languages', 'equipment', 'boosts', 'abilities', 'alignment', 'spells', 'identity', 'recap',
     ]);
     // A Fighter casts nothing; a level 3 one has its subclass step.
     expect(visibleSteps(ctx(fighter()), stepsWritten('2024'))).not.toContain('spells');

@@ -152,8 +152,8 @@ describe('a draft written in the old order', () => {
     expect(resumes(draft('2014', 'raceBonuses', old2014))).toBe('background');
     // The background is there, the Half-Elf skills are not: the step that asks them.
     expect(resumes(draft('2014', 'abilities', acolyte(old2014)))).toBe('classChoices');
-    // Done: it stays.
-    expect(resumes(draft('2014', 'abilities', picks(acolyte(old2014), ['stealth', 'arcana'], ['history', 'medicine'])))).toBe('abilities');
+    // Done, but the racial increases now come before the abilities: the step that asks them.
+    expect(resumes(draft('2014', 'abilities', picks(acolyte(old2014), ['stealth', 'arcana'], ['history', 'medicine'])))).toBe('raceBonuses');
     // 2024, old order: class, class choices, subclass, background, species.
     const old2024 = { ...chooseClass(emptyChoices(), 'fighter'), classSkills: ['acrobatics', 'perception'] as GuidedChoices['classSkills'] };
     expect(resumes(draft('2024', 'classChoices', old2024))).toBe('background');

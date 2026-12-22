@@ -24,10 +24,12 @@ interface ScoreStepperProps {
   decrease: { label: string; enabled: boolean };
   onStep: (delta: 1 | -1) => void;
   note?: string;
+  /** Accessible label of the value when it is not the plain number. */
+  valueLabel?: string;
 }
 
 /** − [score] + for one ability. */
-export function ScoreStepper({ label, value, increase, decrease, onStep, note }: ScoreStepperProps) {
+export function ScoreStepper({ label, value, increase, decrease, onStep, note, valueLabel }: ScoreStepperProps) {
   return (
     <View style={styles.row}>
       <View style={styles.name}>
@@ -39,7 +41,7 @@ export function ScoreStepper({ label, value, increase, decrease, onStep, note }:
         ) : null}
       </View>
       <StepButton icon="minus" label={decrease.label} enabled={decrease.enabled} onPress={() => onStep(-1)} />
-      <Text variant="bodyStrong" style={styles.value} accessibilityLabel={`${label} ${value}`}>
+      <Text variant="bodyStrong" style={styles.value} accessibilityLabel={valueLabel ?? `${label} ${value}`}>
         {value}
       </Text>
       <StepButton icon="plus" label={increase.label} enabled={increase.enabled} onPress={() => onStep(1)} />
