@@ -195,7 +195,7 @@ export const frPlay: PlayCatalogText = {
     rest: 'Repos',
     shortRest: 'Repos court',
     longRest: 'Repos long',
-    restHint: 'Court : emplacements de pacte, ressources de classe qui reviennent et aptitudes de repos court. Long : PV, tous les emplacements et ressources, aptitudes et dés de vie.',
+    restHint: 'Court : emplacements de pacte, ressources de classe qui reviennent et capacités de repos court. Long : PV, tous les emplacements et ressources, capacités et dés de vie.',
     restNeedsHp: 'Il vous faut au moins 1 PV pour vous reposer.',
     undo: 'Annuler',
     ready: 'Chaque action peut être annulée ici.',

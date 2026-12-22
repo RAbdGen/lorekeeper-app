@@ -580,7 +580,7 @@ export const frCreation: CreationCatalog = {
       intro2024:
         'Votre historique est ce que faisait votre personnage avant l’aventure. Il donne trois caractéristiques à augmenter, un don d’origine, deux compétences, un outil et de l’équipement.',
       intro2014:
-        'Votre historique est ce que faisait votre personnage avant l’aventure. Il donne des compétences, des langues ou des outils, de l’équipement et une aptitude.',
+        'Votre historique est ce que faisait votre personnage avant l’aventure. Il donne des compétences, des langues ou des outils, de l’équipement et une capacité.',
     },
     alignment: {
       intro:
