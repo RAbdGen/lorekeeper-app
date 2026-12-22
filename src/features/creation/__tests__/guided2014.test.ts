@@ -62,7 +62,7 @@ describe('2014 steps', () => {
   it('walk a level 1 character to the recap, with the steps that have 2014 data', () => {
     const c = dwarfCleric();
     expect(visibleSteps(ctx(c), stepsWritten('2014'))).toEqual([
-      'species', 'class', 'subclass', 'background', 'classChoices', 'abilities', 'raceBonuses', 'spells', 'persona', 'recap',
+      'species', 'class', 'subclass', 'background', 'classChoices', 'raceBonuses', 'abilities', 'spells', 'persona', 'recap',
     ]);
     // Nothing is asked that the character cannot use: no 2024 step, and nothing the data does not have.
     expect(stepsWritten('2014').has('equipment')).toBe(false);

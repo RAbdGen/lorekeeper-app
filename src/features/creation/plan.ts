@@ -92,8 +92,9 @@ export const STEP_PLANS: Readonly<Record<CharacterEdition, readonly PlannedStep[
     { id: 'classChoices', applies: hasClass },
     { id: 'languages' },
     { id: 'equipment', applies: (ctx) => hasClass(ctx) && ctx.choices.background !== null },
-    { id: 'abilities' },
+    // Before the scores: the abilities step shows each total with its bonus.
     { id: 'boosts', applies: backgroundGives((b) => b.abilityOptions.length > 0) },
+    { id: 'abilities' },
     { id: 'alignment' },
     { id: 'spells', applies: hasSpells },
     { id: 'identity' },
@@ -106,8 +107,8 @@ export const STEP_PLANS: Readonly<Record<CharacterEdition, readonly PlannedStep[
     { id: 'background' },
     // After the race and the background: they give skills (and the Half-Elf picks two) that the class must not offer again.
     { id: 'classChoices', applies: hasClass },
-    { id: 'abilities' },
     { id: 'raceBonuses', applies: raceGivesBonuses },
+    { id: 'abilities' },
     { id: 'languagesAndTools' },
     { id: 'equipment' },
     { id: 'spells', applies: hasSpells },

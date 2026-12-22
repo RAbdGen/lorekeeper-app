@@ -317,9 +317,12 @@ export function boostBonuses(ctx: StepContext): Record<Ability, number> {
   return bonus;
 }
 
+/** The boost (2024) or the racial increases (2014) on each ability. */
+export const abilityBonuses = (ctx: StepContext): Record<Ability, number> => (ctx.edition === '2014' ? raceBonuses(ctx) : boostBonuses(ctx));
+
 /** Scores with the boost (2024) or the racial increases (2014), null where the base score is not set yet. */
 export function finalScores(ctx: StepContext): Record<Ability, number | null> {
-  const bonus = ctx.edition === '2014' ? raceBonuses(ctx) : boostBonuses(ctx);
+  const bonus = abilityBonuses(ctx);
   return Object.fromEntries(
     ABILITIES.map((a) => {
       const base = ctx.choices.abilityScores[a];
@@ -327,3 +330,7 @@ export function finalScores(ctx: StepContext): Record<Ability, number | null> {
     }),
   ) as Record<Ability, number | null>;
 }
+
+/** "14 + 2 = 16"; null when there is no bonus (nothing to show) or no base score yet. */
+export const bonusEquation = (base: number | null, bonus: number): string | null =>
+  base === null || bonus === 0 ? null : `${base} + ${bonus} = ${base + bonus}`;

@@ -154,6 +154,8 @@ export interface CreationCatalog {
         decrease: string;
         /** `{{name}}`. */
         valueOf: string;
+        /** `{{name}}`, `{{base}}`, `{{bonus}}`, `{{total}}`: the score with the racial or background bonus. */
+        withBonus: string;
       };
       boosts: {
         intro: string;
@@ -413,6 +415,7 @@ export const enCreation: CreationCatalog = {
         increase: 'Raise {{name}}',
         decrease: 'Lower {{name}}',
         valueOf: '{{name}}: {{value}}',
+        withBonus: '{{name}}: {{base}} plus {{bonus}} equals {{total}}',
       },
       boosts: {
         intro: 'Your background raises your abilities. Choose how: +2 and +1 on two abilities, or +1 on each of the three.',
@@ -665,6 +668,7 @@ export const frCreation: CreationCatalog = {
         increase: 'Augmenter {{name}}',
         decrease: 'Diminuer {{name}}',
         valueOf: '{{name}} : {{value}}',
+        withBonus: '{{name}} : {{base}} plus {{bonus}} égale {{total}}',
       },
       boosts: {
         intro: 'Votre historique augmente vos caractéristiques. Choisissez comment : +2 et +1 sur deux caractéristiques, ou +1 sur chacune des trois.',
