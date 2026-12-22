@@ -69,5 +69,18 @@
     "modulePathIgnorePatterns": [
       "<rootDir>/.claude/"
     ]
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "expo",
+        "expo-linking",
+        "expo-router",
+        "expo-splash-screen",
+        "expo-sqlite",
+        "expo-updates",
+        "jest-expo"
+      ]
+    }
   }
 }

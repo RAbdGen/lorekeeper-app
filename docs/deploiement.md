@@ -47,3 +47,7 @@ Les APK `preview` et `beta` ont le même identifiant : un seul des deux peut êt
 ## Limites
 
 Le palier gratuit d'EAS limite le nombre de builds par mois et d'utilisateurs actifs des OTA (<https://expo.dev/pricing>). Un build ne part donc jamais à chaque push.
+
+## Versions d'Expo figées jusqu'au prochain APK
+
+`package.json` liste dans `expo.install.exclude` les paquets d'Expo dont une version corrective est sortie après l'APK v0.1.0 (`expo`, `expo-linking`, `expo-router`, `expo-splash-screen`, `expo-sqlite`, `expo-updates`, `jest-expo`). Sans cette liste, `npx expo-doctor` (et donc la CI) échoue. Mettre ces paquets à jour changerait l'empreinte native : les APK déjà installés ne recevraient plus les mises à jour. Au prochain APK, vider cette liste, lancer `npx expo install --fix`, puis construire l'APK.
