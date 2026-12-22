@@ -10,6 +10,7 @@ import {
   type CharacterSpell,
   type Locale,
   type SpellRuleset,
+  type ResourceState,
   type SpellSlotState,
 } from '@/db';
 import {
@@ -24,7 +25,7 @@ import { normalizeText } from '@/features/spells';
 import { useT } from '@/i18n';
 import { formatModifier } from '@/rules';
 import { colors, radii, schoolColors, spacing } from '@/theme';
-import { RankMark, SheetSection, SlotTrack, StatTile, TileRow, ValueRow, Prose } from './SheetParts';
+import { RankMark, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow, ValueRow, Prose } from './SheetParts';
 
 interface TabProps {
   character: Character;
@@ -330,10 +331,27 @@ function SheetSpellRow({
   );
 }
 
-export function FeaturesTab({ character }: TabProps) {
+export function FeaturesTab({ character, locale, resources }: TabProps & { resources: ResourceState[] }) {
   const { t } = useT();
   return (
     <View style={styles.tab}>
+      {resources.length > 0 ? (
+        <SheetSection title={t('play.resources.title')}>
+          {resources.map((r) => {
+            const name = r.name[locale];
+            return (
+              <ResourceTrack
+                key={r.id}
+                name={name}
+                max={r.max}
+                used={r.used}
+                pool={r.kind === 'pool'}
+                a11yLabel={t('play.resources.label', { name, available: r.available, max: r.max })}
+              />
+            );
+          })}
+        </SheetSection>
+      ) : null}
       <SheetSection title={t('sheet.features')}>
         {character.features.length === 0 ? (
           <Text variant="small" color="textFaint" style={styles.padded}>

@@ -1,4 +1,4 @@
 export { BloodOverlay } from './BloodOverlay';
 export { CastBurst } from './CastBurst';
 export { HpBar } from './HpBar';
-export { AmountSheet, CastSheet, type AmountKind } from './PlaySheets';
+export { AmountSheet, CastSheet, type AmountKind, type PoolKind } from './PlaySheets';

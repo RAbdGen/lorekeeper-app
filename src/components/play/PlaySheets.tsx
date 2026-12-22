@@ -8,9 +8,15 @@ import { useT } from '@/i18n';
 import { colors, radii, spacing } from '@/theme';
 
 export type AmountKind = 'damage' | 'heal' | 'temp';
+/** A pool of points (Lay on Hands): spent or given back. */
+export type PoolKind = 'spend' | 'regain';
 
 interface AmountSheetProps {
-  kind: AmountKind;
+  kind: AmountKind | PoolKind;
+  /** Replaces the title of the kind (the name of the resource). */
+  title?: string;
+  /** The amount cannot go above it. */
+  max?: number;
   /** At 0 Hit Points, a critical hit counts as two failures. */
   canBeCritical: boolean;
   onClose: () => void;
@@ -18,7 +24,7 @@ interface AmountSheetProps {
 }
 
 /** Keypad for an exact amount. Mounted only while open, so it starts from zero each time. */
-export function AmountSheet({ kind, canBeCritical, onClose, onConfirm }: AmountSheetProps) {
+export function AmountSheet({ kind, title, max = Infinity, canBeCritical, onClose, onConfirm }: AmountSheetProps) {
   const { t } = useT();
   const [amount, setAmount] = useState(0);
   const sent = useRef(false);
@@ -32,9 +38,9 @@ export function AmountSheet({ kind, canBeCritical, onClose, onConfirm }: AmountS
       <Text variant="title">{label}</Text>
     </PressableScale>
   );
-  const digit = (d: number) => key(String(d), () => setAmount((a) => typeDigit(a, d)));
+  const digit = (d: number) => key(String(d), () => setAmount((a) => Math.min(typeDigit(a, d), max)));
   return (
-    <BottomSheet visible title={t(`play.amountTitle.${kind}`)} closeLabel={t('grimoire.close')} onClose={onClose}>
+    <BottomSheet visible title={title ?? t(`play.amountTitle.${kind}`)} closeLabel={t('grimoire.close')} onClose={onClose}>
       <ScrollView contentContainerStyle={styles.sheet}>
         <Text variant="display" style={styles.amount} accessibilityLiveRegion="polite">
           {amount}

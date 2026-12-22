@@ -96,6 +96,11 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
   await expendSpellSlot(db, hero.id, 1);
   await db.runAsync('UPDATE character_features SET uses_spent = 2 WHERE name = ?', ['Trait']);
   await db.runAsync('UPDATE characters SET pact_slots_used = 1 WHERE id = ?', [hero.id]);
+  // Schema 8 and later (the fixture also fills older databases).
+  const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+  if (version!.user_version >= 8) {
+    await db.runAsync("INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, 'rage', 2), (?, 'lay_on_hands', 15)", [hero.id, hero.id]);
+  }
 
   const other = await createCharacter(db, { name: 'Second test', species: 'Free text', edition: '2014' });
   await updateCharacter(db, other.id, { speciesRef: 'srd:2014:elf', speciesOptionRef: 'srd:2014:elf/high-elf' });

@@ -2,6 +2,6 @@ export { DeleteSheet, DuplicateSheet, Stepper } from './ActionSheets';
 export { CharacterCard, useClassLine } from './CharacterCard';
 export { CharacterForm } from './CharacterForm';
 export { SheetOrigins } from './SheetOrigins';
-export { RankMark, SheetSection, SlotTrack, StatTile, TileRow, ValueRow } from './SheetParts';
+export { RankMark, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow, ValueRow } from './SheetParts';
 export { DeathSaveRow, FeaturesTab, OverviewTab, ProfileTab, SkillsTab, SpellsTab } from './SheetTabs';
 export { SpellAssignSheet } from './SpellAssignSheet';

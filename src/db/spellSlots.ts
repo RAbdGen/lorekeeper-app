@@ -1,5 +1,6 @@
 import { SPELL_LEVELS, effectiveSpellSlots, isSlotLevel, type SlotLevel } from '../rules/spellcasting';
 import { NOW_SQL, getCharacter, type Character } from './characters';
+import { recoverClassResources } from './classResources';
 import { DataError, invalid, notFound } from './errors';
 import { transaction, type SqlDatabase } from './types';
 
@@ -146,8 +147,8 @@ export async function recoverPactSlot(db: SqlDatabase, characterId: number): Pro
 }
 
 /**
- * Short Rest: regains the Pact Magic slots (SRD 5.2.1, Warlock, "Pact Magic") and the uses of the features that
- * recover on a Short Rest. Spending Hit Point Dice is not modeled yet.
+ * Short Rest: regains the Pact Magic slots (SRD 5.2.1, Warlock, "Pact Magic"), the uses of the features that
+ * recover on a Short Rest and what the class resources give back (`recoverClassResources`). Spending Hit Point Dice is not modeled yet.
  */
 export async function shortRest(db: SqlDatabase, characterId: number): Promise<void> {
   await transaction(db, async () => {
@@ -157,11 +158,12 @@ export async function shortRest(db: SqlDatabase, characterId: number): Promise<v
     );
     if (run.changes === 0) throw notFound('Character', characterId);
     await db.runAsync("UPDATE character_features SET uses_spent = 0 WHERE character_id = ? AND recovery = 'short_rest'", [characterId]);
+    await recoverClassResources(db, characterId, 'short');
   });
 }
 
 /**
- * Long Rest: all lost Hit Points, every spell slot (Pact Magic included) and the uses of the features that recover
+ * Long Rest: all lost Hit Points, every spell slot (Pact Magic included), every class resource and the uses of the features that recover
  * on a rest. Spent Hit Point Dice all come back in 2024 (SRD 5.2.1, "Long Rest"), up to half of the total (at
  * least one) in 2014 (SRD 5.1). Temporary Hit Points are reset to 0 (project decision for 2024).
  */
@@ -174,6 +176,7 @@ export async function longRest(db: SqlDatabase, characterId: number): Promise<vo
       [characterId],
     );
     await db.runAsync('DELETE FROM character_spell_slots WHERE character_id = ?', [characterId]);
+    await recoverClassResources(db, characterId, 'long');
     await db.runAsync('UPDATE character_features SET uses_spent = 0 WHERE character_id = ? AND recovery IS NOT NULL', [characterId]);
     const total = classes.reduce((sum, c) => sum + c.level, 0);
     let regained = edition === '2014' ? Math.max(1, Math.floor(total / 2)) : total;

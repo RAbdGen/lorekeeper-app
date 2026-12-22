@@ -105,6 +105,17 @@ export type BackupStep = (data: unknown) => unknown;
 export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
   // Schema 7 only adds `character_drafts`, which a backup leaves out (see EXCLUDED_TABLES).
   6: (data) => data,
+  // Schema 8 adds `character_resources` to every character: none before.
+  7: (data) => {
+    const characters = (data as { characters?: unknown } | null)?.characters;
+    if (!Array.isArray(characters)) return data;
+    return {
+      ...(data as object),
+      characters: characters.map((c: { children?: object }) =>
+        c && typeof c.children === 'object' && c.children !== null ? { ...c, children: { character_resources: [], ...c.children } } : c,
+      ),
+    };
+  },
 };
 
 export function upgradeData(

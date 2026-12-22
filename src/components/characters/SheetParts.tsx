@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { Icon, PressableScale, Text } from '@/components/ui';
 import { useT } from '@/i18n';
 import type { ComputedValue, ProficiencyRank } from '@/rules';
-import { colors, radii, spacing } from '@/theme';
+import { colors, hitTarget, radii, spacing } from '@/theme';
 
 /** Titled card of the sheet. */
 export function SheetSection({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
@@ -138,6 +138,72 @@ export function SlotTrack({ label, max, used, a11yLabel }: { label: string; max:
   );
 }
 
+/**
+ * A class resource (Ki, Rage, Lay on Hands…): pips like the spell slots, or "15 / 25" for a pool of points. With
+ * `onSpend` and `onRegain` (play mode) the − and + buttons change it; without them it only reads.
+ */
+export function ResourceTrack({
+  name,
+  max,
+  used,
+  pool,
+  a11yLabel,
+  onSpend,
+  onRegain,
+  spendLabel,
+  regainLabel,
+}: {
+  name: string;
+  max: number;
+  used: number;
+  pool: boolean;
+  a11yLabel: string;
+  onSpend?: () => void;
+  onRegain?: () => void;
+  spendLabel?: string;
+  regainLabel?: string;
+}) {
+  const available = Math.max(0, max - used);
+  const button = (icon: 'minus' | 'plus', label: string | undefined, onPress: (() => void) | undefined, disabled: boolean) =>
+    onPress ? (
+      <PressableScale
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        style={[styles.resourceButton, disabled && styles.resourceButtonOff]}
+      >
+        <Icon name={icon} color={colors.accent} size={20} />
+      </PressableScale>
+    ) : null;
+  return (
+    <View style={styles.resource}>
+      <View style={styles.resourceHead} accessible accessibilityLabel={a11yLabel}>
+        <Text variant="label" color="textMuted" style={styles.resourceName}>
+          {name}
+        </Text>
+        <Text variant={pool ? 'bodyStrong' : 'label'} color={pool ? 'accent' : 'text'}>
+          {pool ? `${available} / ${max}` : `${available}/${max}`}
+        </Text>
+      </View>
+      {pool ? null : (
+        <View style={styles.pips} importantForAccessibility="no-hide-descendants">
+          {Array.from({ length: max }, (_, i) => (
+            <View key={i} style={[styles.pip, i < available ? styles.pipOn : styles.pipOff]} />
+          ))}
+        </View>
+      )}
+      {onSpend || onRegain ? (
+        <View style={styles.resourceActions}>
+          {button('minus', spendLabel, onSpend, available === 0)}
+          {button('plus', regainLabel, onRegain, used === 0)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Paragraph of free text, or a muted placeholder. */
 export function Prose({ text }: { text: string }) {
   const { t } = useT();
@@ -211,5 +277,20 @@ const styles = StyleSheet.create({
   pip: { width: PIP, height: PIP, borderRadius: radii.pill, borderWidth: 1.5, borderColor: colors.accent },
   pipOn: { backgroundColor: colors.accent },
   pipOff: { backgroundColor: 'transparent', borderColor: colors.borderStrong },
+  resource: { gap: spacing.sm, paddingVertical: spacing.sm },
+  resourceHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  resourceName: { flex: 1 },
+  resourceActions: { flexDirection: 'row', gap: spacing.sm },
+  resourceButton: {
+    flex: 1,
+    height: hitTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+  },
+  resourceButtonOff: { opacity: 0.4 },
   prose: { lineHeight: 25 },
 });

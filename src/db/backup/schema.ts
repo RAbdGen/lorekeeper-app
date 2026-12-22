@@ -1,5 +1,6 @@
 import { ABILITIES } from '../../rules/abilities';
 import { CLASS_IDS } from '../../rules/classes';
+import { RESOURCE_IDS } from '../../rules/classResources';
 import { SKILL_IDS } from '../../rules/skills';
 import { CHARACTER_SPELL_STATUSES } from '../characterSpells';
 import {
@@ -145,6 +146,12 @@ export const CHILDREN = {
     orderBy: 'slot_level',
     key: keyOf('slot_level'),
     columns: { slot_level: int(1, 9), max: int(0, 9) },
+  },
+  character_resources: {
+    links: ['character_id'],
+    orderBy: 'resource_id',
+    key: keyOf('resource_id'),
+    columns: { resource_id: oneOf(RESOURCE_IDS), used: count },
   },
   character_skills: {
     links: ['character_id'],
