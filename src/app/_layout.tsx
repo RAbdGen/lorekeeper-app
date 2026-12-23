@@ -76,6 +76,7 @@ export default function RootLayout() {
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="spell/[slug]" options={{ title: '' }} />
+            <Stack.Screen name="spell/custom" options={{ title: '' }} />
             <Stack.Screen name="character/new" options={{ title: '' }} />
             <Stack.Screen name="character/free" options={{ title: '' }} />
             <Stack.Screen name="character/guided" options={{ title: '' }} />

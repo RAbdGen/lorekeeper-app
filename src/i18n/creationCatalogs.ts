@@ -182,6 +182,13 @@ export interface CreationCatalog {
         extraCantrip: string;
         wizardNote: string;
         full: string;
+        /** `{{edition}}` is the other edition. */
+        inOtherEdition: string;
+        /** `{{name}}`. */
+        viewLabel: string;
+        copy: string;
+        /** `{{name}}`. */
+        copyLabel: string;
       };
     };
     details: string;
@@ -437,6 +444,10 @@ export const enCreation: CreationCatalog = {
         extraCantrip: 'Your order gives you one extra cantrip.',
         wizardNote: 'The Wizard also keeps a spellbook with more spells than it prepares: only the prepared ones are chosen here.',
         full: 'Full: remove one to pick another.',
+        inOtherEdition: 'Not here, but the {{edition}} rules have:',
+        viewLabel: 'See the spell {{name}}',
+        copy: 'Copy',
+        copyLabel: 'Copy {{name}} as one of your own spells',
       },
     },
     details: 'See the details',
@@ -690,6 +701,10 @@ export const frCreation: CreationCatalog = {
         extraCantrip: 'Votre ordre vous donne un sort mineur de plus.',
         wizardNote: 'Le magicien garde aussi un grimoire avec plus de sorts qu’il n’en prépare : seuls les sorts préparés se choisissent ici.',
         full: 'Complet : retirez-en un pour en choisir un autre.',
+        inOtherEdition: 'Introuvable ici, mais les règles {{edition}} ont :',
+        viewLabel: 'Voir le sort {{name}}',
+        copy: 'Copier',
+        copyLabel: 'Copier {{name}} dans vos sorts perso',
       },
     },
     details: 'Voir le détail',

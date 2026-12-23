@@ -74,6 +74,7 @@ export interface Catalog
     /** Accessibility label of the edition selector. */
     editionLabel: string;
     edition: { '2024': string; '2014': string; both: string };
+    createSpell: string;
   };
   badge: { edition2024: string; edition2014: string; imported: string; custom: string };
   spell: {
@@ -105,6 +106,40 @@ export interface Catalog
     notFoundTitle: string;
     notFoundBody: string;
     back: string;
+    /** Copies the spell into one of the user's own, to be edited. */
+    copy: string;
+    edit: string;
+    delete: string;
+    /** `{{name}}`. */
+    deleteTitle: string;
+    deleteBody: string;
+    deleteUsed: string;
+    deleteError: string;
+    cancel: string;
+  };
+  /** The form of the user's own spells; the other labels of its fields are those of `spell`. */
+  spellForm: {
+    newTitle: string;
+    editTitle: string;
+    copyTitle: string;
+    name: string;
+    level: string;
+    school: string;
+    classesHint: string;
+    castingTimePlaceholder: string;
+    rangePlaceholder: string;
+    verbal: string;
+    somatic: string;
+    material: string;
+    materialText: string;
+    durationPlaceholder: string;
+    description: string;
+    required: string;
+    errorSummary: string;
+    saveError: string;
+    save: string;
+    saving: string;
+    cancel: string;
   };
   settings: {
     title: string;
@@ -182,6 +217,7 @@ export const en: Catalog = {
     importSpell: 'Import a spell',
     editionLabel: 'Rules edition',
     edition: { '2024': '2024', '2014': '2014', both: 'Both' },
+    createSpell: 'Create a spell',
   },
   badge: { edition2024: '2024', edition2014: '2014', imported: 'Imported', custom: 'Custom' },
   spell: {
@@ -218,6 +254,37 @@ export const en: Catalog = {
     notFoundTitle: 'Spell not found',
     notFoundBody: 'This spell no longer exists in your grimoire.',
     back: 'Back to the grimoire',
+    copy: 'Copy and edit',
+    edit: 'Edit',
+    delete: 'Delete',
+    deleteTitle: 'Delete “{{name}}”?',
+    deleteBody: 'This cannot be undone.',
+    deleteUsed: 'A character has this spell. Remove it from the sheet first.',
+    deleteError: 'The spell could not be deleted.',
+    cancel: 'Cancel',
+  },
+  spellForm: {
+    newTitle: 'New spell',
+    editTitle: 'Edit the spell',
+    copyTitle: 'Copy of a spell',
+    name: 'Name',
+    level: 'Level',
+    school: 'School',
+    classesHint: 'Without a class, the spell is not offered in the class lists.',
+    castingTimePlaceholder: 'Action',
+    rangePlaceholder: '60 feet',
+    verbal: 'Verbal',
+    somatic: 'Somatic',
+    material: 'Material',
+    materialText: 'Material component',
+    durationPlaceholder: 'Instantaneous',
+    description: 'Description',
+    required: 'Required',
+    errorSummary: 'Fill in the required fields.',
+    saveError: 'The spell could not be saved.',
+    save: 'Save',
+    saving: 'Saving…',
+    cancel: 'Cancel',
   },
   settings: {
     title: 'Settings',
@@ -324,6 +391,7 @@ export const fr: Catalog = {
     importSpell: 'Importer un sort',
     editionLabel: 'Édition des règles',
     edition: { '2024': '2024', '2014': '2014', both: 'Les deux' },
+    createSpell: 'Créer un sort',
   },
   badge: { edition2024: '2024', edition2014: '2014', imported: 'Importé', custom: 'Perso' },
   spell: {
@@ -360,6 +428,37 @@ export const fr: Catalog = {
     notFoundTitle: 'Sort introuvable',
     notFoundBody: 'Ce sort n’existe plus dans votre grimoire.',
     back: 'Retour au grimoire',
+    copy: 'Copier et modifier',
+    edit: 'Modifier',
+    delete: 'Supprimer',
+    deleteTitle: 'Supprimer « {{name}} » ?',
+    deleteBody: 'Cette action est définitive.',
+    deleteUsed: 'Un personnage a ce sort. Retirez-le d’abord de sa fiche.',
+    deleteError: 'Impossible de supprimer le sort.',
+    cancel: 'Annuler',
+  },
+  spellForm: {
+    newTitle: 'Nouveau sort',
+    editTitle: 'Modifier le sort',
+    copyTitle: 'Copie d’un sort',
+    name: 'Nom',
+    level: 'Niveau',
+    school: 'École',
+    classesHint: 'Sans classe, le sort n’est pas proposé dans les listes de classe.',
+    castingTimePlaceholder: 'Action',
+    rangePlaceholder: '18 m',
+    verbal: 'Verbale',
+    somatic: 'Somatique',
+    material: 'Matérielle',
+    materialText: 'Composante matérielle',
+    durationPlaceholder: 'Instantanée',
+    description: 'Description',
+    required: 'Obligatoire',
+    errorSummary: 'Remplissez les champs obligatoires.',
+    saveError: 'Impossible d’enregistrer le sort.',
+    save: 'Enregistrer',
+    saving: 'Enregistrement…',
+    cancel: 'Annuler',
   },
   settings: {
     title: 'Réglages',

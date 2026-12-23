@@ -136,6 +136,8 @@ export interface CustomSpellInput extends Omit<SpellCore, 'slug'> {
   translations: SpellTranslations;
   /** Defaults to 2024. */
   edition?: SpellEdition;
+  /** SRD equivalent, when the spell is a copy, a translation or a variant of an SRD spell. */
+  baseSpellId?: number | null;
 }
 
 export interface ImportedSpellInput extends CustomSpellInput {
@@ -145,13 +147,11 @@ export interface ImportedSpellInput extends CustomSpellInput {
   sourceUrl: string | null;
   /** Used to build the slug (`imported-<slugBase>`); defaults to the spell name. */
   slugBase?: string;
-  /** SRD equivalent, when the import is a translation or variant of an SRD spell. */
-  baseSpellId?: number | null;
 }
 
 /** Patch for an editable (custom or imported) spell. */
-/** Edition is fixed at creation (it describes where the text comes from). */
-export type UserSpellPatch = Partial<Omit<SpellCore, 'slug'>>;
+/** Edition is fixed at creation (it describes where the text comes from). The locales not given are kept. */
+export type UserSpellPatch = Partial<Omit<SpellCore, 'slug'>> & { translations?: SpellTranslations };
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -586,7 +586,7 @@ export async function createCustomSpell(db: SqlDatabase, input: CustomSpellInput
     id = await insertUserSpell(db, input, {
       source: 'custom',
       edition: input.edition ?? '2024',
-      baseSpellId: null,
+      baseSpellId: input.baseSpellId ?? null,
       slugBase: first.name,
     });
   });
@@ -688,6 +688,7 @@ export async function updateUserSpell(
     if (!current) throw notFound('Spell', spellId);
     const next = { ...current, ...patch, components: { ...current.components, ...patch.components } };
     assertCore(next);
+    Object.values(patch.translations ?? {}).forEach(assertText);
     await db.runAsync(
       `UPDATE spells SET level = ?, school = ?, ritual = ?, concentration = ?,
          component_v = ?, component_s = ?, component_m = ?,
@@ -696,6 +697,7 @@ export async function updateUserSpell(
       [...coreParams(next), spellId],
     );
     if (patch.classes) await replaceClasses(db, spellId, patch.classes);
+    await writeTranslations(db, spellId, patch.translations ?? {});
   });
 }
 
