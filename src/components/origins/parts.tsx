@@ -98,13 +98,13 @@ export function CustomText({ origin }: { origin: CustomOrigin }) {
 }
 
 /** A trait or a feature: its name, then its text. */
-export function TraitBlock({ name, text, selectable = true }: { name: string; text: string; selectable?: boolean }) {
+export function TraitBlock({ name, text }: { name: string; text: string }) {
   return (
     <View style={styles.trait}>
-      <Text variant="bodyStrong" selectable={selectable}>
+      <Text variant="bodyStrong" selectable>
         {name}
       </Text>
-      <Markup text={text} selectable={selectable} />
+      <Markup text={text} />
     </View>
   );
 }

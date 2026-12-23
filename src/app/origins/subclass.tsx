@@ -12,7 +12,6 @@ import {
   OriginBadges,
   OriginMissing,
   SrdFooter,
-  TraitBlock,
   detailStyles,
   intParam,
   stringParam,
@@ -20,6 +19,7 @@ import {
 } from '@/components/origins';
 import { Badge } from '@/components/spells';
 import { Text } from '@/components/ui';
+import { FeatureDrawer } from '@/components/wiki';
 import type { OfficialIndexEntry } from '@/data/officialIndex';
 import type { Subclass } from '@/data/origins';
 import { customOriginName, type CustomOrigin } from '@/db';
@@ -148,7 +148,9 @@ function SrdSubclass({ subclass, lookup, params }: { subclass: Subclass; lookup:
                 ) : null}
               </View>
               {group.features.map((feature) => (
-                <TraitBlock key={feature.id} name={localized(feature.name, locale)} text={localized(feature.text, locale)} />
+                <FeatureDrawer key={feature.id} title={localized(feature.name, locale)}>
+                  <Markup text={localized(feature.text, locale)} />
+                </FeatureDrawer>
               ))}
             </View>
           );
