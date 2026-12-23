@@ -12,6 +12,7 @@ import { setPendingImport } from '@/features/import/pendingImport';
 import { FileReadError, pickImportFile } from '@/features/import/pickFile';
 import { resolveSpecies } from '@/features/origins';
 import { useCharacterList } from '@/hooks/useCharacters';
+import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useLocale, useT } from '@/i18n';
 import { colors, screenGutter, spacing } from '@/theme';
@@ -29,6 +30,11 @@ export default function CharactersScreen() {
   const openCharacter = useCallback(
     (c: CharacterSummary) => router.push({ pathname: '/character/[id]', params: { id: String(c.id) } }),
     [router],
+  );
+  const guard = useNavigationGuard();
+  const playCharacter = useCallback(
+    (c: CharacterSummary) => guard(() => router.push({ pathname: '/character/[id]/play', params: { id: String(c.id) } })),
+    [guard, router],
   );
   const [picking, setPicking] = useState(false);
   // The picker opens here; the import screen reads and reviews the chosen file.
@@ -109,7 +115,7 @@ export default function CharactersScreen() {
           data={characters}
           keyExtractor={(c) => String(c.id)}
           renderItem={({ item }) => (
-            <CharacterCard character={item} speciesLabel={resolveSpecies(lookup, item, locale).label} onPress={openCharacter} />
+            <CharacterCard character={item} speciesLabel={resolveSpecies(lookup, item, locale).label} onPress={openCharacter} onPlay={playCharacter} />
           )}
           contentContainerStyle={styles.list}
           ItemSeparatorComponent={Separator}

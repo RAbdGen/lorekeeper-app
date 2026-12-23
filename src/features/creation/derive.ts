@@ -128,6 +128,7 @@ const feature = (name: string, description: string, source: FeatureDraft['source
   source,
   maxUses: '',
   recovery: null,
+  cost: null,
 });
 
 /** The sheet's features that come from a choice: the Origin feat, and each class option picked. */

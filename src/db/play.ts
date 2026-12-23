@@ -1,7 +1,7 @@
 import { applyDamage, applyDeathSave, applyHealing, gainTempHp, type DeathSaveOutcome, type Vitals } from '../rules/vitals';
 import { NOW_SQL } from './characters';
-import { notFound } from './errors';
-import { transaction, type SqlDatabase } from './types';
+import { invalid, notFound } from './errors';
+import { toSqlBool, transaction, type SqlDatabase } from './types';
 
 export type VitalsChange =
   | { kind: 'damage'; amount: number; critical?: boolean }
@@ -44,9 +44,37 @@ export async function changeVitals(db: SqlDatabase, characterId: number, change:
   return changed;
 }
 
+export async function setInspiration(db: SqlDatabase, characterId: number, on: boolean): Promise<void> {
+  const run = await db.runAsync(`UPDATE characters SET inspiration = ?, updated_at = ${NOW_SQL} WHERE id = ?`, [toSqlBool(on), characterId]);
+  if (run.changes === 0) throw notFound('Character', characterId);
+}
+
+/** As the bound of a backup (`backup/schema.ts`). */
+const MAX_XP = 1_000_000_000;
+
+/** Adds or takes away XP, never below 0. The level does not change. False when nothing changed. */
+export async function changeXp(db: SqlDatabase, characterId: number, delta: number): Promise<boolean> {
+  if (!Number.isInteger(delta)) throw invalid(`Invalid XP: ${delta}`);
+  const run = await db.runAsync(
+    `UPDATE characters SET xp = MIN(MAX(xp + ?1, 0), ?2), updated_at = ${NOW_SQL} WHERE id = ?3 AND xp <> MIN(MAX(xp + ?1, 0), ?2)`,
+    [delta, MAX_XP, characterId],
+  );
+  return run.changes > 0;
+}
+
+/** Spends (1) or gives back (-1) a use of a feature of the sheet. False when there is none left, or none spent. */
+export async function changeFeatureUses(db: SqlDatabase, characterId: number, featureId: number, delta: 1 | -1): Promise<boolean> {
+  const run = await db.runAsync(
+    `UPDATE character_features SET uses_spent = uses_spent + ?1
+     WHERE id = ?2 AND character_id = ?3 AND max_uses IS NOT NULL AND uses_spent + ?1 BETWEEN 0 AND max_uses`,
+    [delta, featureId, characterId],
+  );
+  return run.changes > 0;
+}
+
 /** Everything a play action can change, to undo it exactly. */
 export interface PlaySnapshot {
-  character: { hp: number; temp: number; successes: number; failures: number; pact: number };
+  character: { hp: number; temp: number; successes: number; failures: number; pact: number; inspiration: number; xp: number };
   slots: { level: number; used: number }[];
   hitDice: { id: number; used: number }[];
   features: { id: number; used: number }[];
@@ -56,7 +84,7 @@ export interface PlaySnapshot {
 export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Promise<PlaySnapshot> {
   const character = await db.getFirstAsync<PlaySnapshot['character']>(
     `SELECT hp_current AS hp, hp_temp AS temp, death_save_successes AS successes, death_save_failures AS failures,
-            pact_slots_used AS pact FROM characters WHERE id = ?`,
+            pact_slots_used AS pact, inspiration, xp FROM characters WHERE id = ?`,
     [characterId],
   );
   if (!character) throw notFound('Character', characterId);
@@ -70,12 +98,12 @@ export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Pr
 }
 
 export async function restorePlaySnapshot(db: SqlDatabase, characterId: number, snapshot: PlaySnapshot): Promise<void> {
-  const { hp, temp, successes, failures, pact } = snapshot.character;
+  const { hp, temp, successes, failures, pact, inspiration, xp } = snapshot.character;
   await transaction(db, async () => {
     const run = await db.runAsync(
       `UPDATE characters SET hp_current = ?, hp_temp = ?, death_save_successes = ?, death_save_failures = ?,
-              pact_slots_used = ?, updated_at = ${NOW_SQL} WHERE id = ?`,
-      [hp, temp, successes, failures, pact, characterId],
+              pact_slots_used = ?, inspiration = ?, xp = ?, updated_at = ${NOW_SQL} WHERE id = ?`,
+      [hp, temp, successes, failures, pact, inspiration, xp, characterId],
     );
     if (run.changes === 0) throw notFound('Character', characterId);
     await db.runAsync('DELETE FROM character_spell_slots WHERE character_id = ?', [characterId]);

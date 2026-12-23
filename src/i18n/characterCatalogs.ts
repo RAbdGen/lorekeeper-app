@@ -203,6 +203,9 @@ export interface CharacterCatalog {
     pactSlotLevel: string;
     noSpellcasting: string;
     featureName: string;
+    featureCost: string;
+    featureCostNone: string;
+    featureCostAmount: string;
     featureDescription: string;
     featureSource: string;
     maxUses: string;
@@ -462,6 +465,9 @@ export const enCharacters: CharacterCatalog = {
     pactSlotLevel: 'Pact slot level',
     noSpellcasting: 'None of these classes casts spells.',
     featureName: 'Name',
+    featureCost: 'Costs points',
+    featureCostNone: 'No cost',
+    featureCostAmount: 'Points spent',
     featureDescription: 'Description',
     featureSource: 'Source',
     maxUses: 'Uses',
@@ -732,6 +738,9 @@ export const frCharacters: CharacterCatalog = {
     pactSlotLevel: 'Niveau des emplacements de pacte',
     noSpellcasting: 'Aucune de ces classes ne lance de sorts.',
     featureName: 'Nom',
+    featureCost: 'Coûte des points',
+    featureCostNone: 'Aucun coût',
+    featureCostAmount: 'Points dépensés',
     featureDescription: 'Description',
     featureSource: 'Origine',
     maxUses: 'Utilisations',

@@ -10,6 +10,7 @@ export * from './migrate';
 export * from './originRefs';
 export * from './play';
 export * from './seedSrdSpells';
+export * from './slotRecovery';
 export * from './spellSlots';
 export * from './spells';
 export * from './types';

@@ -1,13 +1,14 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import {
   DeleteSheet,
   DuplicateSheet,
   FeaturesTab,
+  NewSessionSheet,
   OverviewTab,
   ProfileTab,
   SheetOrigins,
@@ -15,10 +16,19 @@ import {
   SpellsTab,
   useClassLine,
 } from '@/components/characters';
+import { XpSheet } from '@/components/play';
 import { Badge, Chip } from '@/components/spells';
 import { Button, ChipRow, Text } from '@/components/ui';
-import { deleteCharacter, duplicateCharacter, type CharacterSpell } from '@/db';
-import { formatInteger, sheetNumbers } from '@/features/characters';
+import {
+  changeXp,
+  deleteCharacter,
+  duplicateCharacter,
+  setFeaturePinned,
+  setInspiration,
+  startNewSession,
+  type CharacterSpell,
+} from '@/db';
+import { autoFeatures, formatInteger, sheetNumbers } from '@/features/characters';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
@@ -63,10 +73,10 @@ export default function CharacterSheetScreen() {
       </View>
     );
   }
-  return <Sheet data={sheet.data} />;
+  return <Sheet data={sheet.data} reload={sheet.reload} />;
 }
 
-function Sheet({ data }: { data: CharacterSheetData }) {
+function Sheet({ data, reload }: { data: CharacterSheetData; reload: () => void }) {
   const { character, spells, slots, resources } = data;
   const { t } = useT();
   const { locale } = useLocale();
@@ -75,17 +85,24 @@ function Sheet({ data }: { data: CharacterSheetData }) {
   const bottomInset = useBottomInset(spacing.xxl);
   const classLine = useClassLine();
   const [tab, setTab] = useState<Tab>('overview');
-  const [sheet, setSheet] = useState<'duplicate' | 'delete' | null>(null);
+  const [sheet, setSheet] = useState<'duplicate' | 'delete' | 'newSession' | 'xp' | null>(null);
   const numbers = useMemo(() => sheetNumbers(character), [character]);
   // Species, background and subclass labels come from the catalog, in the current language.
   const { lookup } = useOriginLookup();
   const { isHere, leave } = useScreenExit();
-  const xpLine = [
-    t('sheet.xp', { xp: formatInteger(character.xp, locale) }),
-    numbers.nextLevelXp !== null ? t('sheet.nextLevel', { xp: formatInteger(numbers.nextLevelXp, locale) }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const features = useMemo(() => autoFeatures(character, lookup, locale), [character, lookup, locale]);
+  // One write at a time: a quick second tap would act on what is still on screen.
+  const writing = useRef(false);
+  const write = (action: () => Promise<unknown>) => {
+    if (writing.current) return;
+    writing.current = true;
+    action()
+      .catch(() => Alert.alert(t('play.error')))
+      .finally(() => {
+        writing.current = false;
+        reload();
+      });
+  };
 
   // One push per visit: a quick second tap would stack the same screen twice.
   const guard = useNavigationGuard();
@@ -117,10 +134,10 @@ function Sheet({ data }: { data: CharacterSheetData }) {
             {character.edition === '2014' ? <Badge label={t('edition.2014')} /> : null}
           </View>
           <SheetOrigins character={character} lookup={lookup} />
-          <Text variant="caption" color="textFaint">
-            {xpLine}
-          </Text>
-          <Button label={t('play.open')} icon="sparkle" variant="primary" onPress={openPlay} block style={styles.play} />
+          <View style={styles.play}>
+            <Button label={t('play.open')} icon="sparkle" variant="primary" onPress={openPlay} style={styles.flex} />
+            <Button label={t('play.newSession.button')} compact onPress={() => setSheet('newSession')} />
+          </View>
           <View style={styles.actions}>
             <Button label={t('sheet.edit')} icon="edit" compact onPress={openEdit} />
             <Button label={t('sheet.duplicate')} icon="copy" compact onPress={() => setSheet('duplicate')} />
@@ -137,16 +154,51 @@ function Sheet({ data }: { data: CharacterSheetData }) {
         </View>
 
         <View style={styles.body}>
-          {tab === 'overview' ? <OverviewTab {...tabProps} /> : null}
+          {tab === 'overview' ? (
+            <OverviewTab
+              {...tabProps}
+              onOpenPlay={openPlay}
+              onOpenXp={() => setSheet('xp')}
+              onToggleInspiration={() => write(() => setInspiration(db, character.id, !character.inspiration))}
+            />
+          ) : null}
           {tab === 'skills' ? <SkillsTab {...tabProps} /> : null}
           {tab === 'spells' ? (
             <SpellsTab {...tabProps} spells={spells} slots={slots} onOpenSpell={openSpell} onManageSpells={openSpells} />
           ) : null}
-          {tab === 'features' ? <FeaturesTab {...tabProps} resources={resources} /> : null}
+          {tab === 'features' ? (
+            <FeaturesTab
+              {...tabProps}
+              resources={resources}
+              groups={features}
+              onPin={(feature, pinned) => write(() => setFeaturePinned(db, character.id, feature, pinned))}
+            />
+          ) : null}
           {tab === 'profile' ? <ProfileTab {...tabProps} /> : null}
         </View>
       </ScrollView>
 
+      <NewSessionSheet
+        visible={sheet === 'newSession'}
+        onClose={() => setSheet(null)}
+        onConfirm={async () => {
+          await startNewSession(db, character.id);
+          setSheet(null);
+          reload();
+          if (isHere()) openPlay();
+        }}
+      />
+      {sheet === 'xp' ? (
+        <XpSheet
+          total={t('sheet.xp', { xp: formatInteger(character.xp, locale) })}
+          next={numbers.nextLevelXp === null ? null : t('sheet.nextLevel', { xp: formatInteger(numbers.nextLevelXp, locale) })}
+          onClose={() => setSheet(null)}
+          onConfirm={(delta) => {
+            setSheet(null);
+            write(() => changeXp(db, character.id, delta));
+          }}
+        />
+      ) : null}
       <DuplicateSheet
         visible={sheet === 'duplicate'}
         character={character}
@@ -180,7 +232,7 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: screenGutter, gap: spacing.xs },
   classLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
-  play: { marginTop: spacing.md },
+  play: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
   tabsBar: { backgroundColor: colors.background },
   body: { paddingHorizontal: screenGutter },
 });

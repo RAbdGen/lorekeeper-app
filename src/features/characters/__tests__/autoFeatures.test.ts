@@ -1,0 +1,75 @@
+import type { Character, CharacterFeature } from '../../../db/characters';
+import type { CustomOrigin } from '../../../db/customOrigins';
+import { getOriginCatalog, makeLookup } from '../../origins';
+import { autoFeatures, resourcePowers } from '../autoFeatures';
+
+const custom = (id: number, kind: CustomOrigin['kind'], extra: Partial<CustomOrigin> = {}): CustomOrigin => ({
+  id, ref: `custom:${id}`, kind, classId: null, parentRef: null, edition: null,
+  name: { fr: `Option ${id}`, en: '' }, description: { fr: '', en: '' }, skills: [], createdAt: '', updatedAt: '',
+  features: [3, 6].map((level) => ({ id: `f${level}`, level, name: { fr: `Don ${level}`, en: '' }, description: { fr: 'Texte.', en: '' } })),
+  ...extra,
+});
+const lookup = makeLookup(getOriginCatalog(), [custom(1, 'subclass', { classId: 'monk' }), custom(2, 'species')]);
+
+type Row = { classId: Character['classes'][number]['classId']; level: number; subclassRef?: string; subclass?: string };
+const sheet = (classes: Row[], extra: Partial<Character> = {}) => ({
+  edition: '2024' as const, species: '', speciesRef: null, speciesOptionRef: null, features: [] as CharacterFeature[],
+  ...extra,
+  level: classes.reduce((sum, c) => sum + c.level, 0),
+  classes: classes.map((c, id) => ({ id, subclass: null, subclassRef: null, hitDiceUsed: 0, spellSaveDcOverride: null, spellAttackOverride: null, ...c })),
+});
+const own = (name: string, extra: Partial<CharacterFeature> = {}): CharacterFeature => ({
+  id: 7, name, description: 'À moi.', source: 'class', maxUses: null, usesSpent: 0, recovery: null, pinned: false, cost: null, ...extra,
+});
+const keys = (character: ReturnType<typeof sheet>) => autoFeatures(character, lookup, 'fr').flatMap((g) => g.features.map((f) => f.key));
+
+it('follows the level of each class', () => {
+  expect(keys(sheet([{ classId: 'monk', level: 1 }]))).toEqual(['class:monk#martial-arts', 'class:monk#unarmored-defense']);
+  expect(keys(sheet([{ classId: 'monk', level: 2 }]))).toContain('class:monk#monks-focus');
+  const both = keys(sheet([{ classId: 'monk', level: 1 }, { classId: 'barbarian', level: 2 }]));
+  expect(both).toContain('class:barbarian#reckless-attack');
+  expect(both).not.toContain('class:monk#monks-focus');
+  expect(both.some((k) => k.endsWith('-subclass'))).toBe(false);
+});
+
+it('gives the subclass features at the level of the class, SRD and custom', () => {
+  const srd = 'srd:2024:warrior-of-the-open-hand';
+  expect(keys(sheet([{ classId: 'monk', level: 3, subclassRef: srd }]))).toContain(`${srd}#open-hand-technique`);
+  expect(keys(sheet([{ classId: 'monk', level: 3, subclassRef: srd }]))).not.toContain(`${srd}#wholeness-of-body`);
+  const mine = sheet([{ classId: 'monk', level: 5, subclassRef: 'custom:1' }, { classId: 'bard', level: 5 }]);
+  expect(keys(mine).filter((k) => k.startsWith('custom:'))).toEqual(['custom:1#f3']);
+  expect(autoFeatures(mine, lookup, 'fr').find((g) => g.key === 'class:monk/subclass')?.title).toBe('Option 1');
+});
+
+it('gives the traits of the species, custom ones at the level of the character', () => {
+  const elf = keys(sheet([{ classId: 'bard', level: 1 }], { edition: '2014', speciesRef: 'srd:2014:elf', speciesOptionRef: 'srd:2014:elf/high-elf' }));
+  expect(elf).toContain('srd:2014:elf#trance');
+  expect(elf).not.toContain('srd:2014:elf#age');
+  expect(elf.some((k) => k.startsWith('srd:2014:elf/high-elf#'))).toBe(true);
+  expect(keys(sheet([{ classId: 'bard', level: 2 }, { classId: 'monk', level: 4 }], { speciesRef: 'custom:2' })).filter((k) => k.startsWith('custom:'))).toHaveLength(2);
+});
+
+it('leaves out what the sheet already has, in either language', () => {
+  const character = sheet([{ classId: 'monk', level: 1 }], { features: [own('ARTS martiaux'), own('Unarmored Defense')] });
+  expect(keys(character)).toEqual([]);
+});
+
+describe('powers', () => {
+  const costs = (character: ReturnType<typeof sheet>) => resourcePowers(character, lookup, 'fr').map((p) => [p.name, p.cost]);
+
+  it('lists what the monk can pay for at its level', () => {
+    expect(costs(sheet([{ classId: 'monk', level: 1 }]))).toEqual([]);
+    expect(costs(sheet([{ classId: 'monk', level: 2 }]))).toEqual([['Déluge de coups', 1], ['Patience défensive', 1], ['Porté par le vent', 1]]);
+    const high = resourcePowers(sheet([{ classId: 'monk', level: 20, subclassRef: 'srd:2024:warrior-of-the-open-hand' }]), lookup, 'fr');
+    expect(high).toHaveLength(8);
+    expect(high.every((p) => p.text.length > 40)).toBe(true);
+    expect(high[0].text.split('\n')).toHaveLength(2);
+  });
+
+  it('adds the features of the sheet that cost points', () => {
+    const character = sheet([{ classId: 'sorcerer', level: 3 }], { features: [own('Sort jumeau', { cost: { resource: 'sorcery_points', amount: 1 } }), own('Note')] });
+    expect(resourcePowers(character, lookup, 'fr')).toEqual([
+      { key: 'own:7', resource: 'sorcery_points', name: 'Sort jumeau', cost: 1, text: 'À moi.', custom: true },
+    ]);
+  });
+});

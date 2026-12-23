@@ -6,5 +6,6 @@ export * from './hitPoints';
 export * from './proficiency';
 export * from './skills';
 export * from './spellcasting';
+export * from './slotRecovery';
 export * from './srd';
 export * from './vitals';

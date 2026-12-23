@@ -27,20 +27,25 @@ export function StatTile({
   value,
   sub,
   computed,
+  onPress,
+  hint,
+  selected,
 }: {
   label: string;
   value: string;
   sub?: string;
   computed?: ComputedValue;
+  /** Makes the tile a button; `hint` says what it does. */
+  onPress?: () => void;
+  hint?: string;
+  /** On or off, for a tile that switches something. */
+  selected?: boolean;
 }) {
   const { t } = useT();
   const overriddenNote = computed?.overridden ? t('sheet.overridden', { value: computed.computed }) : undefined;
-  return (
-    <View
-      style={styles.tile}
-      accessible
-      accessibilityLabel={[label, value, sub, overriddenNote].filter(Boolean).join(', ')}
-    >
+  const spoken = [label, value, sub, overriddenNote].filter(Boolean).join(', ');
+  const body = (
+    <>
       <Text variant="caption" color="textMuted" numberOfLines={2} style={styles.center}>
         {label}
       </Text>
@@ -55,6 +60,22 @@ export function StatTile({
           {sub}
         </Text>
       ) : null}
+    </>
+  );
+  return onPress ? (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole={selected === undefined ? 'button' : 'switch'}
+      accessibilityState={selected === undefined ? undefined : { checked: selected }}
+      accessibilityLabel={spoken}
+      accessibilityHint={hint}
+      style={[styles.tile, styles.tileButton, selected && styles.tileOn]}
+    >
+      {body}
+    </PressableScale>
+  ) : (
+    <View style={styles.tile} accessible accessibilityLabel={spoken}>
+      {body}
     </View>
   );
 }
@@ -244,6 +265,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  tileButton: { borderColor: colors.borderStrong },
+  tileOn: { borderColor: colors.accent, backgroundColor: colors.accentSubtle },
   tileValue: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xxs },
   center: { textAlign: 'center' },
   overrideDot: { width: 6, height: 6, borderRadius: radii.pill, backgroundColor: colors.accent, marginTop: spacing.xs },

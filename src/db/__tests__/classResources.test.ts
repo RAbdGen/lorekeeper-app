@@ -13,13 +13,13 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 
-const create = (edition: CharacterEdition, classes: { classId: 'monk' | 'sorcerer' | 'barbarian' | 'paladin' | 'druid' | 'wizard'; level: number }[]) =>
+const create = (edition: CharacterEdition, classes: { classId: 'monk' | 'sorcerer' | 'barbarian' | 'paladin' | 'druid' | 'wizard' | 'fighter'; level: number }[]) =>
   createCharacter(db, { name: 'Tamsin', edition, hpMax: 30, classes });
 
 const state = async (id: number) => (await getClassResources(db, id)).map((r) => [r.id, r.used, r.max]);
 
 it('shows nothing to a character without class resources', async () => {
-  const { id } = await create('2024', [{ classId: 'wizard', level: 5 }]);
+  const { id } = await create('2024', [{ classId: 'fighter', level: 5 }]);
   expect(await getClassResources(db, id)).toEqual([]);
   await expect(spendClassResource(db, id, 'rage')).rejects.toMatchObject({ code: 'invalid_input' });
 });

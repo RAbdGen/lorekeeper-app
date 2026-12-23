@@ -7,7 +7,7 @@ const maxes = (edition: '2024' | '2014', classId: ClassId, levels: number[]) => 
 describe('classResources', () => {
   it('gives nothing to the other classes, nor at level 1 to the Monk, Sorcerer and Druid', () => {
     for (const edition of ['2024', '2014'] as const) {
-      for (const classId of ['bard', 'cleric', 'fighter', 'ranger', 'rogue', 'warlock', 'wizard'] as const) {
+      for (const classId of ['bard', 'cleric', 'fighter', 'ranger', 'rogue', 'warlock'] as const) {
         expect(of(edition, classId, 5)).toEqual([]);
       }
       for (const classId of ['monk', 'sorcerer', 'druid'] as const) expect(of(edition, classId, 1)).toEqual([]);
@@ -68,6 +68,7 @@ describe('classResources', () => {
     expect(found.map((r) => [r.id, r.max])).toEqual([
       ['sorcery_points', 4],
       ['lay_on_hands', 10],
+      ['arcane_recovery', 1],
     ]);
   });
 });

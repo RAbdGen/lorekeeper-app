@@ -19,12 +19,14 @@ import {
   groupByLevel,
   outOfMode,
   spellEditionBadgeMode,
+  type AutoFeatureGroup,
   type SheetNumbers,
 } from '@/features/characters';
 import { normalizeText } from '@/features/spells';
 import { useT } from '@/i18n';
 import { formatModifier } from '@/rules';
 import { colors, radii, schoolColors, spacing } from '@/theme';
+import { FeatureItem } from './FeatureItem';
 import { RankMark, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow, ValueRow, Prose } from './SheetParts';
 
 interface TabProps {
@@ -33,8 +35,15 @@ interface TabProps {
   locale: Locale;
 }
 
-export function OverviewTab({ character, numbers, locale }: TabProps) {
+interface OverviewTabProps extends TabProps {
+  onOpenPlay: () => void;
+  onOpenXp: () => void;
+  onToggleInspiration: () => void;
+}
+
+export function OverviewTab({ character, numbers, locale, onOpenPlay, onOpenXp, onToggleInspiration }: OverviewTabProps) {
   const { t } = useT();
+  const { nextLevelXp } = numbers;
   return (
     <View style={styles.tab}>
       <TileRow>
@@ -47,6 +56,8 @@ export function OverviewTab({ character, numbers, locale }: TabProps) {
           label={t('sheet.hitPoints')}
           value={`${character.hpCurrent}/${character.hpMax}`}
           sub={character.hpTemp > 0 ? t('sheet.tempHp', { value: character.hpTemp }) : undefined}
+          hint={t('play.openHint')}
+          onPress={onOpenPlay}
         />
         <StatTile label={t('sheet.initiative')} value={formatModifier(numbers.initiative)} />
       </TileRow>
@@ -60,6 +71,29 @@ export function OverviewTab({ character, numbers, locale }: TabProps) {
           label={t('sheet.passivePerception')}
           value={String(numbers.passivePerception.value)}
           computed={numbers.passivePerception}
+        />
+      </TileRow>
+
+      <TileRow>
+        <StatTile
+          label={t('sheet.inspiration')}
+          value={t(character.inspiration ? 'sheet.inspirationOn' : 'sheet.inspirationOff')}
+          selected={character.inspiration}
+          hint={t('play.inspiration.hint')}
+          onPress={onToggleInspiration}
+        />
+        <StatTile
+          label={t('play.xp.label')}
+          value={formatInteger(character.xp, locale)}
+          sub={
+            nextLevelXp === null
+              ? undefined
+              : character.xp >= nextLevelXp
+                ? t('play.xp.ready', { level: character.level + 1 })
+                : t('sheet.nextLevel', { xp: formatInteger(nextLevelXp, locale) })
+          }
+          hint={t('play.xp.hint')}
+          onPress={onOpenXp}
         />
       </TileRow>
 
@@ -119,13 +153,6 @@ export function OverviewTab({ character, numbers, locale }: TabProps) {
         <DeathSaveRow label={t('sheet.failures')} count={character.deathSaves.failures} tone="danger" last />
       </SheetSection>
 
-      <SheetSection title={t('sheet.inspiration')}>
-        <ValueRow
-          label={t('sheet.inspiration')}
-          value={character.inspiration ? t('sheet.inspirationOn') : t('sheet.inspirationOff')}
-          last
-        />
-      </SheetSection>
     </View>
   );
 }
@@ -331,7 +358,15 @@ function SheetSpellRow({
   );
 }
 
-export function FeaturesTab({ character, locale, resources }: TabProps & { resources: ResourceState[] }) {
+interface FeaturesTabProps extends TabProps {
+  resources: ResourceState[];
+  /** The features of the rules and of the user's options, see `autoFeatures`. */
+  groups: AutoFeatureGroup[];
+  /** A row of the sheet (its id) or a feature of the rules (its key). */
+  onPin: (feature: number | string, pinned: boolean) => void;
+}
+
+export function FeaturesTab({ character, locale, resources, groups, onPin }: FeaturesTabProps) {
   const { t } = useT();
   return (
     <View style={styles.tab}>
@@ -352,36 +387,50 @@ export function FeaturesTab({ character, locale, resources }: TabProps & { resou
           })}
         </SheetSection>
       ) : null}
+      <Text variant="caption" color="textFaint">
+        {t('play.pin.hint')}
+      </Text>
+      {groups.map((group) => (
+        <SheetSection key={group.key} title={group.title}>
+          {group.features.map((f) => {
+            const pinned = character.pinnedFeatures.includes(f.key);
+            return (
+              <FeatureItem
+                key={f.key}
+                name={f.name}
+                detail={f.level === null ? undefined : t('origins.detail.levelHeader', { level: f.level })}
+                text={f.text}
+                custom={f.custom}
+                pinned={pinned}
+                onTogglePin={() => onPin(f.key, !pinned)}
+              />
+            );
+          })}
+        </SheetSection>
+      ))}
       <SheetSection title={t('sheet.features')}>
         {character.features.length === 0 ? (
           <Text variant="small" color="textFaint" style={styles.padded}>
             {t('sheet.noFeatures')}
           </Text>
         ) : (
-          character.features.map((f, i) => (
-            <View key={f.id} style={[styles.entry, i < character.features.length - 1 && styles.rule]}>
-              <View style={styles.entryHead}>
-                <Text variant="bodyStrong" style={styles.flex}>
-                  {f.name}
-                </Text>
-                <Badge label={t(`featureSource.${f.source}`)} />
-              </View>
-              {f.maxUses !== null ? (
-                <Text variant="caption" color="accent">
-                  {[
-                    t('sheet.uses', { spent: f.usesSpent, max: f.maxUses }),
-                    f.recovery ? t(`recovery.${f.recovery}`) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-              ) : null}
-              {f.description !== '' ? (
-                <Text variant="small" color="textMuted" selectable>
-                  {f.description}
-                </Text>
-              ) : null}
-            </View>
+          character.features.map((f) => (
+            <FeatureItem
+              key={f.id}
+              name={f.name}
+              detail={[
+                t(`featureSource.${f.source}`),
+                f.maxUses !== null ? t('sheet.uses', { spent: f.usesSpent, max: f.maxUses }) : null,
+                f.maxUses !== null && f.recovery ? t(`recovery.${f.recovery}`) : null,
+                f.cost ? t('play.power.cost', { cost: f.cost.amount }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              text={f.description}
+              custom
+              pinned={f.pinned}
+              onTogglePin={() => onPin(f.id, !f.pinned)}
+            />
           ))
         )}
       </SheetSection>

@@ -1,11 +1,19 @@
 import { loadSrdClass } from '../data/classes';
-import type { LocalizedText } from '../data/origins';
+import { loadSrdOrigins, type LocalizedText } from '../data/origins';
 import type { ClassId } from './classes';
 import { MAX_CHARACTER_LEVEL } from './proficiency';
 import type { RulesEdition } from './spellcasting';
 
-/** Resources a class spends and recovers: one per class (a class is listed once per character). */
-export const RESOURCE_IDS = ['focus_points', 'sorcery_points', 'rage', 'lay_on_hands', 'wild_shape'] as const;
+/** Resources a class spends and recovers (a class is listed once per character). */
+export const RESOURCE_IDS = [
+  'focus_points',
+  'sorcery_points',
+  'rage',
+  'lay_on_hands',
+  'wild_shape',
+  'arcane_recovery',
+  'natural_recovery',
+] as const;
 export type ResourceId = (typeof RESOURCE_IDS)[number];
 
 export interface ClassResource {
@@ -14,8 +22,11 @@ export interface ClassResource {
   /** SRD name in both languages (the column or feature of the class table, or the SRD 5.1 name). */
   name: LocalizedText;
   max: number;
-  /** `pips`: a few uses, one at a time. `pool`: points to spend by any amount (Lay on Hands). */
-  kind: 'pips' | 'pool';
+  /**
+   * `pips`: a few uses, one at a time. `pool`: points to spend by any amount (Lay on Hands). `slots`: one use that
+   * gives back spell slots (`slotRecovery.ts`).
+   */
+  kind: 'pips' | 'pool' | 'slots';
   recovery: {
     /** `one`: a Short Rest gives back one use. */
     short: 'all' | 'one' | 'none';
@@ -30,8 +41,12 @@ interface Spec {
   column?: string;
   feature?: string;
   kind: ClassResource['kind'];
+  /** SRD subclass that gives it (same id in both editions). */
+  subclass?: string;
   /** Level in the class → maximum, 2014 (SRD 5.1). 0 = none. */
   max2014: (level: number) => number;
+  /** 2024, when the class table has no column for it. Default: as in 2014. */
+  max2024?: (level: number) => number;
   recovery: Record<RulesEdition, ClassResource['recovery']>;
 }
 
@@ -85,6 +100,24 @@ const SPECS: readonly Spec[] = [
     max2014: (level) => (level >= 2 ? 2 : 0),
     recovery: { 2024: { short: 'one', long }, 2014: { short: 'all', long } },
   },
+  {
+    id: 'arcane_recovery',
+    classId: 'wizard',
+    feature: 'arcane-recovery',
+    kind: 'slots',
+    max2014: () => 1,
+    recovery: { 2024: { short: 'none', long }, 2014: { short: 'none', long } },
+  },
+  {
+    id: 'natural_recovery',
+    classId: 'druid',
+    subclass: 'circle-of-the-land',
+    feature: 'natural-recovery',
+    kind: 'slots',
+    max2014: (level) => (level >= 2 ? 1 : 0),
+    max2024: (level) => (level >= 6 ? 1 : 0),
+    recovery: { 2024: { short: 'none', long }, 2014: { short: 'none', long } },
+  },
 ];
 
 /** SRD 5.1 names that differ from the 5.2.1 ones. */
@@ -93,31 +126,35 @@ const NAMES_2014: Partial<Record<ResourceId, LocalizedText>> = {
 };
 
 function max2024(spec: Spec, level: number): number {
-  if (spec.kind === 'pool') return spec.max2014(level);
-  const value = loadSrdClass(spec.classId).levels[level - 1]?.values[spec.column!];
+  if (!spec.column) return (spec.max2024 ?? spec.max2014)(level);
+  const value = loadSrdClass(spec.classId).levels[level - 1]?.values[spec.column];
   return typeof value === 'number' ? value : 0;
 }
+
+const subclassOf = (spec: Spec, edition: RulesEdition) =>
+  loadSrdOrigins().subclasses.find((s) => s.edition === edition && s.id === spec.subclass);
 
 function nameOf(spec: Spec, edition: RulesEdition): LocalizedText {
   const old = edition === '2014' ? NAMES_2014[spec.id] : undefined;
   if (old) return old;
+  if (spec.subclass) return subclassOf(spec, edition)!.features.find((f) => f.id === spec.feature)!.name;
   const cls = loadSrdClass(spec.classId);
   // The Barbarian column is "Rages": the feature name reads better as a label.
   return (spec.feature ? cls.features.find((f) => f.id === spec.feature)?.name : undefined) ?? cls.columns.find((c) => c.id === spec.column)!.name;
 }
 
 /**
- * The class resources of a character, one per class that has one at its level (nothing at level 1 for the Monk,
+ * The class resources of a character, those its classes and SRD subclasses have at their level (nothing at level 1 for the Monk,
  * Sorcerer and Druid). 2024 maximums come from the SRD class tables; 2014 ones from the SRD 5.1 rules above.
  */
 export function classResources(
   edition: RulesEdition,
-  classes: readonly { classId: ClassId; level: number }[],
+  classes: readonly { classId: ClassId; level: number; subclassRef?: string | null }[],
 ): ClassResource[] {
   const found: ClassResource[] = [];
   for (const spec of SPECS) {
     const entry = classes.find((c) => c.classId === spec.classId);
-    if (!entry) continue;
+    if (!entry || (spec.subclass && entry.subclassRef !== `srd:${edition}:${spec.subclass}`)) continue;
     const level = Math.min(Math.max(entry.level, 1), MAX_CHARACTER_LEVEL);
     const max = edition === '2014' ? spec.max2014(level) : max2024(spec, level);
     if (max <= 0) continue;
