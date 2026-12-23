@@ -199,9 +199,9 @@ export function DeleteSheet({ visible, name, onClose, onConfirm }: DeleteSheetPr
 export function NewSessionSheet({ visible, onClose, onConfirm }: Omit<DeleteSheetProps, 'name'>) {
   const { t } = useT();
   return (
-    <BottomSheet visible={visible} title={t('play.newSession.title')} closeLabel={t('deleteSheet.cancel')} onClose={onClose}>
+    <BottomSheet visible={visible} title={t('play.newSession.title')} closeLabel={t('origins.customForm.cancel')} onClose={onClose}>
       {visible ? (
-        <ConfirmBody body={t('play.newSession.body')} error={t('play.error')} cancel={t('deleteSheet.cancel')} confirm={t('play.newSession.confirm')} onClose={onClose} onConfirm={onConfirm} />
+        <ConfirmBody body={t('play.newSession.body')} error={t('play.error')} cancel={t('origins.customForm.cancel')} confirm={t('play.newSession.confirm')} onClose={onClose} onConfirm={onConfirm} />
       ) : null}
     </BottomSheet>
   );

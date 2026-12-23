@@ -275,7 +275,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
                 {t('origins.customForm.skills')}
               </Text>
               <View style={styles.chips}>
-                {SKILL_IDS.map((skill) => {
+                {[...SKILL_IDS].sort((a, b) => t(`skill.${a}`).localeCompare(t(`skill.${b}`), locale)).map((skill) => {
                   const selected = draft.skills.includes(skill);
                   return (
                     <Chip
