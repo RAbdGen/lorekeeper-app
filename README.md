@@ -6,10 +6,16 @@ Application Android pour créer ses personnages de jeu de rôle (compatible 5e) 
 
 > Version 0.1, en test. Le format des données peut encore évoluer ; les personnages enregistrés sont conservés par des migrations.
 
+## Installer
+
+Sur un téléphone Android : [télécharger l'APK](https://github.com/RAbdGen/lorekeeper-app/releases/latest) et suivre les étapes de la page. Les mises à jour arrivent ensuite toutes seules dans l'application.
+
 ## Ce qu'elle fait
 
 - **Création guidée** étape par étape, avec les avantages et les inconvénients de chaque choix : niveaux 1 à 3 avec les règles 2024, niveau 1 avec les règles 2014. Un formulaire libre existe aussi.
-- **Mode Jeu** : points de vie, jets de sauvegarde contre la mort, sorts lancés avec l'emplacement de votre choix, repos, et annulation de la dernière action. Le sang gagne les bords de l'écran quand vos PV sont bas.
+- **Mode Jeu** : points de vie, jets de sauvegarde contre la mort, sorts lancés avec l'emplacement de votre choix, repos, dés animés, capacités épinglées, et annulation de la dernière action. Le sang gagne les bords de l'écran quand vos PV sont bas.
+- **Capacités automatiques** : celles de la classe, de la sous-classe et de l'espèce apparaissent selon le niveau, en 2024 comme en 2014.
+- **Contenu perso** : vos propres classes, sous-classes, espèces, historiques et sorts.
 - **Grimoire** : 339 sorts du SRD 5.2.1 (2024) et 319 du SRD 5.1 (2014), avec recherche et filtres.
 - **Wiki** : classes, sous-classes, espèces, historiques et dons.
 - **Import** d'une fiche PDF du builder 2014 d'AideDD, avec un écran de vérification avant l'enregistrement.
