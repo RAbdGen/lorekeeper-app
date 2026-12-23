@@ -51,3 +51,7 @@ Le palier gratuit d'EAS limite le nombre de builds par mois et d'utilisateurs ac
 ## Versions d'Expo figées jusqu'au prochain APK
 
 `package.json` liste dans `expo.install.exclude` les paquets d'Expo dont une version corrective est sortie après l'APK v0.1.0 (`expo`, `expo-linking`, `expo-router`, `expo-splash-screen`, `expo-sqlite`, `expo-updates`, `jest-expo`). Sans cette liste, `npx expo-doctor` (et donc la CI) échoue. Mettre ces paquets à jour changerait l'empreinte native : les APK déjà installés ne recevraient plus les mises à jour. Au prochain APK, vider cette liste, lancer `npx expo install --fix`, puis construire l'APK.
+
+## Icône de l'application
+
+Dessin original (`assets/icon.svg`), décliné en PNG dans `assets/images/` : icône, premier plan et fond adaptatifs, monochrome, écran de démarrage, favicon. L'icône entre dans l'empreinte native : la changer demande un nouvel APK, et les anciens APK ne reçoivent plus les OTA publiées ensuite. Ne fusionner un tel changement qu'au moment de sortir l'APK.
