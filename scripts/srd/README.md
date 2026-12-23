@@ -55,3 +55,21 @@ Slugs are `srd51-<slug>` (`srd51-fireball` is the 2014 Fireball, `fireball` the 
 Blocking checks: 319 spells in each language, counts per level (24, 49, 54, 42, 31, 37, 31, 20, 16, 15), every spell found in a class list, level / ritual / concentration / V-S-M identical to 5e-database, French and English identical in level, school, classes, components, ritual, concentration, number of paragraphs, bullets, table rows and higher-level paragraph, no empty field, no stray character. The report also lists, for information, where the CC PDF differs from the older 5e-database text (3 schools, 5 class lists and some header wording; the PDF is the licensed text and English and French agree on it).
 
 Known limits: the footer of the French PDF says "Interdit à la revente… usage strictement personnel", which contradicts the CC-BY-4.0 licence printed on its first page; the licence prevails (see `NOTICE.md`). Spell text is kept as printed, including straight apostrophes in a few places of the English PDF.
+
+## SRD 5.1 classes (2014 rules): `scripts/srd/classes51/`
+
+```sh
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/srd/classes51/build.ts
+```
+
+Generates `src/data/srd51-classes/<class>.json` (the twelve classes in English and French, read through `src/data/classes51.ts`) and `srd51-classes.meta.json`, with the same prerequisites, pinned PDFs and fail-closed behaviour as the other builds. Subclasses are not extracted again: each class links to the 2014 ones of `srd-origins.json`. It reuses the line reader and the paragraph builder of `origins/`; `SRD_CLASSES51_DUMP=/some/file` writes the data even when a check failed.
+
+What the pages need that the 2024 build does not (`read.ts`, `names.ts`):
+
+- the features and spell tables are read line by line: their layout differs from one language to the other (the number of cantrips is in one table or the other), the dashes of the English PDF are lost glyphs, and the monk's features are printed beside their rows;
+- hit points, proficiencies and starting equipment are cut out before the paragraphs are built, as they land in the middle of the features when the columns are read in order;
+- `TEXT_FIXES` holds the three places where the geometry of the page misleads the reader, `TABLE_ALIASES` the table cells that are not named like their feature.
+
+Blocking checks: 12 classes, same features in both languages at the same levels (row by row), levels 1 to 20, hit dice, proficiency bonus and spell slots equal to `src/rules`, subclass levels equal to those of `srd-origins.json`, level named by a feature's text among those of the table, options and prerequisites matched one to one, same bullets and table shapes, no empty field, no page number, footer (the French "usage personnel" one included), cut word or half sentence. The report also lists, to be read by a human, the words the text layer may have cut or glued.
+
+Source defects: the French PDF has no "Armes" line for the sorcerer (p. 25); the wizard's is used, after checking that the English lists are identical. Sidebars (druids and the gods, breaking your oath...) are left out.
