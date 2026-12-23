@@ -275,13 +275,20 @@ const NO_RACE_SKILLS = { fixed: [], pick: 0 } as const;
 export const raceSkillSpec = ({ edition, choices }: StepContext): { fixed: readonly SkillId[]; pick: number } =>
   (edition === '2014' && choices.species?.ref && RACE_SKILLS_2014[choices.species.ref]) || NO_RACE_SKILLS;
 
-/** The skills that the origin already gives: the background's, the one picked for the 2024 species, the race's (2014, fixed and picked). */
-export const originSkills = (ctx: StepContext): SkillId[] => [
-  ...backgroundSkills(ctx),
-  ...(ctx.choices.speciesSkill ? [ctx.choices.speciesSkill] : []),
-  ...raceSkillSpec(ctx).fixed,
-  ...ctx.choices.raceSkills,
-];
+/**
+ * The skills that the origin already gives, by where they come from: the background's, the one picked for the
+ * 2024 species, the race's (2014, fixed and picked). A source that gives none is left out.
+ */
+export function acquiredSkills(ctx: StepContext): { source: 'background' | 'species' | 'race'; skills: SkillId[] }[] {
+  const { speciesSkill, raceSkills } = ctx.choices;
+  return [
+    { source: 'background' as const, skills: backgroundSkills(ctx) },
+    { source: 'species' as const, skills: speciesSkill ? [speciesSkill] : [] },
+    { source: 'race' as const, skills: [...raceSkillSpec(ctx).fixed, ...raceSkills] },
+  ].filter((from) => from.skills.length > 0);
+}
+
+export const originSkills = (ctx: StepContext): SkillId[] => acquiredSkills(ctx).flatMap((from) => from.skills);
 
 export interface BackgroundTools {
   fixed: LocalizedText[];

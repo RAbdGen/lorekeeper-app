@@ -1,6 +1,6 @@
 import { getOriginCatalog, findSpecies, makeLookup } from '../../origins/catalog';
 import { chooseBackground, chooseClass, chooseSpecies, chooseSpeciesOption, emptyChoices, type GuidedChoices } from '../choices';
-import { originSkills, raceSkillSpec } from '../classData';
+import { acquiredSkills, originSkills, raceSkillSpec } from '../classData';
 import { deriveCharacter } from '../derive';
 import { DRAFT_VERSION, parseChoices, serializeChoices } from '../draftJson';
 import { rewindDraft, type GuidedDraft } from '../drafts';
@@ -48,6 +48,10 @@ describe('the skills of a 2014 race', () => {
 
   it('count in the skills of the origin, and are trained on the character', () => {
     expect(originSkills(ctx(make(elf, acolyte)))).toEqual(['insight', 'religion', 'perception']);
+    expect(acquiredSkills(ctx(make(elf, acolyte)))).toEqual([
+      { source: 'background', skills: ['insight', 'religion'] },
+      { source: 'race', skills: ['perception'] },
+    ]);
     expect(trained(make(elf, acolyte, wizard))).toEqual(['insight', 'perception', 'religion']);
     expect(trained(make(halfOrc))).toEqual(['intimidation']);
     expect(trained(picks(make(halfElf, acolyte, wizard), ['stealth', 'arcana'], ['history', 'medicine']))).toEqual(

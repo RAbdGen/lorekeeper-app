@@ -19,7 +19,6 @@ import {
   OriginBadges,
   OriginMissing,
   SrdFooter,
-  TraitBlock,
   detailStyles,
   intParam,
   openCustomForm,
@@ -29,6 +28,7 @@ import {
   usePickRequests,
 } from '@/components/origins';
 import { Text } from '@/components/ui';
+import { FeatureDrawer } from '@/components/wiki';
 import type { OfficialIndexEntry } from '@/data/officialIndex';
 import { bookName } from '@/data/officialBooks';
 import type { Species, SpeciesOption } from '@/data/origins';
@@ -219,7 +219,9 @@ function SrdSpecies({ species, lookup, params }: { species: Species; lookup: Ori
         <DetailSection title={t('origins.detail.traits')}>
           {species.traits.map((trait) => (
             <View key={trait.id} style={detailStyles.stack}>
-              <TraitBlock name={localized(trait.name, locale)} text={localized(trait.text, locale)} />
+              <FeatureDrawer title={localized(trait.name, locale)}>
+                <Markup text={localized(trait.text, locale)} />
+              </FeatureDrawer>
               {trait.id === species.optionsTraitId ? optionsSection : null}
             </View>
           ))}
@@ -285,7 +287,9 @@ function SrdOptionCard({ species, option, selected, onPress, lookup }: SrdOption
       {option.traits
         .filter((trait) => trait.id !== 'ability-score-increase' || !bonuses)
         .map((trait) => (
-          <TraitBlock key={trait.id} name={localized(trait.name, locale)} text={localized(trait.text, locale)} selectable={!onPress} />
+          <FeatureDrawer key={trait.id} title={localized(trait.name, locale)}>
+            <Markup text={localized(trait.text, locale)} selectable={!onPress} />
+          </FeatureDrawer>
         ))}
     </OptionChoice>
   );

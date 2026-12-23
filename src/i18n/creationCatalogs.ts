@@ -84,8 +84,9 @@ export interface CreationCatalog {
         raceSkillsTitle: string;
         /** `{{picked}}`, `{{count}}`. */
         raceSkillsCount: string;
-        /** `{{list}}`. */
-        fromBackground: string;
+        acquiredTitle: string;
+        /** One line per origin of skills already held; `{{list}}`. */
+        acquired: { background: string; species: string; race: string };
         /** `{{picked}}`, `{{count}}`. */
         pickCount: string;
         requires: string;
@@ -354,7 +355,8 @@ export const enCreation: CreationCatalog = {
         skillsCount: 'Skills: {{picked}} of {{count}}',
         raceSkillsTitle: 'Skills from your race',
         raceSkillsCount: 'Your race lets you pick skills of your choice: {{picked}} of {{count}}. A skill you already have from your background or class is not offered.',
-        fromBackground: 'You already have: {{list}}',
+        acquiredTitle: 'Skills you already have',
+        acquired: { background: 'From your background: {{list}}', species: 'From your species: {{list}}', race: 'From your race: {{list}}' },
         pickCount: 'Choose {{count}} ({{picked}} chosen)',
         requires: 'Requires: {{text}}',
         notGuided: 'Some choices of your class are not guided yet (weapon masteries, Expertise, Metamagic, tools): note them on the sheet once it is created.',
@@ -607,7 +609,8 @@ export const frCreation: CreationCatalog = {
         skillsCount: 'Compétences : {{picked}} sur {{count}}',
         raceSkillsTitle: 'Compétences de votre race',
         raceSkillsCount: 'Votre race vous laisse choisir des compétences : {{picked}} sur {{count}}. Une compétence que votre historique ou votre classe vous donne déjà n’est pas proposée.',
-        fromBackground: 'Vous avez déjà : {{list}}',
+        acquiredTitle: 'Compétences déjà acquises',
+        acquired: { background: 'Par votre historique : {{list}}', species: 'Par votre espèce : {{list}}', race: 'Par votre race : {{list}}' },
         pickCount: 'Choisissez-en {{count}} ({{picked}} choisi)',
         requires: 'Prérequis : {{text}}',
         notGuided: 'Certains choix de votre classe ne sont pas encore guidés (maîtrises d’armes, expertise, métamagie, outils) : notez-les sur la fiche une fois le personnage créé.',
