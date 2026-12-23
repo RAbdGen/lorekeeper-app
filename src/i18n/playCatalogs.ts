@@ -91,6 +91,35 @@ export interface PlayCatalogText {
     inspiration: { hint: string; on: string; off: string };
     openHint: string;
     newSession: { button: string; title: string; body: string; confirm: string };
+    /** Dice. `{{name}}`, `{{total}}`, `{{bonus}}`, `{{dice}}`, `{{class}}`. */
+    roll: {
+      button: string;
+      title: string;
+      others: string;
+      d20: string;
+      advantage: string;
+      disadvantage: string;
+      damage: string;
+      critical: string;
+      natural20: string;
+      natural1: string;
+      result: string;
+      count: string;
+      bonus: string;
+      spells: string;
+      spellAttack: string;
+      abilities: string;
+      check: string;
+      save: string;
+      checkOf: string;
+      saveOf: string;
+      hint: string;
+      deathSave: string;
+      deathSaveTitle: string;
+      /** `{{natural}}`, `{{outcome}}`. */
+      deathSaveDone: string;
+      deathOutcome: Record<DeathSaveOutcome, string>;
+    };
     settingsSection: string;
     effects: string;
     effectsHint: string;
@@ -221,9 +250,36 @@ export const enPlay: PlayCatalogText = {
       body: 'Hit Points, spell slots, class resources, feature uses and Hit Dice all come back. Temporary Hit Points and death saves are cleared. Inspiration and XP stay. This cannot be undone.',
       confirm: 'Start',
     },
+    roll: {
+      button: 'Dice',
+      title: 'Roll the dice',
+      others: 'Another roll',
+      d20: 'Roll d20 {{bonus}}',
+      advantage: 'Advantage',
+      disadvantage: 'Disadvantage',
+      damage: 'Damage {{dice}}',
+      critical: 'Critical {{dice}}',
+      natural20: 'Natural 20!',
+      natural1: 'Natural 1',
+      result: '{{name}}: {{total}}',
+      count: 'Number of dice',
+      bonus: 'Bonus',
+      spells: 'Spells',
+      spellAttack: 'Spell attack ({{class}})',
+      abilities: 'Abilities',
+      check: 'Check',
+      save: 'Save',
+      checkOf: '{{name}} check',
+      saveOf: '{{name}} saving throw',
+      hint: 'Opens the dice',
+      deathSave: 'Roll the d20',
+      deathSaveTitle: 'Death saving throw',
+      deathSaveDone: 'Death save: {{natural}}, {{outcome}}',
+      deathOutcome: { success: 'success', failure: 'failure', natural20: 'back to 1 Hit Point', natural1: 'two failures' },
+    },
     settingsSection: 'Play mode',
     effects: 'Visual effects and vibrations',
-    effectsHint: 'Blood on the edges at low Hit Points, spell animations, vibrations.',
+    effectsHint: 'Blood on the edges at low Hit Points, spell and dice animations, vibrations.',
   },
 };
 
@@ -351,8 +407,35 @@ export const frPlay: PlayCatalogText = {
       body: 'Vous récupérez vos PV, emplacements de sort, ressources de classe, utilisations de capacités et dés de vie. Les PV temporaires et les jets contre la mort sont effacés. L’inspiration et l’XP restent. Impossible à annuler.',
       confirm: 'Commencer',
     },
+    roll: {
+      button: 'Dés',
+      title: 'Lancer les dés',
+      others: 'Un autre jet',
+      d20: 'Lancer d20 {{bonus}}',
+      advantage: 'Avantage',
+      disadvantage: 'Désavantage',
+      damage: 'Dégâts {{dice}}',
+      critical: 'Critique {{dice}}',
+      natural20: '20 naturel !',
+      natural1: '1 naturel',
+      result: '{{name}} : {{total}}',
+      count: 'Nombre de dés',
+      bonus: 'Bonus',
+      spells: 'Sorts',
+      spellAttack: 'Attaque de sort ({{class}})',
+      abilities: 'Caractéristiques',
+      check: 'Test',
+      save: 'Sauveg.',
+      checkOf: 'Test de caractéristique : {{name}}',
+      saveOf: 'Jet de sauvegarde : {{name}}',
+      hint: 'Ouvre les dés',
+      deathSave: 'Lancer le d20',
+      deathSaveTitle: 'Jet contre la mort',
+      deathSaveDone: 'Jet contre la mort : {{natural}}, {{outcome}}',
+      deathOutcome: { success: 'réussite', failure: 'échec', natural20: 'retour à 1 PV', natural1: 'deux échecs' },
+    },
     settingsSection: 'Mode Jeu',
     effects: 'Effets visuels et vibrations',
-    effectsHint: 'Sang sur les bords quand vos PV sont bas, animations des sorts, vibrations.',
+    effectsHint: 'Sang sur les bords quand vos PV sont bas, animations des sorts et des dés, vibrations.',
   },
 };

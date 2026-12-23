@@ -3,6 +3,7 @@ export * from './abilityGeneration';
 export * from './classes';
 export * from './combat';
 export * from './customClasses';
+export * from './dice';
 export * from './hitPoints';
 export * from './proficiency';
 export * from './skills';

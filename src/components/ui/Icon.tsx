@@ -17,7 +17,8 @@ export type IconName =
   | 'copy'
   | 'trash'
   | 'chevron-right'
-  | 'pin';
+  | 'pin'
+  | 'dice';
 
 interface IconProps {
   name: IconName;
@@ -99,6 +100,12 @@ export function Icon({ name, color, size = 24 }: IconProps) {
         </>
       )}
       {name === 'chevron-right' && <Path d="M9.5 6.5L15 12l-5.5 5.5" />}
+      {name === 'dice' && (
+        <>
+          <Path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
+          <Path d="M12 8l4.2 7H7.8L12 8ZM12 3v5M4 7.5L7.8 15M20 7.5L16.2 15M7.8 15L12 21l4.2-6" />
+        </>
+      )}
       {name === 'pin' && (
         <>
           <Path d="M9 4h6l-.8 6 3.3 3.5h-11L9.8 10 9 4Z" />
