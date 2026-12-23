@@ -91,7 +91,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
   const save = async () => {
     // A feature left completely empty is dropped, a started one needs a name.
     const texts = (f: CustomFeature) => [f.name.fr, f.name.en, f.description.fr, f.description.en].map((s) => s.trim());
-    const features = draft.features.filter((f) => texts(f).some((s) => s !== ''));
+    const features = draft.features.filter((f) => f.maxUses || texts(f).some((s) => s !== ''));
     const found: FormErrors = {
       name: draft.name.fr.trim() === '' && draft.name.en.trim() === '',
       features: features.some((f) => f.name.fr.trim() === '' && f.name.en.trim() === ''),

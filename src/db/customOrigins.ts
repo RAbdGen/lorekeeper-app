@@ -1,6 +1,8 @@
+import { RESOURCE_IDS, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
 import { SKILL_IDS, type SkillId } from '../rules/skills';
+import { FEATURE_RECOVERIES, type FeatureRecovery } from './characters';
 import { DataError, invalid, notFound } from './errors';
 import { addMissingOriginal } from './originalTexts';
 import { customOriginRef, isValidOriginRef, parseOriginRef, type OriginEdition } from './originRefs';
@@ -31,6 +33,12 @@ export interface CustomFeature {
   /** At least one of the two is not empty. */
   name: LocalizedPair;
   description: LocalizedPair;
+  /** Missing: no limit. What a character spent is in `character_resources`, under the key of the feature. */
+  maxUses?: number;
+  /** The rest that gives the uses back. Missing: none does. */
+  recovery?: FeatureRecovery;
+  /** Points of a class resource it spends. */
+  cost?: { resource: ResourceId; amount: number };
 }
 
 export interface CustomOrigin {
@@ -110,6 +118,8 @@ const NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const isPair = (value: unknown): value is LocalizedPair =>
   typeof value === 'object' && value !== null && typeof (value as LocalizedPair).fr === 'string' && typeof (value as LocalizedPair).en === 'string';
 
+const isCount = (value: unknown) => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 99;
+
 function isCustomFeature(value: unknown): value is CustomFeature {
   if (typeof value !== 'object' || value === null) return false;
   const f = value as CustomFeature;
@@ -121,7 +131,10 @@ function isCustomFeature(value: unknown): value is CustomFeature {
     f.level <= MAX_CHARACTER_LEVEL &&
     isPair(f.name) &&
     isPair(f.description) &&
-    (f.name.fr.trim() !== '' || f.name.en.trim() !== '')
+    (f.name.fr.trim() !== '' || f.name.en.trim() !== '') &&
+    (f.maxUses === undefined || isCount(f.maxUses)) &&
+    (f.recovery === undefined || (f.maxUses !== undefined && FEATURE_RECOVERIES.includes(f.recovery))) &&
+    (f.cost === undefined || (typeof f.cost === 'object' && f.cost !== null && RESOURCE_IDS.includes(f.cost.resource) && isCount(f.cost.amount)))
   );
 }
 
@@ -145,7 +158,16 @@ export const parseSkills = (json: string | undefined): SkillId[] | null =>
 export function featuresJson(features: readonly CustomFeature[]): string {
   const trim = (pair: LocalizedPair) => ({ fr: pair.fr.trim(), en: pair.en.trim() });
   const list = features
-    .map(({ id, level, name, description }) => ({ id, level, name: trim(name), description: trim(description) }))
+    .map(({ id, level, name, description, maxUses, recovery, cost }) => ({
+      id,
+      level,
+      name: trim(name),
+      description: trim(description),
+      // JSON leaves out what is undefined: a feature without them is written as before.
+      maxUses,
+      recovery: maxUses === undefined ? undefined : recovery,
+      cost: cost && { resource: cost.resource, amount: cost.amount },
+    }))
     .sort((a, b) => a.level - b.level);
   const json = JSON.stringify(list);
   if (!parseCustomFeatures(json)) throw invalid('Invalid features');

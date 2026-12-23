@@ -13,6 +13,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'custom-feature-uses',
+    date: '2026-12-23',
+    changes: {
+      fr: [
+        'Options perso : donnez aux capacités un nombre d’utilisations et le repos qui les rend. Épinglez la capacité pour les compter dans le mode Jeu.',
+        'Sous-classes perso : une capacité peut coûter des points de la classe (ki, Sorcellerie…). Elle apparaît alors sous ces points dans le mode Jeu.',
+      ],
+      en: [
+        'Custom options: give features a number of uses and the rest that restores them. Pin the feature to count them in play mode.',
+        'Custom subclasses: a feature can cost points of the class (Ki, Sorcery…). It then appears under those points in play mode.',
+      ],
+    },
+  },
+  {
     id: 'form-drawers',
     date: '2026-12-23',
     changes: {

@@ -77,7 +77,7 @@ export default function CharacterSheetScreen() {
 }
 
 function Sheet({ data, reload }: { data: CharacterSheetData; reload: () => void }) {
-  const { character, spells, slots, resources } = data;
+  const { character, spells, slots, resources, featureUses } = data;
   const { t } = useT();
   const { locale } = useLocale();
   const db = useSQLiteContext();
@@ -170,6 +170,7 @@ function Sheet({ data, reload }: { data: CharacterSheetData; reload: () => void 
             <FeaturesTab
               {...tabProps}
               resources={resources}
+              featureUses={featureUses}
               groups={features}
               onPin={(feature, pinned) => write(() => setFeaturePinned(db, character.id, feature, pinned))}
             />

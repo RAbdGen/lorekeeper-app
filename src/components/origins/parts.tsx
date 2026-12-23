@@ -113,7 +113,15 @@ export function CustomFeatures({ origin }: { origin: CustomOrigin }) {
         <Text variant="body">{`${t('origins.customForm.skills')} · ${origin.skills.map((s) => t(`skill.${s}`)).join(', ')}`}</Text>
       ) : null}
       {origin.features.map((f) => (
-        <FeatureDrawer key={f.id} title={localized(f.name, locale)} detail={t('origins.detail.levelHeader', { level: f.level })}>
+        <FeatureDrawer key={f.id} title={localized(f.name, locale)} detail={[
+            t('origins.detail.levelHeader', { level: f.level }),
+            f.maxUses && `${t('characterForm.maxUses')} ${f.maxUses}`,
+            f.recovery && t(`recovery.${f.recovery}`),
+            f.cost && t('play.power.cost', { cost: f.cost.amount }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        >
           <UserText text={localized(f.description, locale)} selectable={false} />
         </FeatureDrawer>
       ))}

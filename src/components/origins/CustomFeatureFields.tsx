@@ -1,11 +1,18 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, PressableScale, Text, TextField, Icon } from '@/components/ui';
-import { MAX_CHARACTER_LEVEL } from '@/rules';
-import type { CustomFeature, Locale } from '@/db';
+import { Chip } from '@/components/spells';
+import { Button, ChipRow, Icon, PressableScale, Segmented, Text, TextField } from '@/components/ui';
+import { ORIGIN_EDITIONS, type CustomFeature, type Locale, type OriginEdition } from '@/db';
 import { useLocale, useT } from '@/i18n';
+import { MAX_CHARACTER_LEVEL, type ClassId } from '@/rules';
+import { classResources, type ResourceId } from '@/rules/classResources';
 import { colors, hitTarget, radii, spacing } from '@/theme';
+
+const RECOVERY_CHOICES = ['none', 'short_rest', 'long_rest'] as const;
+
+/** Text of a count, 1 to 99; undefined for anything else. */
+const toCount = (text: string): number | undefined => Number(text.replace(/\D/g, '')) || undefined;
 
 // Never the id of a feature removed before: a pin of the old one would point to the new one.
 const newFeature = (): CustomFeature => ({
@@ -19,12 +26,28 @@ interface CustomFeatureFieldsProps {
   features: CustomFeature[];
   /** Features without a name, once a save was tried. */
   showErrors: boolean;
+  /** Class of a subclass: its features can cost the points of that class. */
+  classId?: ClassId | null;
+  /** Null: both. The name of the points may differ (Focus Points, Ki Points). */
+  edition?: OriginEdition | null;
   onChange: (change: (features: CustomFeature[]) => CustomFeature[]) => void;
 }
 
 /** The features of one of the user's options: level, name and text, each in a card. Sorted by level when saved. */
-export function CustomFeatureFields({ features, showErrors, onChange }: CustomFeatureFieldsProps) {
+export function CustomFeatureFields({ features, showErrors, classId = null, edition = null, onChange }: CustomFeatureFieldsProps) {
   const { t } = useT();
+  const { locale } = useLocale();
+  const payable = useMemo(() => {
+    const names = new Map<ResourceId, Set<string>>();
+    if (!classId) return [];
+    for (const e of edition ? [edition] : ORIGIN_EDITIONS) {
+      // Not level 20: the 2014 Barbarian no longer counts its rages.
+      for (const r of classResources(e, [{ classId, level: MAX_CHARACTER_LEVEL - 1 }])) {
+        if (r.kind !== 'slots') names.set(r.id, (names.get(r.id) ?? new Set()).add(r.name[locale]));
+      }
+    }
+    return [...names].map(([id, set]) => ({ id, name: [...set].join(' / ') }));
+  }, [classId, edition, locale]);
   return (
     <View style={styles.list}>
       <Text variant="headline" color="accent" accessibilityRole="header">
@@ -38,6 +61,7 @@ export function CustomFeatureFields({ features, showErrors, onChange }: CustomFe
           key={f.id}
           feature={f}
           showErrors={showErrors}
+          payable={payable}
           onChange={(patch) => onChange((list) => list.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))}
           onRemove={() => onChange((list) => list.filter((x) => x.id !== f.id))}
         />
@@ -52,14 +76,18 @@ export function CustomFeatureFields({ features, showErrors, onChange }: CustomFe
 interface FeatureCardProps {
   feature: CustomFeature;
   showErrors: boolean;
+  payable: { id: ResourceId; name: string }[];
   onChange: (patch: Partial<CustomFeature>) => void;
   onRemove: () => void;
 }
 
-function FeatureCard({ feature, showErrors, onChange, onRemove }: FeatureCardProps) {
+function FeatureCard({ feature, showErrors, payable, onChange, onRemove }: FeatureCardProps) {
   const { t } = useT();
   const { locale } = useLocale();
   const [both, setBoth] = useState(false);
+  const { cost } = feature;
+  // As typed: an empty field counts as 1 point.
+  const [amount, setAmount] = useState(String(cost?.amount ?? 1));
   const other: Locale = locale === 'fr' ? 'en' : 'fr';
   const nameless = feature.name.fr.trim() === '' && feature.name.en.trim() === '';
   const step = (icon: 'minus' | 'plus', to: number) => {
@@ -115,6 +143,65 @@ function FeatureCard({ feature, showErrors, onChange, onRemove }: FeatureCardPro
           <Button label={t('origins.customForm.otherLanguage')} variant="ghost" compact onPress={() => setBoth(true)} />
         </View>
       )}
+      <TextField
+        label={t('characterForm.maxUses')}
+        value={feature.maxUses === undefined ? '' : String(feature.maxUses)}
+        onChangeText={(value) => {
+          const maxUses = toCount(value);
+          onChange({ maxUses, recovery: maxUses === undefined ? undefined : feature.recovery });
+        }}
+        keyboardType="number-pad"
+        numeric
+        maxLength={2}
+        placeholder="—"
+        style={styles.count}
+      />
+      {feature.maxUses === undefined ? null : (
+        <View style={styles.field}>
+          <Text variant="label" color="textMuted">
+            {t('characterForm.recovery')}
+          </Text>
+          <Segmented<(typeof RECOVERY_CHOICES)[number]>
+            options={RECOVERY_CHOICES.map((value) => ({ value, label: t(`recovery.${value}`) }))}
+            value={feature.recovery ?? 'none'}
+            onChange={(value) => onChange({ recovery: value === 'none' ? undefined : value })}
+            accessibilityLabel={t('characterForm.recovery')}
+          />
+        </View>
+      )}
+      {payable.length > 0 ? (
+        <View style={styles.field}>
+          <Text variant="label" color="textMuted">
+            {t('characterForm.featureCost')}
+          </Text>
+          <ChipRow gutter={false}>
+            <Chip label={t('characterForm.featureCostNone')} selected={!cost} onPress={() => onChange({ cost: undefined })} />
+            {payable.map((r) => (
+              <Chip
+                key={r.id}
+                label={r.name}
+                selected={cost?.resource === r.id}
+                onPress={() => onChange({ cost: { resource: r.id, amount: toCount(amount) ?? 1 } })}
+              />
+            ))}
+          </ChipRow>
+          {cost ? (
+            <TextField
+              label={t('characterForm.featureCostAmount')}
+              value={amount}
+              onChangeText={(value) => {
+                setAmount(value.replace(/\D/g, ''));
+                onChange({ cost: { ...cost, amount: toCount(value) ?? 1 } });
+              }}
+              keyboardType="number-pad"
+              numeric
+              maxLength={2}
+              placeholder="1"
+              style={styles.count}
+            />
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -134,4 +221,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center' },
   step: { width: hitTarget, height: hitTarget, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.4 },
+  field: { gap: spacing.xs },
+  count: { width: 96 },
 });
