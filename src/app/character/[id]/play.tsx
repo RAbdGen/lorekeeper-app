@@ -15,9 +15,11 @@ import {
   HpBar,
   PowerSheet,
   RecoverSheet,
+  RollSheet,
   XpSheet,
   type AmountKind,
   type PoolKind,
+  type RollSubject,
 } from '@/components/play';
 import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
@@ -54,7 +56,7 @@ import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
-import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, formatModifier, vitalStatus } from '@/rules';
+import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, deathSaveOutcome, findDice, formatModifier, vitalStatus } from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
 const MAX_UNDO = 30;
@@ -115,6 +117,8 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [converting, setConverting] = useState<ResourceState | null>(null);
   const [power, setPower] = useState<ResourcePower | null>(null);
   const [xpOpen, setXpOpen] = useState(false);
+  /** Null: closed. `subject` null: the list of everything to roll. */
+  const [rolling, setRolling] = useState<{ subject: RollSubject | null } | null>(null);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -212,6 +216,16 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
 
   const spend = (r: ResourceState) => (r.kind === 'pool' ? setPool({ resource: r, kind: 'spend' }) : r.kind === 'slots' ? setRecovering(r) : changeResource(r, 'spend', 1));
 
+  const rollDeathSave = () => {
+    const note = (natural: number) => t(`play.roll.deathOutcome.${deathSaveOutcome(natural)}`);
+    const onLanded = (natural: number) => {
+      act(t('play.roll.deathSaveDone', { natural, outcome: note(natural) }), () =>
+        changeVitals(db, character.id, { kind: 'deathSave', outcome: deathSaveOutcome(natural) }),
+      );
+    };
+    setRolling({ subject: { title: t('play.roll.deathSaveTitle'), bonus: 0, damage: [], once: { onLanded, note } } });
+  };
+
   const cast = (spell: CharacterSpell, mode: CastMode) => {
     const { name, school } = spell.spell;
     const spends = mode.kind === 'slot' || mode.kind === 'pact';
@@ -273,6 +287,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
             <DeathSaveRow label={t('sheet.failures')} count={deathSaves.failures} tone="danger" last />
             {status === 'dying' ? (
               <View style={styles.saves}>
+                <Button label={t('play.roll.deathSave')} icon="dice" variant="primary" onPress={rollDeathSave} style={styles.rollSave} />
                 {DEATH_SAVE_OUTCOMES.map((outcome) => (
                   <Button
                     key={outcome}
@@ -289,7 +304,12 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
 
         <TileRow>
           <StatTile label={t('sheet.armorClass')} value={String(numbers.armorClass.value)} computed={numbers.armorClass} />
-          <StatTile label={t('sheet.initiative')} value={formatModifier(numbers.initiative)} />
+          <StatTile
+            label={t('sheet.initiative')}
+            value={formatModifier(numbers.initiative)}
+            hint={t('play.roll.hint')}
+            onPress={() => setRolling({ subject: { title: t('sheet.initiative'), bonus: numbers.initiative, damage: [] } })}
+          />
           {numbers.spellcasting.length > 0 ? (
             <StatTile
               label={t('sheet.spellSaveDc')}
@@ -357,7 +377,16 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         {character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
             {character.attacks.map((a) => (
-              <View key={a.id} style={styles.line}>
+              <PressableScale
+                key={a.id}
+                onPress={() => setRolling({ subject: { title: a.name, bonus: a.attackBonus, damage: findDice(a.damage) } })}
+                // Neither a bonus nor dice: nothing to roll.
+                disabled={a.attackBonus === null && findDice(a.damage).length === 0}
+                pressedScale={0.985}
+                accessibilityRole="button"
+                accessibilityHint={t('play.roll.hint')}
+                style={styles.line}
+              >
                 <View style={styles.flex}>
                   <Text variant="body">{a.name}</Text>
                   {a.damage !== '' || a.damageType !== '' ? (
@@ -369,7 +398,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 <Text variant="bodyStrong" color="accent">
                   {a.attackBonus === null ? t('sheet.noAttackRoll') : formatModifier(a.attackBonus)}
                 </Text>
-              </View>
+              </PressableScale>
             ))}
           </SheetSection>
         ) : null}
@@ -493,6 +522,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         <Text variant="small" color="textMuted" numberOfLines={2} accessibilityLiveRegion="polite" style={styles.flex}>
           {message ?? t('play.ready')}
         </Text>
+        <Button label={t('play.roll.button')} icon="dice" compact onPress={() => setRolling({ subject: null })} />
         <Button label={t('play.undo')} compact disabled={undoCount === 0} onPress={undo} />
       </View>
 
@@ -564,6 +594,19 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           }}
         />
       ) : null}
+      {rolling ? (
+        <RollSheet
+          subject={rolling.subject}
+          numbers={numbers}
+          effects={effects}
+          onClose={() => setRolling(null)}
+          onRolled={(text, natural) => {
+            setMessage(text);
+            if (natural === 20) feel('cast');
+            if (natural === 1) feel('hit');
+          }}
+        />
+      ) : null}
       {xpOpen ? (
         <XpSheet
           total={t('sheet.xp', { xp: formatInteger(character.xp, locale) })}
@@ -614,6 +657,7 @@ const styles = StyleSheet.create({
   content: { gap: spacing.lg, padding: screenGutter },
   padded: { paddingVertical: spacing.sm },
   saves: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.sm },
+  rollSave: { flexBasis: '100%' },
   save: { flexGrow: 1, flexBasis: '45%', paddingHorizontal: spacing.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: hitTarget, paddingVertical: spacing.xs },
   convert: { alignSelf: 'flex-start', marginVertical: spacing.sm },

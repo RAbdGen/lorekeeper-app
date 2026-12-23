@@ -1,0 +1,397 @@
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+
+import { BottomSheet, Button, Icon, PressableScale, Text } from '@/components/ui';
+import type { SheetNumbers } from '@/features/characters';
+import { useClassName } from '@/hooks/useClassName';
+import { useLocale, useT } from '@/i18n';
+import {
+  DICE,
+  formatFormula,
+  formatModifier,
+  rollD20,
+  rollFormula,
+  type D20Roll,
+  type DiceFormula,
+  type FormulaRoll,
+  type RollMode,
+} from '@/rules';
+import { colors, hitTarget, radii, spacing } from '@/theme';
+import { Die, ROLL_MS, STAGGER_MS } from './Die';
+
+/** What to roll: a d20 with its bonus (null: no attack roll), then the damage of an attack. */
+export interface RollSubject {
+  title: string;
+  bonus: number | null;
+  damage: DiceFormula[];
+  /** A roll that counts once (death save): made on opening, and told when the die lands. */
+  once?: { onLanded: (natural: number) => void; note: (natural: number) => string };
+}
+
+type Shown = { kind: 'd20'; roll: D20Roll } | { kind: 'dice'; roll: FormulaRoll; formula: DiceFormula; label: string };
+
+interface RollSheetProps {
+  /** Null: opens on the list of everything to roll. */
+  subject: RollSubject | null;
+  numbers: SheetNumbers;
+  /** The dice roll on screen; without it the result is there at once. */
+  effects: boolean;
+  onClose: () => void;
+  /** Each roll once it landed, as a sentence, with the die kept for a d20. */
+  onRolled: (text: string, natural: number | null) => void;
+}
+
+/** Rolls the dice of the character. Nothing is written: there is nothing to undo. Mounted only while open. */
+export function RollSheet({ subject: initial, numbers, effects, onClose, onRolled }: RollSheetProps) {
+  const { t } = useT();
+  const [subject, setSubject] = useState(initial);
+  const reducedMotion = useReducedMotion();
+  const animated = effects && !reducedMotion;
+  const [current, setCurrent] = useState<{ id: number; title: string; shown: Shown } | null>(() =>
+    initial?.once ? { id: 0, title: initial.title, shown: { kind: 'd20', roll: rollD20(0) } } : null,
+  );
+  const [landed, setLanded] = useState(-1);
+  const show = (shown: Shown, title: string) => setCurrent((last) => ({ id: (last?.id ?? 0) + 1, title, shown }));
+  const land = ({ id, title, shown }: { id: number; title: string; shown: Shown }) => {
+    setLanded(id);
+    const natural = shown.kind === 'd20' ? shown.roll.natural : null;
+    if (subject?.once && natural !== null) subject.once.onLanded(natural);
+    else onRolled(t('play.roll.result', { name: title, total: shown.roll.total }), natural);
+  };
+  const open = (next: RollSubject | null) => {
+    setCurrent(null);
+    setSubject(next);
+  };
+
+  return (
+    <BottomSheet visible title={subject?.title ?? t('play.roll.title')} closeLabel={t('grimoire.close')} onClose={onClose}>
+      <ScrollView contentContainerStyle={styles.sheet}>
+        {current ? (
+          <Result key={current.id} shown={current.shown} note={subject?.once?.note} animated={animated} onLanded={() => land(current)} />
+        ) : null}
+        {subject?.once ? (
+          <Button label={t('grimoire.close')} onPress={onClose} block />
+        ) : subject ? (
+          // Not before it lands: the buttons would tell a natural 20.
+          <Subject subject={subject} shown={current && landed === current.id ? current.shown : null} onShow={(next) => show(next, subject.title)} />
+        ) : (
+          <FreeDice onShow={show} />
+        )}
+        {subject?.once ? null : subject ? <Button label={t('play.roll.others')} variant="ghost" onPress={() => open(null)} block /> : <Menu numbers={numbers} onPick={open} />}
+      </ScrollView>
+    </BottomSheet>
+  );
+}
+
+/** Dice drawn at most; the others are only in the detail under the total. */
+const MAX_DRAWN = 10;
+
+function thrownDice(shown: Shown): { sides: number; value: number; dropped: boolean }[] {
+  if (shown.kind === 'd20') {
+    const { dice, natural } = shown.roll;
+    const kept = dice.indexOf(natural);
+    return dice.map((value, i) => ({ sides: 20, value, dropped: i !== kept }));
+  }
+  return shown.roll.dice
+    .flatMap((term, i) => term.values.map((value) => ({ sides: shown.formula.terms[i].sides, value, dropped: false })))
+    .slice(0, MAX_DRAWN);
+}
+
+interface ResultProps {
+  shown: Shown;
+  /** Said under the total instead of "natural 20". */
+  note?: (natural: number) => string;
+  animated: boolean;
+  onLanded: () => void;
+}
+
+/** The dice, then the total and how it was made: "d20 (3, 17) + 5". Mounted again for each roll. */
+function Result({ shown, note, animated, onLanded }: ResultProps) {
+  const { t } = useT();
+  const { roll } = shown;
+  const dice = thrownDice(shown);
+  const [landed, setLanded] = useState(!animated);
+  const told = useRef(false);
+  const tell = useRef(onLanded);
+  useEffect(() => {
+    const land = () => {
+      if (told.current) return;
+      told.current = true;
+      tell.current();
+    };
+    if (!animated) {
+      land();
+      return;
+    }
+    const timer = setTimeout(() => {
+      setLanded(true);
+      land();
+    }, ROLL_MS + (dice.length - 1) * STAGGER_MS);
+    return () => {
+      clearTimeout(timer);
+      // Closed or rolled again before it landed: the roll was made, it still counts.
+      land();
+    };
+    // Once per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const natural = shown.kind === 'd20' ? shown.roll.natural : null;
+  const special =
+    natural === null ? null : note ? note(natural) : natural === 20 ? t('play.roll.natural20') : natural === 1 ? t('play.roll.natural1') : null;
+  const plus = (value: number) => (value === 0 ? '' : ` ${value > 0 ? '+' : '−'} ${Math.abs(value)}`);
+  const detail =
+    shown.kind === 'd20'
+      ? `d20 (${shown.roll.dice.join(', ')})${plus(shown.roll.bonus)}`
+      : `${shown.label} : ${shown.roll.dice.map((d, i) => `${d.sign === -1 ? '− ' : i > 0 ? '+ ' : ''}(${d.values.join(', ')})`).join(' ')}${plus(shown.roll.constant)}`;
+  const tone = natural === 20 ? 'accent' : natural === 1 ? 'danger' : 'text';
+  const size = dice.length > 6 ? 48 : dice.length > 2 ? 64 : 92;
+  const total = (
+    <>
+      <Text variant="display" color={tone}>
+        {roll.total}
+      </Text>
+      {special ? (
+        <Text variant="bodyStrong" color={tone}>
+          {special}
+        </Text>
+      ) : null}
+      <Text variant="small" color="textMuted" style={styles.centered}>
+        {detail}
+      </Text>
+    </>
+  );
+  return (
+    <View style={[styles.result, landed && natural === 20 && styles.best, landed && natural === 1 && styles.worst]}>
+      <View style={styles.thrown} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {dice.map((d, i) => (
+          <Die key={i} sides={d.sides} value={d.value} size={size} index={i} animated={animated} tone={d.dropped ? 'text' : tone} dropped={d.dropped} />
+        ))}
+      </View>
+      {landed ? (
+        <Animated.View
+          entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
+          style={styles.total}
+          accessible
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={[roll.total, special, detail].filter((x) => x !== null).join(', ')}
+        >
+          {total}
+        </Animated.View>
+      ) : (
+        // Keeps the place, so that nothing jumps when the dice land.
+        <View style={[styles.total, styles.hidden]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {total}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const MODES: readonly RollMode[] = ['disadvantage', 'normal', 'advantage'];
+
+function Subject({ subject, shown, onShow }: { subject: RollSubject; shown: Shown | null; onShow: (shown: Shown) => void }) {
+  const { t } = useT();
+  const { bonus, damage } = subject;
+  const critical = shown?.kind === 'd20' && shown.roll.natural === 20;
+  const roll = (formula: DiceFormula, double: boolean) =>
+    onShow({ kind: 'dice', roll: rollFormula(formula, double), formula, label: formatFormula(formula, double) });
+  return (
+    <>
+      {bonus === null ? null : (
+        <>
+          <Button
+            label={t('play.roll.d20', { bonus: formatModifier(bonus) })}
+            icon="dice"
+            variant={critical ? 'secondary' : 'primary'}
+            onPress={() => onShow({ kind: 'd20', roll: rollD20(bonus) })}
+            block
+          />
+          <View style={styles.row}>
+            {MODES.filter((mode) => mode !== 'normal').map((mode) => (
+              <Button key={mode} label={t(`play.roll.${mode}`)} onPress={() => onShow({ kind: 'd20', roll: rollD20(bonus, mode) })} style={styles.half} />
+            ))}
+          </View>
+        </>
+      )}
+      {damage.map((formula, i) => (
+        <View key={i} style={styles.row}>
+          <Button
+            label={t('play.roll.damage', { dice: formatFormula(formula) })}
+            variant={bonus === null ? 'primary' : 'secondary'}
+            onPress={() => roll(formula, false)}
+            style={styles.half}
+          />
+          {bonus === null ? null : (
+            <Button
+              label={t('play.roll.critical', { dice: formatFormula(formula, true) })}
+              variant={critical ? 'primary' : 'secondary'}
+              onPress={() => roll(formula, true)}
+              style={styles.half}
+            />
+          )}
+        </View>
+      ))}
+    </>
+  );
+}
+
+const MAX_FREE_DICE = 20;
+const MAX_FREE_BONUS = 50;
+
+function FreeDice({ onShow }: { onShow: (shown: Shown, title: string) => void }) {
+  const { t } = useT();
+  const [count, setCount] = useState(1);
+  const [bonus, setBonus] = useState(0);
+  const stepper = (label: string, value: string, onStep: (delta: 1 | -1) => void) => {
+    const button = (icon: 'minus' | 'plus', delta: 1 | -1) => (
+      <PressableScale
+        onPress={() => onStep(delta)}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${delta === 1 ? '+1' : '−1'}`}
+        style={styles.step}
+      >
+        <Icon name={icon} color={colors.accent} size={20} />
+      </PressableScale>
+    );
+    return (
+      <View style={styles.half}>
+        <Text variant="caption" color="textMuted" style={styles.centered}>
+          {label}
+        </Text>
+        <View style={styles.stepper}>
+          {button('minus', -1)}
+          <Text variant="bodyStrong" accessibilityLiveRegion="polite">
+            {value}
+          </Text>
+          {button('plus', 1)}
+        </View>
+      </View>
+    );
+  };
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  return (
+    <>
+      <View style={styles.dice}>
+        {DICE.map((sides) => (
+          <Button
+            key={sides}
+            label={`d${sides}`}
+            accessibilityLabel={`${count}d${sides}`}
+            onPress={() => {
+              const formula: DiceFormula = { terms: [{ count, sides, sign: 1 }], constant: bonus };
+              const label = formatFormula(formula);
+              onShow({ kind: 'dice', roll: rollFormula(formula), formula, label }, label);
+            }}
+            style={styles.die}
+          />
+        ))}
+      </View>
+      <View style={styles.row}>
+        {stepper(t('play.roll.count'), String(count), (d) => setCount((n) => clamp(n + d, 1, MAX_FREE_DICE)))}
+        {stepper(t('play.roll.bonus'), formatModifier(bonus), (d) => setBonus((n) => clamp(n + d, -MAX_FREE_BONUS, MAX_FREE_BONUS)))}
+      </View>
+    </>
+  );
+}
+
+function Menu({ numbers, onPick }: { numbers: SheetNumbers; onPick: (subject: RollSubject) => void }) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  const className = useClassName();
+  const pick = (title: string, bonus: number) => () => onPick({ title, bonus, damage: [] });
+  const chip = (title: string, spoken: string, bonus: number) => (
+    <PressableScale onPress={pick(spoken, bonus)} accessibilityRole="button" accessibilityLabel={`${spoken}, ${formatModifier(bonus)}`} style={styles.value}>
+      <Text variant="caption" color="textMuted">
+        {title}
+      </Text>
+      <Text variant="bodyStrong" color="accent">
+        {formatModifier(bonus)}
+      </Text>
+    </PressableScale>
+  );
+  const skills = numbers.skills
+    .map((s) => ({ id: s.skill, name: t(`skill.${s.skill}`), bonus: s.bonus.value }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
+  const line = (key: string, name: string, bonus: number) => (
+    <PressableScale key={key} onPress={pick(name, bonus)} accessibilityRole="button" accessibilityLabel={`${name}, ${formatModifier(bonus)}`} style={styles.line}>
+      <Text variant="body" style={styles.flex}>
+        {name}
+      </Text>
+      <Text variant="bodyStrong" color="accent">
+        {formatModifier(bonus)}
+      </Text>
+    </PressableScale>
+  );
+  return (
+    <>
+      {numbers.spellcasting.length > 0 ? (
+        <>
+          <Heading>{t('play.roll.spells')}</Heading>
+          {numbers.spellcasting.map((s) => line(s.classId, t('play.roll.spellAttack', { class: className(s.classId) }), s.attack.value))}
+        </>
+      ) : null}
+      <Heading>{t('play.roll.abilities')}</Heading>
+      {numbers.abilities.map((a) => {
+        const name = t(`ability.${a.ability}.name`);
+        return (
+          <View key={a.ability} style={styles.line}>
+            <Text variant="body" style={styles.flex}>
+              {name}
+            </Text>
+            {chip(t('play.roll.check'), t('play.roll.checkOf', { name }), a.modifier)}
+            {chip(t('play.roll.save'), t('play.roll.saveOf', { name }), a.save.value)}
+          </View>
+        );
+      })}
+      <Heading>{t('sheet.skills')}</Heading>
+      {skills.map((s) => line(s.id, s.name, s.bonus))}
+    </>
+  );
+}
+
+function Heading({ children }: { children: string }) {
+  return (
+    <Text variant="headline" color="accent" accessibilityRole="header" style={styles.heading}>
+      {children}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheet: { gap: spacing.sm, paddingBottom: spacing.sm },
+  flex: { flex: 1 },
+  centered: { textAlign: 'center' },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  half: { flex: 1, paddingHorizontal: spacing.xs },
+  result: {
+    alignItems: 'center',
+    gap: spacing.xxs,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  thrown: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm, minHeight: 72 },
+  hidden: { opacity: 0 },
+  total: { alignItems: 'center', gap: spacing.xxs },
+  best: { borderColor: colors.accent, backgroundColor: colors.accentSubtle },
+  worst: { borderColor: colors.danger, backgroundColor: colors.dangerSubtle },
+  dice: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  die: { flexGrow: 1, flexBasis: '22%', paddingHorizontal: spacing.xs },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  step: { width: hitTarget, height: hitTarget, alignItems: 'center', justifyContent: 'center' },
+  heading: { marginTop: spacing.md },
+  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: hitTarget },
+  value: {
+    minWidth: 76,
+    minHeight: hitTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+});
