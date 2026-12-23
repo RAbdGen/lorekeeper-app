@@ -20,7 +20,7 @@ import {
   type DamageType,
 } from '@/rules';
 
-import { Hint, RemoveButton, Row, SwitchRow } from './parts';
+import { Hint, ItemDrawer, RemoveButton, Row, SwitchRow } from './parts';
 import { SelectField } from './SelectField';
 import { styles } from './styles';
 import type { Derived, SectionProps } from './types';
@@ -63,15 +63,23 @@ function AttackCard({ attack: a, derived, errorText, onChange, onRemove }: Attac
   const { t } = useT();
   const attackLine = useAttackLine();
   const magic = parseInteger(a.magicBonus);
-  const line =
-    a.build &&
-    attackLine(
-      { attackBonus: null, damage: '', damageType: '', build: { ...a.build, attackBonus: Number.isNaN(magic) ? 0 : magic } },
-      derived.scores,
-      derived.pb,
-    );
+  const typedBonus = parseInteger(a.attackBonus);
+  const line = attackLine(
+    {
+      attackBonus: Number.isNaN(typedBonus) ? null : typedBonus,
+      damage: a.damage,
+      damageType: a.damageType,
+      build: a.build && { ...a.build, attackBonus: Number.isNaN(magic) ? 0 : magic },
+    },
+    derived.scores,
+    derived.pb,
+  );
   return (
-    <View style={styles.itemCard}>
+    <ItemDrawer
+      title={a.name}
+      detail={[line.bonus === null ? '' : formatModifier(line.bonus), line.damage].filter((s) => s !== '').join(' · ')}
+      error={errorText('name') ?? errorText('attackBonus') ?? errorText('magicBonus')}
+    >
       <View style={styles.itemHead}>
         <TextField
           label={t('characterForm.attackName')}
@@ -87,10 +95,10 @@ function AttackCard({ attack: a, derived, errorText, onChange, onRemove }: Attac
         label={t('characterForm.attackComputed')}
         value={a.build !== null}
         onChange={(computed) =>
-          onChange(computed ? typedAttackBuild(a, derived.scores, derived.pb) : line ? fixAttackDraft(line.bonus, line.damage) : {})
+          onChange(computed ? typedAttackBuild(a, derived.scores, derived.pb) : fixAttackDraft(line.bonus, line.damage))
         }
       />
-      {a.build && line ? (
+      {a.build ? (
         <>
           <BuildFields
             build={a.build}
@@ -131,7 +139,7 @@ function AttackCard({ attack: a, derived, errorText, onChange, onRemove }: Attac
         </>
       )}
       <TextField label={t('characterForm.attackNotes')} value={a.notes} onChangeText={(notes) => onChange({ notes })} />
-    </View>
+    </ItemDrawer>
   );
 }
 

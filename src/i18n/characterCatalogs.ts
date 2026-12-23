@@ -204,6 +204,8 @@ export interface CharacterCatalog {
     pactSlotsMax: string;
     pactSlotLevel: string;
     noSpellcasting: string;
+    /** A feature or an attack without a name yet. */
+    unnamed: string;
     featureName: string;
     featureCost: string;
     featureCostNone: string;
@@ -496,6 +498,7 @@ export const enCharacters: CharacterCatalog = {
     pactSlotsMax: 'Pact slots',
     pactSlotLevel: 'Pact slot level',
     noSpellcasting: 'None of these classes casts spells.',
+    unnamed: 'No name yet',
     featureName: 'Name',
     featureCost: 'Costs points',
     featureCostNone: 'No cost',
@@ -799,6 +802,7 @@ export const frCharacters: CharacterCatalog = {
     pactSlotsMax: 'Emplacements de pacte',
     pactSlotLevel: 'Niveau des emplacements de pacte',
     noSpellcasting: 'Aucune de ces classes ne lance de sorts.',
+    unnamed: 'Sans nom',
     featureName: 'Nom',
     featureCost: 'Coûte des points',
     featureCostNone: 'Aucun coût',

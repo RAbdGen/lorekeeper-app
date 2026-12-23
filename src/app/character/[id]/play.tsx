@@ -13,7 +13,6 @@ import {
   CastSheet,
   ConvertSheet,
   HpBar,
-  MetamagicPicker,
   PowerSheet,
   RecoverSheet,
   RollSheet,
@@ -39,7 +38,6 @@ import {
   restorePlaySnapshot,
   setFeaturePinned,
   setInspiration,
-  setMetamagic,
   shortRest,
   slotRecoveryBudget,
   spendClassResource,
@@ -120,7 +118,6 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [converting, setConverting] = useState<ResourceState | null>(null);
   const [power, setPower] = useState<ResourcePower | null>(null);
   const [xpOpen, setXpOpen] = useState(false);
-  const [choosingMetamagic, setChoosingMetamagic] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
   const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
@@ -242,18 +239,6 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       );
     };
     setRolling({ subject: { title: t('play.roll.deathSaveTitle'), bonus: 0, damage: [], once: { onLanded, note } } });
-  };
-
-  const saveMetamagic = (ids: string[]) => {
-    queue.current = queue.current
-      .then(() => setMetamagic(db, character.id, ids))
-      .then(
-        () => {
-          setMessage(t('play.metamagic.saved'));
-          reload();
-        },
-        () => setMessage(t('play.error')),
-      );
   };
 
   const cast = (spell: CharacterSpell, mode: CastMode, options: ResourcePower[], cost: number) => {
@@ -513,7 +498,11 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                         {t('play.metamagic.title')}
                       </Text>
                       {metamagic.known.map(powerLine)}
-                      <Button label={t('play.metamagic.choose')} compact onPress={() => setChoosingMetamagic(true)} style={styles.convert} />
+                      {metamagic.known.length < metamagic.allowed ? (
+                        <Text variant="caption" color="textMuted">
+                          {t('play.metamagic.where')}
+                        </Text>
+                      ) : null}
                     </>
                   ) : null}
                   {r.id === 'sorcery_points' ? (
@@ -676,16 +665,6 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           onConfirm={(delta) => {
             setXpOpen(false);
             act(t(delta > 0 ? 'play.xp.added' : 'play.xp.removed', { amount: Math.abs(delta) }), () => changeXp(db, character.id, delta));
-          }}
-        />
-      ) : null}
-      {choosingMetamagic && metamagic ? (
-        <MetamagicPicker
-          metamagic={metamagic}
-          onClose={() => setChoosingMetamagic(false)}
-          onSave={(ids) => {
-            setChoosingMetamagic(false);
-            saveMetamagic(ids);
           }}
         />
       ) : null}

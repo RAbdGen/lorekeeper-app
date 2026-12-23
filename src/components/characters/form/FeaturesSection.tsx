@@ -1,13 +1,14 @@
 import { View } from 'react-native';
 
+import { MetamagicOption } from '@/components/play/MetamagicSheets';
 import { Chip } from '@/components/spells';
 import { Button, ChipRow, Segmented, Text, TextField } from '@/components/ui';
 import { FEATURE_SOURCES, type FeatureRecovery } from '@/db';
-import { emptyFeatureDraft, parseInteger, type CharacterDraft } from '@/features/characters';
+import { emptyFeatureDraft, metamagicChoices, parseInteger, type CharacterDraft } from '@/features/characters';
 import { useLocale, useT } from '@/i18n';
 import { classResources } from '@/rules/classResources';
 
-import { Row, RemoveButton } from './parts';
+import { ItemDrawer, Row, RemoveButton } from './parts';
 import { styles } from './styles';
 import type { SectionProps } from './types';
 
@@ -21,12 +22,45 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
     draft.edition,
     draft.classes.flatMap((c) => (c.classId ? [{ classId: c.classId, level: parseInteger(c.level) || 1 }] : [])),
   ).filter((r) => r.kind !== 'slots');
+  const sorcerer = draft.classes.find((c) => c.classId === 'sorcerer');
+  const metamagic = sorcerer ? metamagicChoices(draft.edition, parseInteger(sorcerer.level) || 1, locale) : null;
   const patch = (key: string, change: Partial<CharacterDraft['features'][number]>) =>
     update((d) => ({ ...d, features: d.features.map((f) => (f.key === key ? { ...f, ...change } : f)) }));
   return (
     <>
+      {metamagic ? (
+        <ItemDrawer
+          title={t('play.metamagic.title')}
+          detail={t('play.metamagic.count', {
+            chosen: metamagic.options.filter((o) => draft.metamagic.includes(o.id)).length,
+            max: metamagic.allowed,
+          })}
+          error={null}
+        >
+          {metamagic.options.map(({ id, power }) => (
+            <MetamagicOption
+              key={id}
+              power={power}
+              selected={draft.metamagic.includes(id)}
+              onPress={() =>
+                update((d) => ({ ...d, metamagic: d.metamagic.includes(id) ? d.metamagic.filter((x) => x !== id) : [...d.metamagic, id] }))
+              }
+            />
+          ))}
+        </ItemDrawer>
+      ) : null}
       {draft.features.map((f, i) => (
-        <View key={f.key} style={styles.itemCard}>
+        <ItemDrawer
+          key={f.key}
+          title={f.name}
+          detail={[
+            t(`featureSource.${f.source}`),
+            f.maxUses.trim() === '' ? '' : `${t('characterForm.maxUses')} ${f.maxUses.trim()}`,
+          ]
+            .filter((s) => s !== '')
+            .join(' · ')}
+          error={errorText(`features.${i}.name`) ?? errorText(`features.${i}.maxUses`) ?? errorText(`features.${i}.cost`)}
+        >
           <View style={styles.itemHead}>
             <TextField
               label={t('characterForm.featureName')}
@@ -118,7 +152,7 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
             onChangeText={(description) => patch(f.key, { description })}
             multiline
           />
-        </View>
+        </ItemDrawer>
       ))}
       <View style={styles.inlineStart}>
         <Button

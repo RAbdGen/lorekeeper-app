@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { BottomSheet, Button, Icon, PressableScale, Text } from '@/components/ui';
+import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import { metamagicCost, type Metamagic, type ResourcePower } from '@/features/characters';
 import { toggleMetamagic } from '@/features/play';
 import { useT } from '@/i18n';
 import { colors, radii, spacing } from '@/theme';
 
-interface OptionRowProps {
+interface MetamagicOptionProps {
   power: ResourcePower;
   /** Points for this spell; without it, the cost as the rules say it. */
   cost?: number;
@@ -17,7 +17,7 @@ interface OptionRowProps {
 }
 
 /** An option with its cost and its effect, to tick. */
-function OptionRow({ power, cost, selected, disabled = false, onPress }: OptionRowProps) {
+export function MetamagicOption({ power, cost, selected, disabled = false, onPress }: MetamagicOptionProps) {
   const { t } = useT();
   const points = cost ?? power.cost;
   const costText = t('play.power.cost', { cost: points ?? t('play.metamagic.spellLevel') });
@@ -74,7 +74,7 @@ export function MetamagicStep({ metamagic, available, spellLevel, onCast }: Meta
       {metamagic.known.map((power) => {
         const next = toggleMetamagic(chosen, power, metamagic.perSpell);
         return (
-          <OptionRow
+          <MetamagicOption
             key={power.key}
             power={power}
             cost={metamagicCost(power, spellLevel)}
@@ -94,43 +94,7 @@ export function MetamagicStep({ metamagic, available, spellLevel, onCast }: Meta
   );
 }
 
-/** The options the character knows, among those of its edition. Mounted only while open. */
-export function MetamagicPicker({ metamagic, onClose, onSave }: { metamagic: Metamagic; onClose: () => void; onSave: (ids: string[]) => void }) {
-  const { t } = useT();
-  const [chosen, setChosen] = useState<string[]>(metamagic.chosen);
-  const sent = useRef(false);
-  return (
-    <BottomSheet visible title={t('play.metamagic.title')} closeLabel={t('grimoire.close')} onClose={onClose}>
-      <Text variant="small" color="textMuted" style={styles.hint}>
-        {t('play.metamagic.count', { chosen: chosen.length, max: metamagic.allowed })}
-      </Text>
-      <ScrollView contentContainerStyle={styles.sheet}>
-        {metamagic.options.map(({ id, power }) => (
-          <OptionRow
-            key={id}
-            power={power}
-            selected={chosen.includes(id)}
-            onPress={() => setChosen((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))}
-          />
-        ))}
-      </ScrollView>
-      <Button
-        label={t('play.metamagic.save')}
-        variant="primary"
-        onPress={() => {
-          if (sent.current) return;
-          sent.current = true;
-          onSave(chosen);
-        }}
-        block
-      />
-    </BottomSheet>
-  );
-}
-
 const styles = StyleSheet.create({
-  sheet: { gap: spacing.sm, paddingBottom: spacing.md },
-  hint: { marginBottom: spacing.sm },
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   option: {

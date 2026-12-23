@@ -13,6 +13,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'form-drawers',
+    date: '2026-12-23',
+    changes: {
+      fr: [
+        'Modifier la fiche : chaque attaque et chaque capacité se replie dans son propre tiroir, avec un résumé.',
+        'Ensorceleur : les options de Métamagie se choisissent maintenant dans Modifier, rubrique « Capacités et traits ». Vos choix sont gardés.',
+      ],
+      en: [
+        'Editing a sheet: each attack and each feature now folds into its own drawer, with a summary.',
+        'Sorcerer: Metamagic options are now chosen in Edit, under “Features and traits”. Your choices are kept.',
+      ],
+    },
+  },
+  {
     id: 'computed-attacks',
     date: '2026-12-23',
     changes: {

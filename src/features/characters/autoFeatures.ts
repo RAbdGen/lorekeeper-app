@@ -227,12 +227,15 @@ const METAMAGIC_KNOWN: Record<RulesEdition, readonly [level: number, count: numb
 /** Both editions: usable "even if you have already used a different Metamagic option". */
 const COMBINING_METAMAGIC = new Set(['empowered-spell', 'seeking-spell']);
 
-export interface Metamagic {
+export interface MetamagicChoices {
   /** Every option of the edition. */
   options: { id: string; power: ResourcePower }[];
-  /** Ids of those the character knows. */
-  chosen: string[];
-  /** Those it knows, then its own features that cost Sorcery Points. */
+  /** How many options the level gives. */
+  allowed: number;
+}
+
+export interface Metamagic {
+  /** The options the character knows, then its own features that cost Sorcery Points. */
   known: ResourcePower[];
   /** How many options its level gives. */
   allowed: number;
@@ -240,14 +243,14 @@ export interface Metamagic {
   perSpell: number;
 }
 
-/** The Metamagic of a Sorcerer that has the feature, null for anyone else. */
-export function metamagicOf(character: PowerSheet, locale: Locale): Metamagic | null {
-  const { edition } = character;
-  const level = character.classes.find((c) => c.classId === 'sorcerer')?.level ?? 0;
+const metamagicList = (edition: RulesEdition): ListedOption[] =>
+  classData(edition, 'sorcerer').optionLists.find((l) => l.id === 'metamagic-options')!.options;
+
+/** What a Sorcerer of this level chooses among, null before it has Metamagic. */
+export function metamagicChoices(edition: RulesEdition, level: number, locale: Locale): MetamagicChoices | null {
   const allowed = METAMAGIC_KNOWN[edition].find(([from]) => level >= from)?.[1];
   if (allowed === undefined) return null;
-  const list: ListedOption[] = classData(edition, 'sorcerer').optionLists.find((l) => l.id === 'metamagic-options')!.options;
-  const options = list.map((o) => ({
+  const options = metamagicList(edition).map((o) => ({
     id: o.id,
     power: {
       key: `metamagic/${o.id}`,
@@ -259,12 +262,20 @@ export function metamagicOf(character: PowerSheet, locale: Locale): Metamagic | 
       metamagic: { combines: COMBINING_METAMAGIC.has(o.id) },
     },
   }));
-  const named = (name: string) => list.find((o) => [o.name.fr, o.name.en].some((n) => normalizeText(n) === normalizeText(name)))?.id;
+  return { options, allowed };
+}
+
+/** The Metamagic of a Sorcerer that has the feature, null for anyone else. */
+export function metamagicOf(character: PowerSheet, locale: Locale): Metamagic | null {
+  const { edition } = character;
+  const level = character.classes.find((c) => c.classId === 'sorcerer')?.level ?? 0;
+  const choices = metamagicChoices(edition, level, locale);
+  if (!choices) return null;
+  const { options, allowed } = choices;
+  const named = (name: string) => metamagicList(edition).find((o) => [o.name.fr, o.name.en].some((n) => normalizeText(n) === normalizeText(name)))?.id;
   const own = character.features.filter((f) => f.cost?.resource === 'sorcery_points');
   const typed = new Set(own.map((f) => named(f.name)));
   return {
-    options,
-    chosen: options.filter((o) => character.metamagic.includes(o.id)).map((o) => o.id),
     known: [
       // An option also typed on the sheet is there once, with the user's own text.
       ...options.filter((o) => character.metamagic.includes(o.id) && !typed.has(o.id)).map((o) => o.power),

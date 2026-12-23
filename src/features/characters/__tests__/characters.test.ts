@@ -377,12 +377,14 @@ describe('origin refs of the draft', () => {
       background: 'Historique test',
       classes: [{ classId: 'ranger', level: 3, subclass: 'Test Ranger Path', subclassRef: path.ref }],
       hpMax: 20,
+      metamagic: ['subtle-spell'],
     });
     const result = validateDraft(draftFromCharacter(created, 'ft'), 'ft');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const saved = await updateCharacter(db, created.id, result.patch);
     expect(saved).toMatchObject({
+      metamagic: ['subtle-spell'],
       speciesRef: 'srd:2014:elf',
       speciesOptionRef: 'srd:2014:elf/high-elf',
       background: 'Historique test',

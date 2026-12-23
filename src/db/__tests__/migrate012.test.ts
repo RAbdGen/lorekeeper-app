@@ -1,5 +1,5 @@
 import { emptyBackupDb, fillBackupDb } from '../../test-utils/backupFixture';
-import { duplicateCharacter, getCharacter, setMetamagic } from '../characters';
+import { duplicateCharacter, getCharacter, updateCharacter } from '../characters';
 import { getSchemaVersion, migrateDatabase } from '../migrate';
 import { MIGRATIONS } from '../migrations';
 
@@ -13,11 +13,12 @@ it('keeps every character, then stores and copies the Metamagic options', async 
     expect(await getCharacter(db, hero)).toEqual(before);
     expect(before!.metamagic).toEqual([]);
 
-    await setMetamagic(db, hero, ['twinned-spell']);
+    await updateCharacter(db, hero, { metamagic: ['twinned-spell'] });
     expect((await getCharacter(db, hero))!.metamagic).toEqual(['twinned-spell']);
     expect((await duplicateCharacter(db, hero, { name: 'Copy', locale: 'en' })).metamagic).toEqual(['twinned-spell']);
-    await expect(setMetamagic(db, hero, ['Not an id'])).rejects.toMatchObject({ code: 'invalid_input' });
-    await expect(setMetamagic(db, 999, [])).rejects.toMatchObject({ code: 'not_found' });
+    await updateCharacter(db, hero, { notes: 'Other edit' });
+    expect((await getCharacter(db, hero))!.metamagic).toEqual(['twinned-spell']);
+    await expect(updateCharacter(db, hero, { metamagic: ['Not an id'] })).rejects.toMatchObject({ code: 'invalid_input' });
   } finally {
     db.close();
   }
