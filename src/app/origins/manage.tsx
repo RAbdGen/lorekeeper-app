@@ -4,20 +4,24 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
-import { OriginBadges, SectionTitle, openCustomForm, useOriginBadges, withBadges } from '@/components/origins';
+import { OriginBadges, SectionTitle, openClassForm, openCustomForm, useOriginBadges, withBadges } from '@/components/origins';
 import { EmptyState, OptionList, SearchField, type SheetOption } from '@/components/spells';
 import { BottomSheet, Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
   CUSTOM_ORIGIN_KINDS,
   customOriginName,
+  countCustomClassCharacters,
   listCustomOriginUsage,
   type CustomOrigin,
   type CustomOriginKind,
-  type CustomOriginUsage,
+  type LocalizedPair,
+  type OriginEdition,
 } from '@/db';
-import { customOriginGroups, excerpt, otherLocale, speciesEntries } from '@/features/origins';
+import { customOriginGroups, excerpt, localized, speciesEntries } from '@/features/origins';
+import { matchesName } from '@/features/wiki';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useClassIds } from '@/hooks/useClassIds';
+import { useClassName, useCustomClasses } from '@/hooks/useClassName';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
@@ -35,6 +39,7 @@ type CreateStep = 'kind' | 'class' | 'species' | null;
  */
 export default function ManageCustomOriginsScreen() {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -42,7 +47,8 @@ export default function ManageCustomOriginsScreen() {
   const headerHeight = useHeaderHeight();
   const guard = useNavigationGuard();
   const { lookup, status, reload } = useOriginLookup();
-  const [usage, setUsage] = useState<ReadonlyMap<number, CustomOriginUsage>>(new Map());
+  /** Characters of each option and of each class, null until read. */
+  const [usage, setUsage] = useState<{ options: ReadonlyMap<number, number>; classes: ReadonlyMap<number, number> } | null>(null);
   const [query, setQuery] = useState('');
   const [step, setStep] = useState<CreateStep>(null);
   const search = useDebouncedValue(query, 120);
@@ -51,8 +57,9 @@ export default function ManageCustomOriginsScreen() {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      listCustomOriginUsage(db).then(
-        (next) => !cancelled && setUsage(next),
+      Promise.all([listCustomOriginUsage(db), countCustomClassCharacters(db)]).then(
+        ([options, classes]) =>
+          !cancelled && setUsage({ options: new Map([...options].map(([id, { characters }]) => [id, characters])), classes }),
         () => undefined, // The counts are missing, the list is still usable.
       );
       return () => {
@@ -63,7 +70,10 @@ export default function ManageCustomOriginsScreen() {
 
   const classIds = useClassIds();
   const groups = customOriginGroups(lookup, locale, search, classIds);
-  const empty = lookup.customs.size === 0;
+  const custom = useCustomClasses();
+  // In the order of their names, as every list of classes.
+  const classes = classIds.flatMap((id) => custom.get(id) ?? []).filter((c) => matchesName(c.name, search));
+  const empty = lookup.customs.size + custom.size === 0;
 
   const edit = (origin: CustomOrigin) => guard(() => openCustomForm(router, { kind: origin.kind, id: origin.id, depth: 1 }));
   const create = (kind: CustomOriginKind, extra: { classId?: ClassId; parentRef?: string } = {}) =>
@@ -74,11 +84,11 @@ export default function ManageCustomOriginsScreen() {
     then();
   };
 
-  const kindOptions: SheetOption<CustomOriginKind>[] = CUSTOM_ORIGIN_KINDS.map((value) => ({
-    value,
-    label: t(`origins.customForm.kind.${value}`),
-  }));
-  const classOptions: SheetOption<ClassId>[] = classIds.map((value) => ({ value, label: t(`class.${value}`) }));
+  const kindOptions: SheetOption<CustomOriginKind | 'class'>[] = [
+    ...CUSTOM_ORIGIN_KINDS.map((value) => ({ value, label: t(`origins.customForm.kind.${value}`) })),
+    { value: 'class', label: t('customClass.kind') },
+  ];
+  const classOptions: SheetOption<ClassId>[] = classIds.map((value) => ({ value, label: classLabel(value) }));
   const speciesOptions: SheetOption<string>[] = speciesEntries(lookup, locale).map((e) => ({
     value: e.ref,
     label:
@@ -90,7 +100,7 @@ export default function ManageCustomOriginsScreen() {
   }));
 
   const card = (origin: CustomOrigin) => (
-    <CustomOriginCard key={origin.ref} origin={origin} usage={usage.get(origin.id) ?? null} onPress={() => edit(origin)} />
+    <OptionCard key={origin.ref} option={origin} edition={origin.edition} characters={usage?.options.get(origin.id) ?? null} onPress={() => edit(origin)} />
   );
 
   return (
@@ -130,7 +140,7 @@ export default function ManageCustomOriginsScreen() {
               <View style={styles.createLine}>
                 <Button label={t('origins.manage.create')} icon="plus" compact onPress={() => setStep('kind')} />
               </View>
-              {groups.count === 0 ? <EmptyState title={t('origins.noResultTitle')} body={t('origins.manage.noResultBody')} /> : null}
+              {groups.count + classes.length === 0 ? <EmptyState title={t('origins.noResultTitle')} body={t('origins.manage.noResultBody')} /> : null}
               {groups.species.length > 0 ? (
                 <Section title={t('origins.manage.species')}>
                   {groups.species.map((group) => (
@@ -153,11 +163,24 @@ export default function ManageCustomOriginsScreen() {
               {groups.backgrounds.length > 0 ? (
                 <Section title={t('origins.manage.backgrounds')}>{groups.backgrounds.map(card)}</Section>
               ) : null}
+              {classes.length > 0 ? (
+                <Section title={t('wiki.section.classes.title')}>
+                  {classes.map((c) => (
+                    <OptionCard
+                      key={c.classId}
+                      option={c}
+                      edition={null}
+                      characters={usage ? (usage.classes.get(c.id) ?? 0) : null}
+                      onPress={() => guard(() => openClassForm(router, { id: c.id }))}
+                    />
+                  ))}
+                </Section>
+              ) : null}
               {groups.subclasses.length > 0 ? (
                 <Section title={t('origins.manage.subclasses')}>
                   {groups.subclasses.map((group) => (
                     <View key={group.classId} style={styles.group}>
-                      <Text variant="bodyStrong">{t(`class.${group.classId}`)}</Text>
+                      <Text variant="bodyStrong">{classLabel(group.classId)}</Text>
                       {group.items.map(card)}
                     </View>
                   ))}
@@ -183,6 +206,7 @@ export default function ManageCustomOriginsScreen() {
             onSelect={(kind) => {
               if (kind === 'subclass') setStep('class');
               else if (kind === 'species_option') setStep('species');
+              else if (kind === 'class') close(() => guard(() => openClassForm(router)));
               else if (kind) close(() => create(kind));
             }}
           />
@@ -220,27 +244,31 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** One option: name, first line of its description, and how many characters use it. */
-function CustomOriginCard({
-  origin,
-  usage,
+function OptionCard({
+  option,
+  edition,
+  characters,
   onPress,
 }: {
-  origin: CustomOrigin;
-  usage: CustomOriginUsage | null;
+  option: { name: LocalizedPair; description: LocalizedPair };
+  edition: OriginEdition | null;
+  /** Null: not known. */
+  characters: number | null;
   onPress: () => void;
 }) {
   const { t } = useT();
   const { locale } = useLocale();
-  const name = customOriginName(origin, locale);
-  const spoken = withBadges(name, useOriginBadges()({ tier: null, edition: origin.edition, mode: 'always' }));
-  const line = excerpt(origin.description[locale].trim() || origin.description[otherLocale(locale)]);
-  const used = !usage
-    ? null
-    : usage.characters === 0
-      ? t('origins.manage.unused')
-      : usage.characters === 1
-        ? t('origins.manage.used.one')
-        : t('origins.manage.used.many', { count: usage.characters });
+  const name = customOriginName(option, locale);
+  const spoken = withBadges(name, useOriginBadges()({ tier: null, edition, mode: 'always' }));
+  const line = excerpt(localized(option.description, locale));
+  const used =
+    characters === null
+      ? null
+      : characters === 0
+        ? t('origins.manage.unused')
+        : characters === 1
+          ? t('origins.manage.used.one')
+          : t('origins.manage.used.many', { count: characters });
   return (
     <PressableScale
       onPress={onPress}
@@ -254,7 +282,7 @@ function CustomOriginCard({
           <Text variant="item" style={styles.shrink} numberOfLines={2}>
             {name}
           </Text>
-          {origin.edition ? <OriginBadges tier={null} edition={origin.edition} mode="always" /> : null}
+          {edition ? <OriginBadges tier={null} edition={edition} mode="always" /> : null}
         </View>
         {line !== '' ? (
           <Text variant="small" color="textMuted" numberOfLines={2}>
@@ -262,7 +290,7 @@ function CustomOriginCard({
           </Text>
         ) : null}
         {used ? (
-          <Text variant="caption" color={usage && usage.characters > 0 ? 'accent' : 'textFaint'}>
+          <Text variant="caption" color={characters ? 'accent' : 'textFaint'}>
             {used}
           </Text>
         ) : null}

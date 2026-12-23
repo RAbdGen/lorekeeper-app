@@ -1,5 +1,5 @@
 import type { Subclass, SubclassFeature } from '../../../src/data/origins.ts';
-import type { ClassId } from '../../../src/rules/classes.ts';
+import type { SrdClassId } from '../../../src/rules/classes.ts';
 import type { SrdDoc, TableNode } from './docs.ts';
 import { isHeading, isPara, isTable, textOf, untilHeading } from './docs.ts';
 import type { Node } from './flow.ts';
@@ -23,7 +23,7 @@ interface RawFeature {
 }
 
 interface RawSubclass {
-  classId: ClassId;
+  classId: SrdClassId;
   name: string;
   category: string;
   tagline: string | null;
@@ -172,8 +172,8 @@ function merge(
   edition: '2014' | '2024',
   en: RawSubclass[],
   fr: RawSubclass[],
-  names: { classId: ClassId; en: string; fr: string }[],
-  allowed: Record<ClassId, number[]>,
+  names: { classId: SrdClassId; en: string; fr: string }[],
+  allowed: Record<SrdClassId, number[]>,
   report: Report,
 ): Subclass[] {
   report.check(en.length === 12 && fr.length === 12, `SRD ${edition === '2024' ? '5.2.1' : '5.1'}: ${en.length} English and ${fr.length} French subclasses`);

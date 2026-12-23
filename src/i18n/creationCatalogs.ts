@@ -84,8 +84,9 @@ export interface CreationCatalog {
         raceSkillsTitle: string;
         /** `{{picked}}`, `{{count}}`. */
         raceSkillsCount: string;
-        /** `{{list}}`. */
-        fromBackground: string;
+        acquiredTitle: string;
+        /** One line per origin of skills already held; `{{list}}`. */
+        acquired: { background: string; species: string; race: string };
         /** `{{picked}}`, `{{count}}`. */
         pickCount: string;
         requires: string;
@@ -182,6 +183,13 @@ export interface CreationCatalog {
         extraCantrip: string;
         wizardNote: string;
         full: string;
+        /** `{{edition}}` is the other edition. */
+        inOtherEdition: string;
+        /** `{{name}}`. */
+        viewLabel: string;
+        copy: string;
+        /** `{{name}}`. */
+        copyLabel: string;
       };
     };
     details: string;
@@ -346,7 +354,7 @@ export const enCreation: CreationCatalog = {
         /** `{{list}}`. */
         saves: 'Saving throws: {{list}}',
         card2014: 'Hit die: d{{die}} · Saving throws: {{list}}',
-        note2014: 'A 2014 character is created at level 1 here: the app has no 2014 class tables yet. The features of your class are noted on the sheet once it is created.',
+        note2014: 'A 2014 character is created at level 1 here for now. You can raise the level on the sheet afterwards: the features of your class follow.',
       },
       classChoices: {
         intro: 'Your class gives you a few skills to choose from its list, and sometimes a choice that shapes how it plays.',
@@ -354,7 +362,8 @@ export const enCreation: CreationCatalog = {
         skillsCount: 'Skills: {{picked}} of {{count}}',
         raceSkillsTitle: 'Skills from your race',
         raceSkillsCount: 'Your race lets you pick skills of your choice: {{picked}} of {{count}}. A skill you already have from your background or class is not offered.',
-        fromBackground: 'You already have: {{list}}',
+        acquiredTitle: 'Skills you already have',
+        acquired: { background: 'From your background: {{list}}', species: 'From your species: {{list}}', race: 'From your race: {{list}}' },
         pickCount: 'Choose {{count}} ({{picked}} chosen)',
         requires: 'Requires: {{text}}',
         notGuided: 'Some choices of your class are not guided yet (weapon masteries, Expertise, Metamagic, tools): note them on the sheet once it is created.',
@@ -437,6 +446,10 @@ export const enCreation: CreationCatalog = {
         extraCantrip: 'Your order gives you one extra cantrip.',
         wizardNote: 'The Wizard also keeps a spellbook with more spells than it prepares: only the prepared ones are chosen here.',
         full: 'Full: remove one to pick another.',
+        inOtherEdition: 'Not here, but the {{edition}} rules have:',
+        viewLabel: 'See the spell {{name}}',
+        copy: 'Copy',
+        copyLabel: 'Copy {{name}} as one of your own spells',
       },
     },
     details: 'See the details',
@@ -580,7 +593,7 @@ export const frCreation: CreationCatalog = {
       intro2024:
         'Votre historique est ce que faisait votre personnage avant l’aventure. Il donne trois caractéristiques à augmenter, un don d’origine, deux compétences, un outil et de l’équipement.',
       intro2014:
-        'Votre historique est ce que faisait votre personnage avant l’aventure. Il donne des compétences, des langues ou des outils, de l’équipement et une aptitude.',
+        'Votre historique est ce que faisait votre personnage avant l’aventure. Il donne des compétences, des langues ou des outils, de l’équipement et une capacité.',
     },
     alignment: {
       intro:
@@ -599,7 +612,7 @@ export const frCreation: CreationCatalog = {
         levelHelp: 'Commencez au niveau 1 pour un nouveau héros. La création guidée va jusqu’au niveau 3, celui où chaque classe choisit sa sous-classe.',
         saves: 'Jets de sauvegarde : {{list}}',
         card2014: 'Dé de vie : d{{die}} · Jets de sauvegarde : {{list}}',
-        note2014: 'Un personnage 2014 se crée ici au niveau 1 : l’application n’a pas encore les tables de classe 2014. Les capacités de votre classe se notent sur la fiche une fois le personnage créé.',
+        note2014: 'Un personnage 2014 se crée ici au niveau 1 pour l’instant. Vous pourrez monter son niveau sur la fiche : les capacités de sa classe suivront.',
       },
       classChoices: {
         intro: 'Votre classe vous donne quelques compétences à choisir dans sa liste, et parfois un choix qui change sa façon de jouer.',
@@ -607,7 +620,8 @@ export const frCreation: CreationCatalog = {
         skillsCount: 'Compétences : {{picked}} sur {{count}}',
         raceSkillsTitle: 'Compétences de votre race',
         raceSkillsCount: 'Votre race vous laisse choisir des compétences : {{picked}} sur {{count}}. Une compétence que votre historique ou votre classe vous donne déjà n’est pas proposée.',
-        fromBackground: 'Vous avez déjà : {{list}}',
+        acquiredTitle: 'Compétences déjà acquises',
+        acquired: { background: 'Par votre historique : {{list}}', species: 'Par votre espèce : {{list}}', race: 'Par votre race : {{list}}' },
         pickCount: 'Choisissez-en {{count}} ({{picked}} choisi)',
         requires: 'Prérequis : {{text}}',
         notGuided: 'Certains choix de votre classe ne sont pas encore guidés (maîtrises d’armes, expertise, métamagie, outils) : notez-les sur la fiche une fois le personnage créé.',
@@ -690,6 +704,10 @@ export const frCreation: CreationCatalog = {
         extraCantrip: 'Votre ordre vous donne un sort mineur de plus.',
         wizardNote: 'Le magicien garde aussi un grimoire avec plus de sorts qu’il n’en prépare : seuls les sorts préparés se choisissent ici.',
         full: 'Complet : retirez-en un pour en choisir un autre.',
+        inOtherEdition: 'Introuvable ici, mais les règles {{edition}} ont :',
+        viewLabel: 'Voir le sort {{name}}',
+        copy: 'Copier',
+        copyLabel: 'Copier {{name}} dans vos sorts perso',
       },
     },
     details: 'Voir le détail',

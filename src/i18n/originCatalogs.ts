@@ -214,6 +214,13 @@ export interface OriginCatalogText {
       descriptionEn: string;
       namesHint: string;
       descriptionHint: string;
+      features: string;
+      featuresHint: string;
+      addFeature: string;
+      removeFeature: string;
+      otherLanguage: string;
+      skills: string;
+      skillsHint: string;
       edition: string;
       editionBoth: string;
       editionHint: string;
@@ -379,7 +386,7 @@ export const enOrigins: OriginCatalogText = {
     manage: {
       title: 'My options',
       settingsSection: 'Content',
-      settingsHint: 'Species, backgrounds and subclasses you created',
+      settingsHint: 'Species, backgrounds, classes and subclasses you created',
       intro: 'The options you created, for all your characters. Tap one to edit or delete it.',
       create: 'Create an option',
       chooseKind: 'What do you want to create?',
@@ -392,7 +399,7 @@ export const enOrigins: OriginCatalogText = {
       unused: 'Not used by any character',
       used: { one: 'Used by 1 character', many: 'Used by {{count}} characters' },
       emptyTitle: 'No option yet',
-      emptyBody: 'Create what the SRD does not include: a species, a background, a subclass. You can then choose it for any character.',
+      emptyBody: 'Create what the SRD does not include: a species, a background, a class, a subclass. You can then choose it for any character.',
       noResultBody: 'Try another name.',
     },
     customForm: {
@@ -407,6 +414,13 @@ export const enOrigins: OriginCatalogText = {
       descriptionEn: 'Description in English',
       namesHint: 'At least one name. A missing language shows the other one.',
       descriptionHint: 'One paragraph per line. Start a line with “• ” for a list item.',
+      features: 'Features',
+      featuresHint: 'They appear on the sheet when the character reaches their level.',
+      addFeature: 'Add a feature',
+      removeFeature: 'Remove this feature',
+      otherLanguage: 'Other language',
+      skills: 'Skills given',
+      skillsHint: 'Optional. Guided creation gives them to the character.',
       edition: 'Rules',
       editionBoth: 'Both',
       editionHint: 'Which characters see it in the list: 2024, 2014 or both.',
@@ -472,8 +486,8 @@ export const frOrigins: OriginCatalogText = {
       background2024:
         'Votre historique, c’est ce que faisait votre personnage avant l’aventure. Il propose trois caractéristiques à augmenter, un don d’origine, deux compétences, un outil et un équipement de départ.',
       background2014:
-        'Votre historique, c’est ce que faisait votre personnage avant l’aventure. Il donne des compétences, des langues ou des outils, de l’équipement et une aptitude.',
-      subclass: 'La sous-classe spécialise votre classe. Ses aptitudes arrivent aux niveaux indiqués sur chaque carte.',
+        'Votre historique, c’est ce que faisait votre personnage avant l’aventure. Il donne des compétences, des langues ou des outils, de l’équipement et une capacité.',
+      subclass: 'La sous-classe spécialise votre classe. Ses capacités arrivent aux niveaux indiqués sur chaque carte.',
     },
     searchPlaceholder: 'Rechercher par nom',
     searchLabel: 'Rechercher par nom, en français ou en anglais',
@@ -556,14 +570,14 @@ export const frOrigins: OriginCatalogText = {
       toolChoice: 'Au choix',
       equipment: 'Équipement',
       languages: { one: 'Une langue au choix', many: '{{count}} langues au choix' },
-      feature: 'Aptitude',
+      feature: 'Capacité',
       suggestions: 'Caractéristiques suggérées',
       gainedAt: 'Choisie au niveau {{level}}',
       levelHeader: 'Niveau {{level}}',
       gained: 'Acquise',
       upcoming: 'Plus tard',
       classLevel: '{{class}} niveau {{level}}',
-      gainedCount: { one: '1 aptitude acquise à ce niveau', many: '{{count}} aptitudes acquises à ce niveau' },
+      gainedCount: { one: '1 capacité acquise à ce niveau', many: '{{count}} capacités acquises à ce niveau' },
       notYet: 'Vous l’obtiendrez au niveau {{level}}.',
       noDescription: 'Aucune description.',
       custom: 'Votre option perso',
@@ -577,7 +591,7 @@ export const frOrigins: OriginCatalogText = {
     manage: {
       title: 'Mes options perso',
       settingsSection: 'Contenu',
-      settingsHint: 'Les espèces, historiques et sous-classes que vous avez créés',
+      settingsHint: 'Les espèces, historiques, classes et sous-classes que vous avez créés',
       intro: 'Les options que vous avez créées, pour tous vos personnages. Touchez-en une pour la modifier ou la supprimer.',
       create: 'Créer une option',
       chooseKind: 'Que voulez-vous créer ?',
@@ -591,7 +605,7 @@ export const frOrigins: OriginCatalogText = {
       used: { one: 'Utilisée par 1 personnage', many: 'Utilisée par {{count}} personnages' },
       emptyTitle: 'Aucune option pour l’instant',
       emptyBody:
-        'Créez ce que le SRD ne contient pas : une espèce, un historique, une sous-classe. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
+        'Créez ce que le SRD ne contient pas : une espèce, un historique, une classe, une sous-classe. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
       noResultBody: 'Essayez un autre nom.',
     },
     customForm: {
@@ -606,6 +620,13 @@ export const frOrigins: OriginCatalogText = {
       descriptionEn: 'Description en anglais',
       namesHint: 'Au moins un nom. Si une langue manque, l’autre s’affiche.',
       descriptionHint: 'Un paragraphe par ligne. Commencez une ligne par « • » pour une liste.',
+      features: 'Capacités',
+      featuresHint: 'Elles apparaissent sur la fiche quand le personnage atteint leur niveau.',
+      addFeature: 'Ajouter une capacité',
+      removeFeature: 'Retirer cette capacité',
+      otherLanguage: 'Autre langue',
+      skills: 'Compétences données',
+      skillsHint: 'Facultatif. La création guidée les donne au personnage.',
       edition: 'Règles',
       editionBoth: 'Les deux',
       editionHint: 'Les personnages qui la voient dans la liste : 2024, 2014 ou les deux.',

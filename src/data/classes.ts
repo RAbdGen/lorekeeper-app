@@ -1,5 +1,5 @@
 import type { Ability } from '../rules/abilities';
-import type { CasterProgression, ClassId } from '../rules/classes';
+import type { CasterProgression, SrdClassId } from '../rules/classes';
 import type { HitDie } from '../rules/hitPoints';
 import type { SkillId } from '../rules/skills';
 import type { SlotCounts, SlotLevel } from '../rules/spellcasting';
@@ -182,7 +182,7 @@ export interface ClassSidebar {
 }
 
 export interface SrdClass {
-  id: ClassId;
+  id: SrdClassId;
   edition: '2024';
   name: LocalizedText;
   primaryAbility: PrimaryAbility;
@@ -301,7 +301,7 @@ export function loadSrdClassesIndex(): SrdClassesIndex {
 type ClassFile = { version: string; class: SrdClass };
 
 // One literal `require` per file: the bundler needs them, and each module is only evaluated when it is asked for.
-const CLASS_FILES: Record<ClassId, () => unknown> = {
+const CLASS_FILES: Record<SrdClassId, () => unknown> = {
   barbarian: () => require('./srd-classes/barbarian.json'),
   bard: () => require('./srd-classes/bard.json'),
   cleric: () => require('./srd-classes/cleric.json'),
@@ -317,7 +317,7 @@ const CLASS_FILES: Record<ClassId, () => unknown> = {
 };
 
 /** One class with all its texts. */
-export function loadSrdClass(id: ClassId): SrdClass {
+export function loadSrdClass(id: SrdClassId): SrdClass {
   return checked(CLASS_FILES[id]() as ClassFile, `srd-classes/${id}.json`).class;
 }
 
@@ -336,7 +336,7 @@ export function loadSrdFeatText(id: string): LocalizedText | null {
 }
 
 /** The subclasses a class links to, with their features. */
-export function loadSrdSubclassesOf(entry: Pick<SrdClass, 'id' | 'edition' | 'subclasses'>): Subclass[] {
+export function loadSrdSubclassesOf(entry: Pick<SrdClass, 'id' | 'subclasses'> & Pick<Subclass, 'edition'>): Subclass[] {
   return loadSrdOrigins().subclasses.filter(
     (s) => s.classId === entry.id && s.edition === entry.edition && entry.subclasses.includes(s.id),
   );

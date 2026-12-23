@@ -14,7 +14,7 @@ import {
   SpellRow,
   type SheetOption,
 } from '@/components/spells';
-import { ChipRow, PressableScale, Segmented, Text, type SegmentOption } from '@/components/ui';
+import { Button, ChipRow, PressableScale, Segmented, Text, type SegmentOption } from '@/components/ui';
 import { SPELL_SCHOOLS, type SpellSchool } from '@/db';
 import {
   buildSpellList,
@@ -32,6 +32,7 @@ import {
   type SpellListItem,
 } from '@/features/spells';
 import { useClassIds } from '@/hooks/useClassIds';
+import { useClassName } from '@/hooks/useClassName';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useGrimoireEdition } from '@/hooks/useGrimoireEdition';
 import { useSpellEntries } from '@/hooks/useSpellEntries';
@@ -47,6 +48,7 @@ type Picker = 'school' | 'class' | null;
 
 export default function GrimoireScreen() {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -94,8 +96,8 @@ export default function GrimoireScreen() {
   );
   const classIds = useClassIds();
   const classOptions = useMemo<SheetOption<ClassId>[]>(
-    () => classIds.map((value) => ({ value, label: t(`class.${value}`) })),
-    [t, classIds],
+    () => classIds.map((value) => ({ value, label: classLabel(value) })),
+    [classLabel, classIds],
   );
 
   const renderItem = useCallback(
@@ -127,6 +129,7 @@ export default function GrimoireScreen() {
           </Text>
           <View style={styles.titleEnd}>
             <ImportSpellButton />
+            <Button label={t('grimoire.createSpell')} icon="plus" compact onPress={() => router.push('/spell/custom')} />
             <Text variant="small" color="textMuted" accessibilityLiveRegion="polite">
               {resultLabel}
             </Text>
@@ -163,7 +166,7 @@ export default function GrimoireScreen() {
         />
         <Chip
           dropdown
-          label={filters.classId ? t(`class.${filters.classId}`) : t('grimoire.filterClass')}
+          label={filters.classId ? classLabel(filters.classId) : t('grimoire.filterClass')}
           selected={filters.classId !== null}
           onPress={() => setPicker('class')}
         />
@@ -259,7 +262,7 @@ export default function GrimoireScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { paddingHorizontal: screenGutter, paddingTop: spacing.md, gap: spacing.md },
-  titleLine: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
   title: { flexShrink: 1 },
   titleEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingBottom: spacing.xs },
   reset: {

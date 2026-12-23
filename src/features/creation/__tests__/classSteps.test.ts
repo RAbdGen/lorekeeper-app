@@ -12,7 +12,7 @@ import {
   toggled,
   type GuidedChoices,
 } from '../choices';
-import { speciesSkillChoice, boostBonuses, classChoiceSpecs, classTraining, classSpells, classSpellsByName, finalScores, spellCounts, spellName } from '../classData';
+import { acquiredSkills, speciesSkillChoice, boostBonuses, classChoiceSpecs, classTraining, classSpells, finalScores, spellCounts } from '../classData';
 import { deriveCharacter, deriveSpells } from '../derive';
 import { visibleSteps, type StepContext, type StepId } from '../plan';
 import { reconcileChoices } from '../reconcile';
@@ -239,18 +239,6 @@ describe('spells step', () => {
     expect(slugs).not.toContain('sacred-flame');
     expect(classSpells('wizard').every((s) => (s.edition ?? '2024') === '2024')).toBe(true);
   });
-
-  it.each(['2024', '2014'] as const)('lists the spells by level, then by the name shown (%s)', (edition) => {
-    for (const locale of ['fr', 'en'] as const) {
-      const list = classSpellsByName('wizard', edition, locale);
-      expect(list).toHaveLength(classSpells('wizard', edition).length);
-      for (const level of [0, 1]) {
-        const names = list.filter((s) => s.level === level).map((s) => spellName(s, locale));
-        expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, locale)));
-      }
-      expect(list.map((s) => s.level)).toEqual(list.map((s) => s.level).sort((a, b) => a - b));
-    }
-  });
 });
 
 describe('the skill of the species', () => {
@@ -272,6 +260,11 @@ describe('the skill of the species', () => {
       Object.entries(deriveCharacter(ctx(c), 'ft').skills).flatMap(([skill, s]) => (s.rank > 0 ? [skill] : [])).sort();
     expect(skills(elf('survival'))).toEqual(['survival']);
     expect(skills({ ...wizard(), speciesSkill: 'perception' })).toEqual(['arcana', 'history', 'investigation', 'medicine', 'perception']);
+    expect(acquiredSkills(ctx({ ...wizard(), speciesSkill: 'perception' }))).toEqual([
+      { source: 'background', skills: ['arcana', 'history'] },
+      { source: 'species', skills: ['perception'] },
+    ]);
+    expect(acquiredSkills(ctx(emptyChoices()))).toEqual([]);
   });
 
   it('is forgotten when the species changes, or when the background gives the same skill; the class never takes it away', () => {

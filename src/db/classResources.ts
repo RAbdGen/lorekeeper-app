@@ -37,23 +37,28 @@ export async function getClassResources(db: SqlDatabase, characterId: number): P
 async function change(db: SqlDatabase, characterId: number, id: ResourceId, delta: number): Promise<ResourceState[]> {
   let result: ResourceState[] = [];
   await transaction(db, async () => {
-    const character = await requireLoaded(db, characterId);
-    const before = await load(db, character);
-    const found = before.find((r) => r.id === id);
-    if (!found) throw new DataError('invalid_input', `No ${id} resource for this character`);
-    if (delta > found.available) throw new DataError('no_resource_available', `Only ${found.available} ${id} left`);
-    const used = Math.max(0, found.used + delta);
-    if (used !== found.used) {
-      await db.runAsync(
-        `INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, ?, ?)
-         ON CONFLICT (character_id, resource_id) DO UPDATE SET used = excluded.used`,
-        [characterId, id, used],
-      );
-      await db.runAsync(`UPDATE characters SET updated_at = ${NOW_SQL} WHERE id = ?`, [characterId]);
-    }
-    result = before.map((r) => (r.id === id ? { ...r, used, available: r.max - used } : r));
+    result = await changeResource(db, characterId, id, delta);
   });
   return result;
+}
+
+/** `delta` more points used, never below 0. To call inside a transaction. */
+export async function changeResource(db: SqlDatabase, characterId: number, id: ResourceId, delta: number): Promise<ResourceState[]> {
+  const character = await requireLoaded(db, characterId);
+  const before = await load(db, character);
+  const found = before.find((r) => r.id === id);
+  if (!found) throw new DataError('invalid_input', `No ${id} resource for this character`);
+  if (delta > found.available) throw new DataError('no_resource_available', `Only ${found.available} ${id} left`);
+  const used = Math.max(0, found.used + delta);
+  if (used !== found.used) {
+    await db.runAsync(
+      `INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, ?, ?)
+       ON CONFLICT (character_id, resource_id) DO UPDATE SET used = excluded.used`,
+      [characterId, id, used],
+    );
+    await db.runAsync(`UPDATE characters SET updated_at = ${NOW_SQL} WHERE id = ?`, [characterId]);
+  }
+  return before.map((r) => (r.id === id ? { ...r, used, available: r.max - used } : r));
 }
 
 /** Spends `amount` (a positive whole number). Throws `no_resource_available` when there is not enough left. */

@@ -1,10 +1,14 @@
+import { remapFeatureKeys } from '../../../db/featureKeys';
 import { applyBackup, readBackupData, type BackupData } from '../../../db/backup';
 import { createCharacterDraft, listCharacterDrafts } from '../../../db/characterDrafts';
-import { createCharacter, getCharacter, listCharacters } from '../../../db/characters';
-import { createCustomOrigin, listCustomOrigins } from '../../../db/customOrigins';
+import { listCharacterSpells } from '../../../db/characterSpells';
+import { createCharacter, getCharacter, listCharacters, updateCharacter } from '../../../db/characters';
+import { createCustomClass, deleteCustomClass, listCustomClasses, updateCustomClass } from '../../../db/customClasses';
+import { createCustomOrigin, deleteCustomOrigin, listCustomOrigins } from '../../../db/customOrigins';
 import { latestSchemaVersion } from '../../../db/migrate';
-import { createCustomSpell } from '../../../db/spells';
-import { dump, emptyBackupDb, fillBackupDb } from '../../../test-utils/backupFixture';
+import { createCustomSpell, getSpellBySlug, updateUserSpell } from '../../../db/spells';
+import { maxSpellSlots } from '../../../rules/spellcasting';
+import { customClassInput, dump, emptyBackupDb, fillBackupDb } from '../../../test-utils/backupFixture';
 import type { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
 import {
   BACKUP_STEPS,
@@ -44,8 +48,15 @@ const all = (data: BackupData) => ({ kind: 'add' as const, characterIds: new Set
 
 /** The data with ids renumbered by order, so that two databases compare "up to the ids". */
 function canonical(data: BackupData): BackupData {
-  const origins = new Map(data.customOrigins.map((o, i) => [`custom:${o.id}`, `custom:${i + 1}`]));
-  const copy = JSON.parse(JSON.stringify(data), (_key, value) => (typeof value === 'string' ? (origins.get(value) ?? value) : value));
+  const ids = new Map<string, string>([
+    ...data.customOrigins.map((o, i) => [`custom:${o.id}`, `custom:${i + 1}`] as const),
+    ...data.customClasses.map((c, i) => [`custom-${c.id}`, `custom-${i + 1}`] as const),
+  ]);
+  const copy = JSON.parse(JSON.stringify(data), (key, value) => {
+    if (key === 'pinned_features') return remapFeatureKeys(value, (id) => ids.get(`custom:${id}`), (id) => ids.get(id));
+    return typeof value === 'string' ? (ids.get(value) ?? value) : value;
+  });
+  copy.customClasses.forEach((c: { id: number }, i: number) => (c.id = i + 1));
   copy.customOrigins.forEach((o: { id: number }, i: number) => (o.id = i + 1));
   copy.characters.forEach((c: { id: number }, i: number) => (c.id = i + 1));
   return copy;
@@ -67,6 +78,7 @@ async function shiftIds(db: NodeSqliteDatabase) {
   for (let i = 0; i < 7; i += 1) {
     await createCustomOrigin(db, { kind: 'background', name: { en: `Filler ${i}` } });
     await createCharacter(db, { name: `Filler ${i}` });
+    await createCustomClass(db, customClassInput({ name: { fr: '', en: `Filler ${i}` } }));
   }
 }
 
@@ -96,7 +108,7 @@ describe('export', () => {
       schemaVersion: latestSchemaVersion(),
       exportedAt: meta.now,
       appVersion: '9.9.9',
-      counts: { characters: 2, customOrigins: 5, spells: 2 },
+      counts: { characters: 2, customClasses: 1, customOrigins: 6, spells: 2 },
       settings: { locale: 'fr', grimoireEdition: 'both' },
     });
     expect(Object.keys(JSON.parse(made.text)).sort()).toEqual(
@@ -120,9 +132,10 @@ describe('round trip', () => {
     await shiftIds(target);
     const before = await readBackupData(target);
     const result = await applyBackup(target, backup.data, all(backup.data));
-    expect(result).toEqual({ added: { characters: 2, customOrigins: 5, spells: 2 }, missing: [] });
+    expect(result).toEqual({ added: { characters: 2, customClasses: 1, customOrigins: 6, spells: 2 }, missing: [] });
     const after = await readBackupData(target);
     const added: BackupData = {
+      customClasses: after.customClasses.slice(before.customClasses.length),
       customOrigins: after.customOrigins.slice(before.customOrigins.length),
       spells: after.spells,
       characters: after.characters.slice(before.characters.length),
@@ -186,7 +199,7 @@ describe('adding', () => {
 
     const second = await planImport(target, backup);
     expect(second.characters.map((c) => c.status)).toEqual(['identical', 'identical']);
-    expect(second.customOrigins).toEqual({ total: 5, known: 5 });
+    expect(second.customOrigins).toEqual({ total: 6, known: 6 });
     expect(second.spells).toEqual({ total: 2, known: 2 });
     expect(defaultSelection(second).size).toBe(0);
     expect(addsSomething(second, defaultSelection(second))).toBe(false);
@@ -204,10 +217,10 @@ describe('adding', () => {
     await applyBackup(target, backup.data, all(backup.data));
     const [hero] = backup.data.characters;
     const result = await applyBackup(target, backup.data, { kind: 'add', characterIds: new Set([hero.id]) });
-    expect(result.added).toEqual({ characters: 1, customOrigins: 0, spells: 0 });
+    expect(result.added).toEqual({ characters: 1, customClasses: 0, customOrigins: 0, spells: 0 });
     const after = await readBackupData(target);
     expect(after.characters).toHaveLength(3);
-    expect(after.customOrigins).toHaveLength(5);
+    expect(after.customOrigins).toHaveLength(6);
     expect(after.characters[2].row.species_ref).toBe(after.characters[0].row.species_ref);
   });
 
@@ -219,12 +232,12 @@ describe('adding', () => {
     const plan = await planImport(target, backup);
     // The hero uses the edited option: it is another sheet now.
     expect(plan.characters.map((c) => c.status)).toEqual(['sameName', 'sameName']);
-    expect(plan.customOrigins).toEqual({ total: 5, known: 4 });
+    expect(plan.customOrigins).toEqual({ total: 6, known: 5 });
     await applyBackup(target, backup.data, all(backup.data));
     const after = await readBackupData(target);
     expect(after.characters.slice(0, 2)).toEqual(before.characters);
-    expect(after.customOrigins.slice(0, 5)).toEqual(before.customOrigins);
-    expect(after.customOrigins).toHaveLength(6);
+    expect(after.customOrigins.slice(0, 6)).toEqual(before.customOrigins);
+    expect(after.customOrigins).toHaveLength(7);
   });
 
   it('gives another slug to a different spell that has the same one', async () => {
@@ -241,9 +254,9 @@ describe('adding', () => {
     await createCustomOrigin(source, { kind: 'background', name: { en: 'Test past' }, description: { fr: 'Été.\n• a' } });
     const { data } = parseBackup((await createBackup(source, meta)).text);
     await applyBackup(target, data, all(data));
-    expect((await readBackupData(target)).customOrigins).toHaveLength(6);
+    expect((await readBackupData(target)).customOrigins).toHaveLength(7);
     await applyBackup(target, data, all(data));
-    expect((await readBackupData(target)).customOrigins).toHaveLength(6);
+    expect((await readBackupData(target)).customOrigins).toHaveLength(7);
   });
 
   it('imports a character that has an unknown SRD spell without it, and reports it', async () => {
@@ -274,6 +287,61 @@ describe('adding', () => {
     );
     await applyBackup(target, loop.data, all(loop.data));
     expect((await planImport(target, loop)).spells).toEqual({ total: 2, known: 2 });
+  });
+});
+
+describe('classes of the user', () => {
+  it('follow their new id everywhere, and the rules know them at once', async () => {
+    await shiftIds(target);
+    await applyBackup(target, backup.data, all(backup.data));
+    const cls = (await listCustomClasses(target)).at(-1)!;
+    expect(cls.name.fr).toBe('Classe test');
+    expect(cls.classId).not.toBe('custom-1');
+    const id = (await listCharacters(target)).find((c) => c.name === 'Second test')!.id;
+    const other = (await getCharacter(target, id))!;
+    expect(other.classes.map((c) => c.classId)).toEqual(['fighter', cls.classId]);
+    expect(other.originals.subclasses).toEqual({ [cls.classId]: 'Voie tapée' });
+    expect(other.pinnedFeatures).toEqual([`class:${cls.classId}#f1`]);
+    const branch = (await listCustomOrigins(target)).find((o) => o.name.fr === 'Voie test')!;
+    expect(branch.classId).toBe(cls.classId);
+    expect(other.classes[1].subclassRef).toBe(branch.ref);
+    const [spell] = await listCharacterSpells(target, id, 'fr');
+    expect(spell.sourceClass).toBe(cls.classId);
+    expect(spell.spell.classes).toEqual([cls.classId, 'wizard']);
+    expect(maxSpellSlots(other.classes, '2024').slots[0]).toBe(3);
+  });
+
+  it('changed since on this phone, are added again with what belongs to them', async () => {
+    await applyBackup(target, backup.data, all(backup.data));
+    const [here] = await listCustomClasses(target);
+    await updateCustomClass(target, here.id, { ...here, hitDie: 12 });
+    const plan = await planImport(target, backup);
+    expect(plan.customClasses).toEqual({ total: 1, known: 0 });
+    // The subclass and the spell of that class.
+    expect([plan.customOrigins, plan.spells]).toEqual([{ total: 6, known: 5 }, { total: 2, known: 1 }]);
+    expect(plan.characters.map((c) => c.status)).toEqual(['sameName', 'sameName']);
+    expect(plan.characters[1].classes[1]).toMatchObject({ customName: { fr: 'Classe test', en: '' }, level: 4 });
+    const result = await applyBackup(target, backup.data, all(backup.data));
+    expect(result.added).toMatchObject({ customClasses: 1, customOrigins: 1, spells: 1 });
+    expect((await listCustomClasses(target)).map((c) => c.hitDie)).toEqual([12, 10]);
+  });
+
+  it('deleted since, leave a text that the import drops, and the sheet is recognized next time', async () => {
+    const other = (await listCharacters(source)).find((c) => c.name === 'Second test')!.id;
+    const [cls] = await listCustomClasses(source);
+    await updateCharacter(source, other, { classes: [{ classId: 'fighter', level: 1 }] });
+    const wizard = await getSpellBySlug(source, 'custom-sort-test', 'fr');
+    await updateUserSpell(source, wizard!.id, { classes: ['wizard'] });
+    const branch = (await listCustomOrigins(source)).find((o) => o.classId === cls.classId)!;
+    await deleteCustomOrigin(source, branch.id);
+    await deleteCustomClass(source, cls.id);
+    const made = await createBackup(source, meta);
+    expect(made.verified).toBe(true);
+    const file = parseBackup(made.text);
+    await shiftIds(target);
+    await applyBackup(target, file.data, all(file.data));
+    expect((await planImport(target, file)).characters.map((c) => c.status)).toEqual(['identical', 'identical']);
+    expect(await target.getAllAsync("SELECT 1 FROM character_original_texts WHERE class_id GLOB 'custom-*'", [])).toEqual([]);
   });
 });
 
@@ -544,6 +612,15 @@ describe('damaged and hostile files', () => {
       const options = b.data.customOrigins.filter((o: any) => o.row.kind === 'species_option');
       options[0].row.parent_ref = `custom:${options[1].id}`;
     }],
+    ['a class that is not in the file', (b) => (child({ data: { characters: [b.data.characters[1]] } }, 'character_classes')[1].class = 'custom-999')],
+    ['a source class that is not in the file', (b) => (child(b, 'character_spells')[0].source_class = 'custom-999')],
+    ['a spell of a class that is not in the file', (b) => (b.data.spells[0].classes[0].class = 'custom-999')],
+    ['a malformed class', (b) => (child(b, 'character_classes')[0].class = 'custom-01')],
+    ['a class without a name', (b) => (b.data.customClasses[0].row.name_fr = ' ')],
+    ['a die that does not exist', (b) => (b.data.customClasses[0].row.hit_die = 7)],
+    ['spellcasting without an ability', (b) => (b.data.customClasses[0].row.spell_ability = null)],
+    ['three saving throws', (b) => (b.data.customClasses[0].row.saving_throws = '["strength","wisdom","charisma"]')],
+    ['two classes with the same id', (b) => b.data.customClasses.push(b.data.customClasses[0])],
     ['too many rows', (b) => (hero(b).children.character_attacks = Array(5_001).fill(child(b, 'character_attacks')[0]))],
     ['an unknown setting value', (b) => (b.settings.locale = 'de')],
     ['a schema that is not a number', (b) => (b.schemaVersion = '6')],
@@ -587,18 +664,61 @@ describe('versions', () => {
     for (let v = FIRST_BACKUP_SCHEMA; v < latestSchemaVersion(); v += 1) expect(BACKUP_STEPS[v]).toBeDefined();
   });
 
-  // A database older than schema 8 cannot be read by this app, so the old file is the current one with the
-  // table that schema 8 added taken out.
-  it.each([6, 7])('restores a backup written by schema %i, by addition and by replacement', async (version) => {
+  /** The data without the user's own classes, nor anything that names one. */
+  function withoutClasses(data: any) {
+    const isOwn = (value: unknown) => String(value).startsWith('custom-');
+    data.customClasses = [];
+    data.customOrigins = data.customOrigins.filter((o: any) => !isOwn(o.row.class_id));
+    for (const s of data.spells) s.classes = s.classes.filter((c: any) => !isOwn(c.class));
+    for (const c of data.characters) {
+      c.children.character_classes = c.children.character_classes.filter((r: any) => !isOwn(r.class));
+      c.children.character_spells = c.children.character_spells.filter((r: any) => !isOwn(r.source_class));
+      c.children.character_original_texts = c.children.character_original_texts.filter((r: any) => !isOwn(r.class_id));
+      c.row.pinned_features = remapFeatureKeys(c.row.pinned_features, (id) => id, () => undefined);
+    }
+    return data;
+  }
+
+  it('restores a backup written by schema 9, by addition and by replacement', async () => {
+    const read = parseBackup(tamper((b) => {
+      b.schemaVersion = 9;
+      delete withoutClasses(b.data).customClasses;
+      delete b.counts.customClasses;
+      b.counts.customOrigins = 5;
+    }));
+    expect(read.counts).toEqual({ ...backup.counts, customClasses: 0, customOrigins: 5 });
+    const expected = withoutClasses(parseBackup(text).data);
+    await applyBackup(target, read.data, all(read.data));
+    sameUpToIds(await readBackupData(target), expected);
+    await applyBackup(target, read.data, { kind: 'replace', expected: await readBackupData(target) });
+    sameUpToIds(await readBackupData(target), expected);
+  });
+
+  // An older database cannot be read by this app, so the old file is the current one with what schemas 8 to 10
+  // added taken out.
+  it.each([6, 7, 8])('restores a backup written by schema %i, by addition and by replacement', async (version) => {
     const old = tamper((b) => {
       b.schemaVersion = version;
-      for (const c of b.data.characters) delete c.children.character_resources;
+      delete withoutClasses(b.data).customClasses;
+      delete b.counts.customClasses;
+      b.counts.customOrigins = 5;
+      for (const o of b.data.customOrigins) for (const column of ['features', 'skills']) delete o.row[column];
+      for (const c of b.data.characters) {
+        if (version < 8) delete c.children.character_resources;
+        delete c.row.pinned_features;
+        for (const f of c.children.character_features) for (const column of ['pinned', 'resource_id', 'resource_cost']) delete f[column];
+      }
     });
     const read = parseBackup(old);
-    expect(read.counts).toEqual(backup.counts);
-    const expected = parseBackup(text).data;
+    expect(read.counts).toEqual({ ...backup.counts, customClasses: 0, customOrigins: 5 });
+    const expected: BackupData = withoutClasses(parseBackup(text).data);
     expect(expected.characters.some((c) => c.children.character_resources.length > 0)).toBe(true);
-    for (const c of expected.characters) c.children.character_resources = [];
+    for (const o of expected.customOrigins) Object.assign(o.row, { features: '[]', skills: '[]' });
+    for (const c of expected.characters) {
+      if (version < 8) c.children.character_resources = [];
+      c.row.pinned_features = '[]';
+      for (const f of c.children.character_features) Object.assign(f, { pinned: 0, resource_id: null, resource_cost: null });
+    }
     await applyBackup(target, read.data, all(read.data));
     sameUpToIds(await readBackupData(target), expected);
     await applyBackup(target, read.data, { kind: 'replace', expected: await readBackupData(target) });

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { BottomSheet, Button, Icon, PressableScale, Text, TextField } from '@/components/ui';
 import { defaultCopyName, type Character, type Locale } from '@/db';
 import { parseInteger } from '@/features/characters';
+import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
 import { MAX_CHARACTER_LEVEL, type ClassId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
@@ -30,6 +31,7 @@ export function DuplicateSheet(props: DuplicateSheetProps) {
 
 function DuplicateBody({ character, locale, onClose, onConfirm }: DuplicateSheetProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const [name, setName] = useState(() => defaultCopyName(character.name, locale));
   const [changeLevel, setChangeLevel] = useState(false);
   const [levels, setLevels] = useState<Record<string, string>>(() =>
@@ -92,13 +94,13 @@ function DuplicateBody({ character, locale, onClose, onConfirm }: DuplicateSheet
         ? character.classes.map((c) => (
             <View key={c.classId} style={styles.levelRow}>
               <Text variant="body" style={styles.flex}>
-                {character.classes.length === 1 ? t('duplicate.newLevel') : t(`class.${c.classId}`)}
+                {character.classes.length === 1 ? t('duplicate.newLevel') : classLabel(c.classId)}
               </Text>
               <Stepper
                 value={levels[c.classId] ?? ''}
                 onChange={(value) => setLevels((current) => ({ ...current, [c.classId]: value }))}
                 onStep={(delta) => step(c.classId, delta)}
-                label={t(`class.${c.classId}`)}
+                label={classLabel(c.classId)}
               />
             </View>
           ))
@@ -188,13 +190,34 @@ export function DeleteSheet({ visible, name, onClose, onConfirm }: DeleteSheetPr
   const { t } = useT();
   return (
     <BottomSheet visible={visible} title={t('deleteSheet.title', { name })} closeLabel={t('deleteSheet.cancel')} onClose={onClose}>
-      {visible ? <DeleteBody onClose={onClose} onConfirm={onConfirm} /> : null}
+      {visible ? (
+        <ConfirmBody body={t('deleteSheet.body')} error={t('deleteSheet.error')} cancel={t('deleteSheet.cancel')} confirm={t('deleteSheet.confirm')} danger onClose={onClose} onConfirm={onConfirm} />
+      ) : null}
     </BottomSheet>
   );
 }
 
-function DeleteBody({ onClose, onConfirm }: Pick<DeleteSheetProps, 'onClose' | 'onConfirm'>) {
+/** In-app confirmation of a new session: everything a rest gives back, and more, comes back at once. */
+export function NewSessionSheet({ visible, onClose, onConfirm }: Omit<DeleteSheetProps, 'name'>) {
   const { t } = useT();
+  return (
+    <BottomSheet visible={visible} title={t('play.newSession.title')} closeLabel={t('origins.customForm.cancel')} onClose={onClose}>
+      {visible ? (
+        <ConfirmBody body={t('play.newSession.body')} error={t('play.error')} cancel={t('origins.customForm.cancel')} confirm={t('play.newSession.confirm')} onClose={onClose} onConfirm={onConfirm} />
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+interface ConfirmBodyProps extends Pick<DeleteSheetProps, 'onClose' | 'onConfirm'> {
+  body: string;
+  error: string;
+  cancel: string;
+  confirm: string;
+  danger?: boolean;
+}
+
+function ConfirmBody({ body, error: errorText, cancel, confirm: confirmLabel, danger = false, onClose, onConfirm }: ConfirmBodyProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
 
@@ -215,16 +238,16 @@ function DeleteBody({ onClose, onConfirm }: Pick<DeleteSheetProps, 'onClose' | '
   return (
     <View style={styles.body}>
       <Text variant="body" color="textMuted">
-        {t('deleteSheet.body')}
+        {body}
       </Text>
       {error ? (
         <Text variant="small" color="danger" accessibilityLiveRegion="polite">
-          {t('deleteSheet.error')}
+          {errorText}
         </Text>
       ) : null}
       <View style={styles.actions}>
-        <Button label={t('deleteSheet.cancel')} variant="ghost" onPress={onClose} />
-        <Button label={t('deleteSheet.confirm')} variant="danger" icon="trash" busy={busy} onPress={() => void confirm()} />
+        <Button label={cancel} variant="ghost" onPress={onClose} />
+        <Button label={confirmLabel} variant={danger ? 'danger' : 'primary'} icon={danger ? 'trash' : 'sparkle'} busy={busy} onPress={() => void confirm()} />
       </View>
     </View>
   );

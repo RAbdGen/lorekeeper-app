@@ -6,32 +6,55 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AmountSheet, BloodOverlay, CastBurst, CastSheet, HpBar, type AmountKind, type PoolKind } from '@/components/play';
-import { DeathSaveRow, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
+import {
+  AmountSheet,
+  BloodOverlay,
+  CastBurst,
+  CastSheet,
+  ConvertSheet,
+  HpBar,
+  PowerSheet,
+  RecoverSheet,
+  XpSheet,
+  type AmountKind,
+  type PoolKind,
+} from '@/components/play';
+import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
+  changeFeatureUses,
   changeVitals,
+  changeXp,
+  convertSlot,
+  createSlot,
   DataError,
   expendPactSlot,
   expendSpellSlot,
   longRest,
+  recoverSlots,
   regainClassResource,
   restorePlaySnapshot,
+  setFeaturePinned,
+  setInspiration,
   shortRest,
+  slotRecoveryBudget,
   spendClassResource,
+  spentSlots,
   takePlaySnapshot,
   type CharacterSpell,
   type PlaySnapshot,
   type ResourceState,
+  type SlotRecoveryId,
 } from '@/db';
-import { groupByLevel, sheetNumbers } from '@/features/characters';
+import { autoFeatures, formatInteger, groupByLevel, resourcePowers, sheetNumbers, type ResourcePower } from '@/features/characters';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
-import { DEATH_SAVE_OUTCOMES, formatModifier, vitalStatus } from '@/rules';
+import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, formatModifier, vitalStatus } from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
 const MAX_UNDO = 30;
@@ -88,6 +111,10 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [amountKind, setAmountKind] = useState<AmountKind | null>(null);
   const [pool, setPool] = useState<{ resource: ResourceState; kind: PoolKind } | null>(null);
   const [casting, setCasting] = useState<CharacterSpell | null>(null);
+  const [recovering, setRecovering] = useState<ResourceState | null>(null);
+  const [converting, setConverting] = useState<ResourceState | null>(null);
+  const [power, setPower] = useState<ResourcePower | null>(null);
+  const [xpOpen, setXpOpen] = useState(false);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -97,6 +124,13 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
 
   const numbers = useMemo(() => sheetNumbers(character), [character]);
   const groups = useMemo(() => groupByLevel(spells), [spells]);
+  const { lookup } = useOriginLookup();
+  const powers = useMemo(() => resourcePowers(character, lookup, locale), [character, lookup, locale]);
+  const pinnedRules = useMemo(
+    () => autoFeatures(character, lookup, locale).flatMap((g) => g.features.filter((f) => character.pinnedFeatures.includes(f.key))),
+    [character, lookup, locale],
+  );
+  const pinnedOwn = character.features.filter((f) => f.pinned);
   const { hpCurrent, hpMax, hpTemp, deathSaves } = character;
   const status = vitalStatus({
     hpCurrent,
@@ -163,6 +197,20 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       () => (kind === 'spend' ? spendClassResource : regainClassResource)(db, character.id, resource.id, amount),
     );
   };
+
+  /** Pinning is not a play action: no undo, but in the same queue so that a snapshot never crosses it. */
+  const unpin = (feature: number | string) => {
+    queue.current = queue.current.then(() => setFeaturePinned(db, character.id, feature, false)).then(reload, () => setMessage(t('play.error')));
+  };
+
+  /** A Short Rest offers Arcane or Natural Recovery when it is unused and a slot can come back. */
+  const offerRecovery = () => {
+    const spent = slots.slots.some((s) => s.level <= MAX_RECOVERED_SLOT_LEVEL && spentSlots(s) > 0);
+    const resource = resources.find((r) => r.kind === 'slots' && r.available > 0);
+    if (spent && resource) setRecovering(resource);
+  };
+
+  const spend = (r: ResourceState) => (r.kind === 'pool' ? setPool({ resource: r, kind: 'spend' }) : r.kind === 'slots' ? setRecovering(r) : changeResource(r, 'spend', 1));
 
   const cast = (spell: CharacterSpell, mode: CastMode) => {
     const { name, school } = spell.spell;
@@ -250,6 +298,61 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
             />
           ) : null}
         </TileRow>
+        <TileRow>
+          <StatTile
+            label={t('sheet.inspiration')}
+            value={t(character.inspiration ? 'sheet.inspirationOn' : 'sheet.inspirationOff')}
+            selected={character.inspiration}
+            hint={t('play.inspiration.hint')}
+            onPress={() => act(t(character.inspiration ? 'play.inspiration.off' : 'play.inspiration.on'), () => setInspiration(db, character.id, !character.inspiration))}
+          />
+          <StatTile
+            label={t('play.xp.label')}
+            value={formatInteger(character.xp, locale)}
+            sub={
+              numbers.nextLevelXp === null
+                ? undefined
+                : character.xp >= numbers.nextLevelXp
+                  ? t('play.xp.ready', { level: character.level + 1 })
+                  : t('sheet.nextLevel', { xp: formatInteger(numbers.nextLevelXp, locale) })
+            }
+            hint={t('play.xp.hint')}
+            onPress={() => setXpOpen(true)}
+          />
+        </TileRow>
+
+        {pinnedRules.length + pinnedOwn.length > 0 ? (
+          <SheetSection title={t('play.pin.title')}>
+            {pinnedOwn.map((f) => (
+              <FeatureItem
+                key={f.id}
+                name={f.name}
+                detail={f.maxUses === null ? undefined : t('sheet.uses', { spent: f.usesSpent, max: f.maxUses })}
+                text={f.description}
+                custom
+                pinned
+                onTogglePin={() => unpin(f.id)}
+              >
+                {f.maxUses === null ? null : (
+                  <ResourceTrack
+                    name={f.name}
+                    max={f.maxUses}
+                    used={f.usesSpent}
+                    pool={false}
+                    a11yLabel={t('play.uses.label', { name: f.name, available: f.maxUses - f.usesSpent, max: f.maxUses })}
+                    spendLabel={t('play.uses.spend', { name: f.name })}
+                    regainLabel={t('play.uses.regain', { name: f.name })}
+                    onSpend={() => act(t('play.uses.spent', { name: f.name }), () => changeFeatureUses(db, character.id, f.id, 1))}
+                    onRegain={() => act(t('play.uses.regained', { name: f.name }), () => changeFeatureUses(db, character.id, f.id, -1))}
+                  />
+                )}
+              </FeatureItem>
+            ))}
+            {pinnedRules.map((f) => (
+              <FeatureItem key={f.key} name={f.name} text={f.text} custom={f.custom} pinned onTogglePin={() => unpin(f.key)} />
+            ))}
+          </SheetSection>
+        ) : null}
 
         {character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
@@ -299,18 +402,35 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
               const name = r.name[locale];
               const isPool = r.kind === 'pool';
               return (
-                <ResourceTrack
-                  key={r.id}
-                  name={name}
-                  max={r.max}
-                  used={r.used}
-                  pool={isPool}
-                  a11yLabel={t('play.resources.label', { name, available: r.available, max: r.max })}
-                  spendLabel={t(isPool ? 'play.resources.spendAmount' : 'play.resources.spend', { name })}
-                  regainLabel={t(isPool ? 'play.resources.regainAmount' : 'play.resources.regain', { name })}
-                  onSpend={() => (isPool ? setPool({ resource: r, kind: 'spend' }) : changeResource(r, 'spend', 1))}
-                  onRegain={() => (isPool ? setPool({ resource: r, kind: 'regain' }) : changeResource(r, 'regain', 1))}
-                />
+                <View key={r.id}>
+                  <ResourceTrack
+                    name={name}
+                    max={r.max}
+                    used={r.used}
+                    pool={isPool}
+                    a11yLabel={t('play.resources.label', { name, available: r.available, max: r.max })}
+                    spendLabel={t(isPool ? 'play.resources.spendAmount' : 'play.resources.spend', { name })}
+                    regainLabel={t(isPool ? 'play.resources.regainAmount' : 'play.resources.regain', { name })}
+                    onSpend={() => spend(r)}
+                    onRegain={() => (isPool ? setPool({ resource: r, kind: 'regain' }) : changeResource(r, 'regain', 1))}
+                  />
+                  {powers
+                    .filter((p) => p.resource === r.id)
+                    .map((p) => (
+                      <PressableScale key={p.key} onPress={() => setPower(p)} pressedScale={0.985} accessibilityRole="button" style={styles.line}>
+                        <View style={styles.flex}>
+                          <Text variant="body">{p.name}</Text>
+                          <Text variant="caption" color="textMuted">
+                            {t('play.power.cost', { cost: p.cost })}
+                          </Text>
+                        </View>
+                        <Icon name="sparkle" color={colors.accent} size={20} />
+                      </PressableScale>
+                    ))}
+                  {r.id === 'sorcery_points' ? (
+                    <Button label={t('play.convert.open')} compact onPress={() => setConverting(r)} style={styles.convert} />
+                  ) : null}
+                </View>
               );
             })}
           </SheetSection>
@@ -356,7 +476,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
             <Button
               label={t('play.shortRest')}
               disabled={status !== 'up'}
-              onPress={() => act(t('play.done.shortRest'), () => shortRest(db, character.id))}
+              onPress={() => act(t('play.done.shortRest'), () => shortRest(db, character.id), offerRecovery)}
               style={styles.quick}
             />
             <Button
@@ -405,6 +525,56 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           }}
         />
       ) : null}
+      {recovering ? (
+        <RecoverSheet
+          title={recovering.name[locale]}
+          slots={slots}
+          budget={slotRecoveryBudget(character, recovering.id as SlotRecoveryId)}
+          onClose={() => setRecovering(null)}
+          onConfirm={(levels) => {
+            setRecovering(null);
+            act(t('play.recover.done', { name: recovering.name[locale] }), () => recoverSlots(db, character.id, recovering.id as SlotRecoveryId, levels));
+          }}
+        />
+      ) : null}
+      {converting ? (
+        <ConvertSheet
+          character={character}
+          points={converting}
+          slots={slots}
+          onClose={() => setConverting(null)}
+          onCreate={(level, cost) => {
+            setConverting(null);
+            act(t('play.convert.created', { level, cost }), () => createSlot(db, character.id, level));
+          }}
+          onConvert={(level) => {
+            setConverting(null);
+            act(t('play.convert.converted', { level }), () => convertSlot(db, character.id, level));
+          }}
+        />
+      ) : null}
+      {power ? (
+        <PowerSheet
+          power={power}
+          available={resources.find((r) => r.id === power.resource)?.available ?? 0}
+          onClose={() => setPower(null)}
+          onUse={() => {
+            setPower(null);
+            act(t('play.power.used', { name: power.name, cost: power.cost }), () => spendClassResource(db, character.id, power.resource, power.cost));
+          }}
+        />
+      ) : null}
+      {xpOpen ? (
+        <XpSheet
+          total={t('sheet.xp', { xp: formatInteger(character.xp, locale) })}
+          next={numbers.nextLevelXp === null ? null : t('sheet.nextLevel', { xp: formatInteger(numbers.nextLevelXp, locale) })}
+          onClose={() => setXpOpen(false)}
+          onConfirm={(delta) => {
+            setXpOpen(false);
+            act(t(delta > 0 ? 'play.xp.added' : 'play.xp.removed', { amount: Math.abs(delta) }), () => changeXp(db, character.id, delta));
+          }}
+        />
+      ) : null}
       {casting ? (
         <CastSheet
           spell={casting}
@@ -446,6 +616,7 @@ const styles = StyleSheet.create({
   saves: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.sm },
   save: { flexGrow: 1, flexBasis: '45%', paddingHorizontal: spacing.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: hitTarget, paddingVertical: spacing.xs },
+  convert: { alignSelf: 'flex-start', marginVertical: spacing.sm },
   dot: { width: 8, height: 8, borderRadius: radii.pill },
   footer: {
     flexDirection: 'row',

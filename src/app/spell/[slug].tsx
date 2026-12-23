@@ -1,14 +1,17 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 import { Badge, DescriptionView, useSpellBadges } from '@/components/spells';
-import { Icon, PressableScale, Text } from '@/components/ui';
-import { findSrdCounterpart, getSpellBySlug, type Locale, type Spell } from '@/db';
+import { BottomSheet, Button, Icon, PressableScale, Text } from '@/components/ui';
+import { DataError, deleteUserSpell, findSrdCounterpart, getSpellBySlug, type Locale, type Spell } from '@/db';
+import { notifyDataImported } from '@/features/backup/events';
 import { otherEdition, parseDescription, preferredSpellSlug } from '@/features/spells';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useClassName } from '@/hooks/useClassName';
+import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
 import { colors, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
@@ -28,7 +31,8 @@ export default function SpellScreen() {
   const { locale } = useLocale();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
-  useEffect(() => {
+  // On each focus: the spell may have been edited on the screen above.
+  useFocusEffect(useCallback(() => {
     let cancelled = false;
     (async () => {
       // The version to show is settled before anything is displayed, so the other one never flashes first.
@@ -60,7 +64,7 @@ export default function SpellScreen() {
     return () => {
       cancelled = true;
     };
-  }, [db, slug, locale, mode]);
+  }, [db, slug, locale, mode]));
 
   if (state.status === 'loading') return <View style={styles.screen} />;
   if (state.status === 'missing') return <MissingSpell />;
@@ -101,6 +105,7 @@ function SpellSheet({
   requestedLocale: Locale;
 }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const router = useRouter();
   const bottomInset = useBottomInset(spacing.xxl);
   // Both editions of an SRD spell exist side by side: say which one this is.
@@ -184,7 +189,7 @@ function SpellSheet({
               {spell.classes.map((classId) => (
                 <View key={classId} style={styles.classPill}>
                   <Text variant="label" color="text">
-                    {t(`class.${classId}`)}
+                    {classLabel(classId)}
                   </Text>
                 </View>
               ))}
@@ -214,9 +219,67 @@ function SpellSheet({
               {spell.edition === '2014' ? t('spell.sourceSrd51') : t('spell.sourceSrd')}
             </Text>
           ) : null}
+          <SpellActions spell={spell} />
         </Animated.View>
       </ScrollView>
     </>
+  );
+}
+
+/** Any spell can be copied; the user's own ones can also be edited and deleted. */
+function SpellActions({ spell }: { spell: Spell }) {
+  const { t } = useT();
+  const router = useRouter();
+  const db = useSQLiteContext();
+  const { leave } = useScreenExit();
+  const [confirming, setConfirming] = useState(false);
+  const [failure, setFailure] = useState<'spell.deleteUsed' | 'spell.deleteError' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const deleting = useRef(false);
+
+  const close = () => {
+    setConfirming(false);
+    setFailure(null);
+  };
+  const remove = async () => {
+    if (deleting.current) return;
+    deleting.current = true;
+    setBusy(true);
+    try {
+      await deleteUserSpell(db, spell.id);
+      close();
+      notifyDataImported();
+      leave();
+    } catch (e) {
+      deleting.current = false;
+      setBusy(false);
+      setFailure(e instanceof DataError && e.code === 'spell_in_use' ? 'spell.deleteUsed' : 'spell.deleteError');
+    }
+  };
+
+  return (
+    <View style={styles.actions}>
+      <Button label={t('spell.copy')} icon="copy" onPress={() => router.push({ pathname: '/spell/custom', params: { copy: spell.slug } })} />
+      {spell.source !== 'srd' ? (
+        <>
+          <Button label={t('spell.edit')} icon="edit" onPress={() => router.push({ pathname: '/spell/custom', params: { edit: spell.slug } })} />
+          <Button label={t('spell.delete')} icon="trash" variant="danger" onPress={() => setConfirming(true)} />
+        </>
+      ) : null}
+      <BottomSheet visible={confirming} title={t('spell.deleteTitle', { name: spell.name })} closeLabel={t('spell.cancel')} onClose={close}>
+        <View style={styles.sheetBody}>
+          <Text variant="body" color={failure ? 'danger' : 'textMuted'} accessibilityLiveRegion="polite">
+            {t(failure ?? 'spell.deleteBody')}
+          </Text>
+          <View style={styles.sheetActions}>
+            <Button label={t('spell.cancel')} variant="ghost" onPress={close} />
+            {failure !== 'spell.deleteUsed' ? (
+              <Button label={t('spell.delete')} icon="trash" variant="danger" busy={busy} onPress={() => void remove()} />
+            ) : null}
+          </View>
+        </View>
+      </BottomSheet>
+    </View>
   );
 }
 
@@ -283,6 +346,9 @@ const styles = StyleSheet.create({
   note: { fontStyle: 'italic' },
   higher: { gap: spacing.md, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderStrong },
   source: { marginTop: spacing.md },
+  actions: { gap: spacing.sm, marginTop: spacing.md },
+  sheetBody: { gap: spacing.lg, paddingVertical: spacing.sm },
+  sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, flexWrap: 'wrap' },
   missing: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: screenGutter },
   center: { textAlign: 'center' },
 });

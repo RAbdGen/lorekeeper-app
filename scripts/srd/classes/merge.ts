@@ -9,7 +9,7 @@ import type {
 } from '../../../src/data/classes.ts';
 import type { LocalizedText, Subclass } from '../../../src/data/origins.ts';
 import type { Ability } from '../../../src/rules/abilities.ts';
-import type { CasterProgression, ClassId } from '../../../src/rules/classes.ts';
+import type { CasterProgression, SrdClassId } from '../../../src/rules/classes.ts';
 import type { HitDie } from '../../../src/rules/hitPoints.ts';
 import type { SkillId } from '../../../src/rules/skills.ts';
 import type { SlotCounts, SlotLevel } from '../../../src/rules/spellcasting.ts';
@@ -27,11 +27,11 @@ import * as values from './values.ts';
 
 /** The parts of `src/rules` the build checks the PDFs against. */
 export interface Rules {
-  CLASS_SPELLCASTING: Record<ClassId, { progression: CasterProgression; ability: Ability | null }>;
-  CLASS_HIT_DIE: Record<ClassId, HitDie>;
+  CLASS_SPELLCASTING: Record<SrdClassId, { progression: CasterProgression; ability: Ability | null }>;
+  CLASS_HIT_DIE: Record<SrdClassId, HitDie>;
   SKILL_IDS: readonly SkillId[];
   proficiencyBonus(level: number): number;
-  maxSpellSlots(classes: { classId: ClassId; level: number }[], edition: '2024'): { slots: SlotCounts; pact: { max: number; slotLevel: SlotLevel } | null };
+  maxSpellSlots(classes: { classId: SrdClassId; level: number }[], edition: '2024'): { slots: SlotCounts; pact: { max: number; slotLevel: SlotLevel } | null };
 }
 
 export interface MergeContext {
@@ -77,7 +77,7 @@ interface ReadRow extends Omit<ClassLevelRow, 'features'> {
 }
 
 /** Interprets a features table; the column titles must be exactly the expected ones. */
-function readTable(table: RawLevelTable, classId: ClassId, lang: Lang, progression: CasterProgression): ReadRow[] {
+function readTable(table: RawLevelTable, classId: SrdClassId, lang: Lang, progression: CasterProgression): ReadRow[] {
   const T = {
     en: { head: ['Level', 'Proficiency Bonus', 'Class Features'], cantrips: 'Cantrips', prepared: 'Prepared Spells', pact: ['Spell Slots', 'Slot Level'], banner: 'Spell Slots per Spell Level' },
     fr: { head: ['Niveau', 'Bonus de maîtrise', 'Aptitudes de classe'], cantrips: 'Sorts mineurs', prepared: 'Sorts préparés', pact: ['Emplacements de sort', 'Niveau des emplacements'], banner: 'Emplacements par niveau de sort' },

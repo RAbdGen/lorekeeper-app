@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ABILITIES, type Ability } from '../../../src/rules/abilities.ts';
-import type { ClassId } from '../../../src/rules/classes.ts';
+import type { SrdClassId } from '../../../src/rules/classes.ts';
 import type { ClassIndexEntry, SrdClass } from '../../../src/data/classes.ts';
 import type { LocalizedText, SrdOriginsFile } from '../../../src/data/origins.ts';
 import { Report } from '../origins/report.ts';
@@ -93,8 +93,8 @@ const SCORES = [15, 14, 13, 12, 10, 8];
 const HEADERS = { en: /^Class Str\. Dex\. Con\. Int\. Wis\. Cha\.$/, fr: /^Classe For Dex Con Int Sag Cha$/ };
 
 /** Both tables, read, checked (twelve classes, each a permutation of the six scores, same in both languages), by class. */
-function checkStandardArrays(docs: Record<Lang, ClassesDoc>, report: Report): Record<ClassId, Record<Ability, number>> {
-  const out = {} as Record<ClassId, Record<Ability, number>>;
+function checkStandardArrays(docs: Record<Lang, ClassesDoc>, report: Report): Record<SrdClassId, Record<Ability, number>> {
+  const out = {} as Record<SrdClassId, Record<Ability, number>>;
   const read = { en: {} as Record<string, number[]>, fr: {} as Record<string, number[]> };
   for (const lang of ['en', 'fr'] as const) {
     const t = docs[lang].standardArray;

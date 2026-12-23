@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, DescriptionView } from '@/components/spells';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
-import { otherLocale, type GrantedSpellRef, type OriginTier } from '@/features/origins';
+import { FeatureDrawer } from '@/components/wiki/FeatureDrawer';
+import { digestPoints, localized, otherLocale, type GrantedSpellRef, type OriginTier } from '@/features/origins';
 import { parseDescription, parsePlainText } from '@/features/spells';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
@@ -94,17 +95,40 @@ export function UserText({ text, selectable }: { text: string; selectable?: bool
 export function CustomText({ origin }: { origin: CustomOrigin }) {
   const { locale } = useLocale();
   const text = origin.description[locale].trim() || origin.description[otherLocale(locale)].trim();
-  return text ? <UserText text={text} selectable={false} /> : null;
+  return (
+    <>
+      {text ? <UserText text={text} selectable={false} /> : null}
+      <CustomFeatures origin={origin} />
+    </>
+  );
+}
+
+/** What an option of the user gives: the skills of a background, the features of the others in drawers, by level. */
+export function CustomFeatures({ origin }: { origin: CustomOrigin }) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  return (
+    <>
+      {origin.skills.length > 0 ? (
+        <Text variant="body">{`${t('origins.customForm.skills')} · ${origin.skills.map((s) => t(`skill.${s}`)).join(', ')}`}</Text>
+      ) : null}
+      {origin.features.map((f) => (
+        <FeatureDrawer key={f.id} title={localized(f.name, locale)} detail={t('origins.detail.levelHeader', { level: f.level })}>
+          <UserText text={localized(f.description, locale)} selectable={false} />
+        </FeatureDrawer>
+      ))}
+    </>
+  );
 }
 
 /** A trait or a feature: its name, then its text. */
-export function TraitBlock({ name, text, selectable = true }: { name: string; text: string; selectable?: boolean }) {
+export function TraitBlock({ name, text }: { name: string; text: string }) {
   return (
     <View style={styles.trait}>
-      <Text variant="bodyStrong" selectable={selectable}>
+      <Text variant="bodyStrong" selectable>
         {name}
       </Text>
-      <Markup text={text} selectable={selectable} />
+      <Markup text={text} />
     </View>
   );
 }
@@ -211,11 +235,12 @@ export function OfficialLine({ book }: { book: string }) {
   );
 }
 
-/** Idea, strengths and drawbacks of an entry, as written for Lorekeeper. */
+/** Idea of an entry, with its strengths and drawbacks where its kind has them (`digestPoints`), as written for Lorekeeper. */
 export function DigestCard({ digest, locale, compact = false }: { digest: OfficialDigest; locale: Locale; compact?: boolean }) {
   const { t } = useT();
   const pick = (text: { en: string; fr: string }) => text[locale].trim() || text[locale === 'fr' ? 'en' : 'fr'];
-  const points = (title: string, list: OfficialDigest['pros'], mark: string) => (
+  const { pros, cons } = digestPoints(digest);
+  const points = (title: string, list: OfficialDigest['pros'], mark: string) => list.length === 0 ? null : (
     <View style={styles.points}>
       <Text variant="label" color="textMuted">
         {title}
@@ -242,8 +267,8 @@ export function DigestCard({ digest, locale, compact = false }: { digest: Offici
       <Text variant={compact ? 'small' : 'body'} selectable={!compact}>
         {pick(digest.idea)}
       </Text>
-      {points(t('origins.official.pros'), digest.pros, '+')}
-      {points(t('origins.official.cons'), digest.cons, '–')}
+      {points(t('origins.official.pros'), pros, '+')}
+      {points(t('origins.official.cons'), cons, '–')}
       {compact ? null : (
         <Text variant="caption" color="textFaint">
           {t('origins.official.digestNote')}

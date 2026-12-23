@@ -1,7 +1,8 @@
 import { dump, emptyBackupDb, fillBackupDb } from '../../test-utils/backupFixture';
 import type { NodeSqliteDatabase } from '../../test-utils/nodeSqlite';
 import { getCharacter, listCharacters } from '../characters';
-import { getSchemaVersion, latestSchemaVersion, migrateDatabase } from '../migrate';
+import { getSchemaVersion, migrateDatabase } from '../migrate';
+import { MIGRATIONS } from '../migrations';
 
 let db: NodeSqliteDatabase;
 
@@ -27,7 +28,7 @@ describe('migration v8 (class resources)', () => {
     expect(await getSchemaVersion(db)).toBe(7);
     const before = { content: await content(), schema: await schema(), list: await listCharacters(db), hero: await getCharacter(db, hero) };
 
-    expect(await migrateDatabase(db)).toBe(latestSchemaVersion());
+    await migrateDatabase(db, MIGRATIONS.slice(0, 8));
 
     expect(await getSchemaVersion(db)).toBe(8);
     expect(await content()).toEqual(before.content);

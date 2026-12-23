@@ -1,9 +1,10 @@
 import { addCharacterSpell } from '../db/characterSpells';
-import { createCharacter, updateCharacter } from '../db/characters';
-import { createCustomOrigin } from '../db/customOrigins';
+import { createCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
+import { createCustomClass, type CustomClassInput } from '../db/customClasses';
+import { createCustomOrigin, updateCustomOrigin } from '../db/customOrigins';
 import { migrateDatabase } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
-import { createCustomSpell, createImportedSpell, getSpellBySlug, upsertSrdSpells } from '../db/spells';
+import { createCustomSpell, createImportedSpell, getSpellBySlug, updateUserSpell, upsertSrdSpells } from '../db/spells';
 import { expendSpellSlot } from '../db/spellSlots';
 import { NodeSqliteDatabase } from './nodeSqlite';
 
@@ -25,6 +26,23 @@ const core = {
   components: { verbal: true, somatic: false, material: false },
   classes: ['wizard' as const],
 };
+
+/** A synthetic class of the user: a half caster with a d10, unless told otherwise. */
+export const customClassInput = (extra: Partial<CustomClassInput> = {}): CustomClassInput => ({
+  name: { fr: 'Classe test', en: '' },
+  description: { fr: 'Texte.', en: '' },
+  hitDie: 10,
+  primaryAbilities: ['strength', 'wisdom'],
+  savingThrows: ['strength', 'wisdom'],
+  skills: { count: 2, from: ['athletics', 'nature', 'survival'] },
+  weapons: 'Armes courantes',
+  armor: 'Légères',
+  tools: '',
+  spellcasting: { progression: 'half', ability: 'wisdom' },
+  subclassLevel: 3,
+  features: [1, 5].map((level) => ({ id: `f${level}`, level, name: { fr: `Capacité ${level}`, en: '' }, description: { fr: 'Texte.', en: '' } })),
+  ...extra,
+});
 
 /** A migrated database (to `schema`, by default the latest one) with two synthetic "SRD" spells. */
 export async function emptyBackupDb(schema: number = MIGRATIONS.length): Promise<NodeSqliteDatabase> {
@@ -101,9 +119,28 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
   if (version!.user_version >= 8) {
     await db.runAsync("INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, 'rage', 2), (?, 'lay_on_hands', 15)", [hero.id, hero.id]);
   }
+  if (version!.user_version >= 9) {
+    const feature = { id: 'f1', level: 2, name: { fr: 'Don « test »', en: '' }, description: { fr: 'Texte.', en: '' } };
+    await updateCustomOrigin(db, subclass.id, { features: [feature] });
+    await updateCustomOrigin(db, background.id, { skills: ['arcana', 'history'] });
+    await setFeaturePinned(db, hero.id, `${subclass.ref}#f1`, true);
+    await setFeaturePinned(db, hero.id, 'class:wizard#arcane-recovery', true);
+    await db.runAsync("UPDATE character_features SET pinned = 1, resource_id = 'sorcery_points', resource_cost = 2 WHERE name = 'Plain'", []);
+  }
 
   const other = await createCharacter(db, { name: 'Second test', species: 'Free text', edition: '2014' });
   await updateCharacter(db, other.id, { speciesRef: 'srd:2014:elf', speciesOptionRef: 'srd:2014:elf/high-elf' });
+  if (version!.user_version >= 10) {
+    const cls = await createCustomClass(db, customClassInput());
+    const branch = await createCustomOrigin(db, { kind: 'subclass', classId: cls.classId, name: { fr: 'Voie test' } });
+    await updateUserSpell(db, custom, { classes: ['wizard', cls.classId] });
+    await updateCharacter(db, other.id, {
+      classes: [{ classId: 'fighter', level: 1 }, { classId: cls.classId, level: 4, subclass: 'Voie test', subclassRef: branch.ref }],
+      originals: { species: null, background: null, subclasses: { [cls.classId]: 'Voie tapée' } },
+    });
+    await addCharacterSpell(db, other.id, { spellId: custom, status: 'prepared', sourceClass: cls.classId });
+    await setFeaturePinned(db, other.id, `class:${cls.classId}#f1`, true);
+  }
   return { hero: hero.id, other: other.id };
 }
 

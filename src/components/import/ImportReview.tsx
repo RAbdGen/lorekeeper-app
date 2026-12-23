@@ -7,6 +7,7 @@ import { Badge } from '@/components/spells';
 import { Button, Text } from '@/components/ui';
 import { formatSpeedValue } from '@/features/characters';
 import { type ImportedCharacterDraft, type SpellPlanItem, type SpellResolution } from '@/features/import';
+import { useClassName } from '@/hooks/useClassName';
 import { useLocale, useT } from '@/i18n';
 import { ABILITIES, abilityModifier, formatModifier, proficiencyBonus } from '@/rules';
 import { colors, screenGutter, spacing } from '@/theme';
@@ -36,6 +37,7 @@ type ComponentProps = Parameters<typeof ImportSpells>[0];
  */
 export function ImportReview({ draft, plan, onResolve, onEdit, onSave, saving, message, renderNotFoundAction }: ImportReviewProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const insets = useSafeAreaInsets();
   const warningText = useWarningText();
@@ -46,7 +48,7 @@ export function ImportReview({ draft, plan, onResolve, onEdit, onSave, saving, m
   const classLine =
     classes.length === 0
       ? t('import.noClass')
-      : classes.map((k) => [t(`class.${k.classId}`), k.subclass ? `(${k.subclass})` : null, k.level].filter(Boolean).join(' ')).join(' · ');
+      : classes.map((k) => [classLabel(k.classId), k.subclass ? `(${k.subclass})` : null, k.level].filter(Boolean).join(' ')).join(' · ');
   const abilities = c.abilities;
   const dexMod = abilities?.dexterity ? abilityModifier(abilities.dexterity) : 0;
   const initiative = dexMod + (c.initiativeBonus ?? 0);

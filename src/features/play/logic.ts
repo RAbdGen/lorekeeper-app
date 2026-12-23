@@ -33,6 +33,17 @@ export function castModes(spell: { level: number; ritual: boolean }, slots: Spel
 /** Types one more digit of an amount, three at most, without leading zeros. */
 export const typeDigit = (amount: number, digit: number): number => (amount >= 100 ? amount : amount * 10 + digit);
 
+/** The same for XP: six digits. */
+export const typeXpDigit = (amount: number, digit: number): number => (amount >= 100_000 ? amount : amount * 10 + digit);
+
+/**
+ * Slots chosen for Arcane or Natural Recovery: whether one more of `level` fits in the budget and in the spent slots.
+ * `chosen` holds one entry per slot, its level.
+ */
+export function canRecover(chosen: readonly number[], level: number, spent: number, budget: number): boolean {
+  return chosen.reduce((sum, l) => sum + l, 0) + level <= budget && chosen.filter((l) => l === level).length < spent;
+}
+
 /** Blood, spell animations and vibrations of the play mode: on unless turned off in the settings. */
 export const PLAY_EFFECTS = ['on', 'off'] as const;
 export type PlayEffects = (typeof PLAY_EFFECTS)[number];

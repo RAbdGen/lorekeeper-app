@@ -203,6 +203,9 @@ export interface CharacterCatalog {
     pactSlotLevel: string;
     noSpellcasting: string;
     featureName: string;
+    featureCost: string;
+    featureCostNone: string;
+    featureCostAmount: string;
     featureDescription: string;
     featureSource: string;
     maxUses: string;
@@ -462,6 +465,9 @@ export const enCharacters: CharacterCatalog = {
     pactSlotLevel: 'Pact slot level',
     noSpellcasting: 'None of these classes casts spells.',
     featureName: 'Name',
+    featureCost: 'Costs points',
+    featureCostNone: 'No cost',
+    featureCostAmount: 'Points',
     featureDescription: 'Description',
     featureSource: 'Source',
     maxUses: 'Uses',
@@ -597,7 +603,7 @@ export const frCharacters: CharacterCatalog = {
     tabOverview: 'Combat',
     tabSkills: 'Compétences',
     tabSpells: 'Sorts',
-    tabFeatures: 'Aptitudes',
+    tabFeatures: 'Capacités',
     tabProfile: 'Profil',
     edit: 'Modifier',
     duplicate: 'Dupliquer',
@@ -649,8 +655,8 @@ export const frCharacters: CharacterCatalog = {
     manageSpells: 'Ajouter ou retirer des sorts',
     viaClass: '{{class}}',
     viaOther: 'Autre source',
-    features: 'Aptitudes et traits',
-    noFeatures: 'Aucune aptitude pour l’instant.',
+    features: 'Capacités et traits',
+    noFeatures: 'Aucune capacité pour l’instant.',
     uses: '{{spent}}/{{max}} utilisées',
     attacks: 'Attaques',
     noAttacks: 'Aucune attaque pour l’instant.',
@@ -688,7 +694,7 @@ export const frCharacters: CharacterCatalog = {
     sectionSaves: 'Jets de sauvegarde',
     sectionSkills: 'Compétences',
     sectionSpellcasting: 'Incantation',
-    sectionFeatures: 'Aptitudes et traits',
+    sectionFeatures: 'Capacités et traits',
     sectionAttacks: 'Attaques',
     sectionProficiencies: 'Maîtrises et langues',
     sectionInventory: 'Pièces et équipement',
@@ -732,12 +738,15 @@ export const frCharacters: CharacterCatalog = {
     pactSlotLevel: 'Niveau des emplacements de pacte',
     noSpellcasting: 'Aucune de ces classes ne lance de sorts.',
     featureName: 'Nom',
+    featureCost: 'Coûte des points',
+    featureCostNone: 'Aucun coût',
+    featureCostAmount: 'Points',
     featureDescription: 'Description',
     featureSource: 'Origine',
     maxUses: 'Utilisations',
     recovery: 'Récupération',
-    addFeature: 'Ajouter une aptitude',
-    removeFeature: 'Retirer cette aptitude',
+    addFeature: 'Ajouter une capacité',
+    removeFeature: 'Retirer cette capacité',
     attackName: 'Nom',
     attackBonus: 'Bonus d’attaque',
     attackDamage: 'Dégâts',
@@ -775,7 +784,7 @@ export const frCharacters: CharacterCatalog = {
   },
   deleteSheet: {
     title: 'Supprimer {{name}} ?',
-    body: 'Le personnage, ses sorts, ses aptitudes et ses attaques seront supprimés définitivement. Les sorts restent dans le grimoire.',
+    body: 'Le personnage, ses sorts, ses capacités et ses attaques seront supprimés définitivement. Les sorts restent dans le grimoire.',
     confirm: 'Supprimer',
     cancel: 'Garder',
     error: 'Impossible de supprimer le personnage.',

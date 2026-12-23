@@ -6,7 +6,7 @@ import { AccessibilityInfo, KeyboardAvoidingView, ScrollView, StyleSheet, View }
 
 import { CharacterForm } from '@/components/characters';
 import { Button, Text } from '@/components/ui';
-import { createCharacterFromDraft, listCustomOrigins, type NewCharacterInput } from '@/db';
+import { createCharacterFromDraft, listCustomOrigins, listSpells, type NewCharacterInput } from '@/db';
 import { speedUnitFor, validateDraft, type CharacterDraft } from '@/features/characters';
 import {
   deriveCharacter,
@@ -23,6 +23,7 @@ import {
 } from '@/features/creation';
 import { keptLabel, makeLookup, withDeletedOrigins, type OriginLookup } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useCustomSpells } from '@/hooks/useCustomSpells';
 import { useGuidedDraft } from '@/hooks/useGuidedDraft';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
@@ -53,6 +54,7 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
   const { edition } = draft;
   const { state, change, status, writer } = useGuidedDraft(draft);
   const { lookup, newest, status: lookupStatus, reload } = useOriginLookup();
+  const customSpells = useCustomSpells(locale);
 
   const [shownErrors, setShownErrors] = useState<StepId | null>(null);
   const [exiting, setExiting] = useState<'no' | 'ask' | 'failed'>('no');
@@ -81,12 +83,15 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
   useEffect(() => {
     if (lookupStatus !== 'ready') return;
     change((s) => {
-      const choices = withoutDeleted({ edition, choices: s.choices, lookup }, lookup, newest);
+      const choices = withoutDeleted({ edition, choices: s.choices, lookup, customSpells }, lookup, newest);
       return choices === s.choices ? s : { ...s, choices };
     }, 'choice');
-  }, [change, edition, lookup, lookupStatus, newest, withoutDeleted]);
+  }, [change, edition, lookup, lookupStatus, newest, withoutDeleted, customSpells]);
 
-  const ctx = useMemo<StepContext>(() => ({ edition, choices: state.choices, lookup }), [edition, state.choices, lookup]);
+  const ctx = useMemo<StepContext>(
+    () => ({ edition, choices: state.choices, lookup, customSpells }),
+    [edition, state.choices, lookup, customSpells],
+  );
   const available = useMemo(() => availableSteps(edition), [edition]);
   const steps = visibleSteps(ctx, available);
   const step = resumeStep(ctx, available, state.step);
@@ -114,7 +119,7 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
   const update: StepProps['update'] = (make, kind = 'choice') =>
     change((s) => {
       const made = make(s.choices);
-      const choices = made === s.choices ? made : reconcileChoices({ edition, choices: made, lookup });
+      const choices = made === s.choices ? made : reconcileChoices({ edition, choices: made, lookup, customSpells });
       return choices === s.choices ? s : { ...s, choices };
     }, kind);
 
@@ -173,11 +178,19 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
     setLeaving({ count: 2, sheet: id });
   };
 
+  // Read again: a ref to an option or a spell deleted meanwhile would be refused.
+  const freshContext = async (): Promise<StepContext> => {
+    const [customs, spells] = await Promise.all([listCustomOrigins(db), listSpells(db, { locale, source: 'custom' })]);
+    const known = makeLookup(lookup.catalog, customs);
+    const base: StepContext = { ...ctx, customSpells: spells };
+    return { ...base, choices: withoutDeleted(base, known), lookup: known };
+  };
+
   const saveFromForm = async (input: NewCharacterInput) => {
     if (working.current) return;
     working.current = true;
     try {
-      await save(input, deriveSpells(ctx));
+      await save(input, deriveSpells(await freshContext()));
     } catch (e) {
       // Released only on failure: after a success the screen is going away.
       working.current = false;
@@ -191,9 +204,7 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
     setBusy(true);
     setCreateFailed(false);
     try {
-      // Read again: a ref to an option deleted meanwhile would be refused.
-      const known = makeLookup(lookup.catalog, await listCustomOrigins(db));
-      const fresh: StepContext = { ...ctx, choices: withoutDeleted(ctx, known), lookup: known };
+      const fresh = await freshContext();
       const character = deriveCharacter(fresh, unit, locale);
       const result = validateDraft(character, unit);
       if (result.ok) {

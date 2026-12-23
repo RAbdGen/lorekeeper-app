@@ -8,7 +8,8 @@ import type {
   ProficiencyKind,
 } from '../../db/characters';
 import { ABILITIES, abilityModifier, type Ability, type AbilityScores } from '../../rules/abilities';
-import { CLASS_SPELLCASTING, isClassId, type ClassId } from '../../rules/classes';
+import { CLASS_SPELLCASTING, isSrdClassId, type SrdClassId } from '../../rules/classes';
+import { spellcastingOf } from '../../rules/customClasses';
 import { metersToFeet } from '../../rules/combat';
 import { fixedHitPointMax } from '../../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL, proficiencyBonus } from '../../rules/proficiency';
@@ -49,7 +50,7 @@ import { ImportError, type ImportedCharacterDraft, type ImportedSpell, type Impo
 
 export const AIDEDD_SHEET_2014_SOURCE_ID = 'aidedd-sheet-2014-pdf';
 
-const CLASS_BY_FRENCH_NAME: Record<string, ClassId> = {
+const CLASS_BY_FRENCH_NAME: Record<string, SrdClassId> = {
   barbare: 'barbarian',
   barde: 'bard',
   clerc: 'cleric',
@@ -64,10 +65,10 @@ const CLASS_BY_FRENCH_NAME: Record<string, ClassId> = {
   magicien: 'wizard',
 };
 
-export function classFromName(name: string): ClassId | null {
+export function classFromName(name: string): SrdClassId | null {
   const key = normalizeText(name);
   if (CLASS_BY_FRENCH_NAME[key]) return CLASS_BY_FRENCH_NAME[key];
-  return isClassId(key) ? key : null;
+  return isSrdClassId(key) ? key : null;
 }
 
 const ALIGNMENT_BY_FRENCH_NAME: Record<string, Alignment> = {
@@ -114,7 +115,7 @@ const ABILITY_BY_FRENCH_NAME: Record<string, Ability> = {
 };
 
 /** Classes that know a fixed list of spells; the others prepare theirs from a larger list. */
-const KNOWN_CASTERS: readonly ClassId[] = ['bard', 'sorcerer', 'warlock', 'ranger'];
+const KNOWN_CASTERS: readonly SrdClassId[] = ['bard', 'sorcerer', 'warlock', 'ranger'];
 
 const COIN_LABELS = [
   ['PC', 'cp'],
@@ -679,7 +680,7 @@ function readPage2(items: Box[]): { appearance: string; backstory: string; notes
 
 interface SpellPage {
   /** Class of the "Classe d'incantation" line, when it is one of the character's. */
-  spellClass: ClassId | null;
+  spellClass: SrdClassId | null;
   saveDc: number | null;
   attackBonus: number | null;
   /** Slots by level 1–9, as printed (0 when nothing is printed). */
@@ -693,7 +694,7 @@ function readSpellPage(items: Box[], classes: CharacterClassInput[], w: Collecto
 
   const classLabel = findLabel(items, "CLASSE D'INCANTATION");
   const classText = valueAbove(items, classLabel, 35);
-  let spellClass: ClassId | null = null;
+  let spellClass: SrdClassId | null = null;
   if (classText) {
     const id = classFromName(classText.replace(/\s*\(.*\)\s*$/, ''));
     if (id && classes.some((c) => c.classId === id)) spellClass = id;
@@ -773,7 +774,7 @@ function slotOverridesFor(
     classes.map((c) => ({ classId: c.classId, level: c.level })),
     '2014',
   );
-  const onlyPact = classes.length > 0 && classes.every((c) => CLASS_SPELLCASTING[c.classId].progression === 'pact' || CLASS_SPELLCASTING[c.classId].progression === 'none');
+  const onlyPact = classes.length > 0 && classes.every((c) => ['pact', 'none'].includes(spellcastingOf(c.classId).progression));
   if (onlyPact && computed.pact) {
     const level = printed.findIndex((n) => n > 0) + 1;
     const count = level > 0 ? printed[level - 1] : 0;

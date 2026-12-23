@@ -1,6 +1,7 @@
+import type { CustomOrigin } from '../../../db/customOrigins';
 import { getOriginCatalog, findSpecies, makeLookup } from '../../origins/catalog';
 import { chooseBackground, chooseClass, chooseSpecies, chooseSpeciesOption, emptyChoices, type GuidedChoices } from '../choices';
-import { originSkills, raceSkillSpec } from '../classData';
+import { acquiredSkills, originSkills, raceSkillSpec } from '../classData';
 import { deriveCharacter } from '../derive';
 import { DRAFT_VERSION, parseChoices, serializeChoices } from '../draftJson';
 import { rewindDraft, type GuidedDraft } from '../drafts';
@@ -40,6 +41,18 @@ describe('the skills of a 2014 race', () => {
     expect(raceSkillSpec(ctx(elf(emptyChoices()), '2024'))).toEqual({ fixed: [], pick: 0 });
   });
 
+  it('a custom background gives its skills like an SRD one', () => {
+    const own: CustomOrigin = {
+      id: 4, ref: 'custom:4', kind: 'background', classId: null, parentRef: null, edition: null, name: { fr: 'Passé', en: '' },
+      description: { fr: '', en: '' }, features: [], skills: ['arcana', 'history'], createdAt: '', updatedAt: '',
+    };
+    const choices = make((c) => chooseBackground(c, 'custom:4', 'Passé'), wizard);
+    const with4 = { ...ctx(choices), lookup: makeLookup(getOriginCatalog(), [own]) };
+    expect(acquiredSkills(with4)).toEqual([{ source: 'background', skills: ['arcana', 'history'] }]);
+    const { skills } = deriveCharacter(with4, 'ft');
+    expect([skills.arcana.rank, skills.history.rank, skills.medicine.rank]).toEqual([1, 1, 0]);
+  });
+
   it('are still the traits of the SRD 5.1 data', () => {
     for (const [id, trait] of [['elf', 'keen-senses'], ['half-orc', 'menacing'], ['half-elf', 'skill-versatility']]) {
       expect(findSpecies(getOriginCatalog(), `srd:2014:${id}`)?.traits.some((t) => t.id === trait)).toBe(true);
@@ -48,6 +61,10 @@ describe('the skills of a 2014 race', () => {
 
   it('count in the skills of the origin, and are trained on the character', () => {
     expect(originSkills(ctx(make(elf, acolyte)))).toEqual(['insight', 'religion', 'perception']);
+    expect(acquiredSkills(ctx(make(elf, acolyte)))).toEqual([
+      { source: 'background', skills: ['insight', 'religion'] },
+      { source: 'race', skills: ['perception'] },
+    ]);
     expect(trained(make(elf, acolyte, wizard))).toEqual(['insight', 'perception', 'religion']);
     expect(trained(make(halfOrc))).toEqual(['intimidation']);
     expect(trained(picks(make(halfElf, acolyte, wizard), ['stealth', 'arcana'], ['history', 'medicine']))).toEqual(

@@ -66,6 +66,31 @@ export interface PlayCatalogText {
       regained: string;
       none: string;
     };
+    /** Pin of a feature; `{{name}}`. */
+    pin: { label: string; title: string; hint: string };
+    /** Arcane and Natural Recovery. `{{budget}}`, `{{level}}`, `{{count}}`, `{{left}}`; `done`: `{{name}}`. */
+    recover: { hint: string; none: string; level: string; add: string; remove: string; confirm: string; skip: string; done: string };
+    /** Sorcery Points and slots. `{{available}}`, `{{max}}`, `{{level}}`, `{{cost}}`, `{{points}}`. */
+    convert: {
+      open: string;
+      title: string;
+      points: string;
+      createTitle: string;
+      createHint: string;
+      create: string;
+      spendTitle: string;
+      spend: string;
+      created: string;
+      converted: string;
+    };
+    /** A feature that costs points: `{{cost}}`; `used`: `{{name}}`. */
+    power: { cost: string; useOne: string; useMany: string; used: string };
+    uses: { spend: string; regain: string; label: string; spent: string; regained: string };
+    /** `{{amount}}`, `{{level}}`. */
+    xp: { label: string; title: string; hint: string; add: string; remove: string; ready: string; added: string; removed: string };
+    inspiration: { hint: string; on: string; off: string };
+    openHint: string;
+    newSession: { button: string; title: string; body: string; confirm: string };
     settingsSection: string;
     effects: string;
     effectsHint: string;
@@ -147,6 +172,55 @@ export const enPlay: PlayCatalogText = {
       regained: '{{name}}: +{{amount}}',
       none: 'Not enough left.',
     },
+    pin: { label: 'Show {{name}} on the play screen', title: 'Pinned', hint: 'The pin shows a feature on the play screen.' },
+    recover: {
+      hint: 'Choose spent slots, up to {{budget}} levels in all. You get this back on a Long Rest.',
+      none: 'No spent slot of level 5 or lower to recover.',
+      level: 'Level {{level}} · {{count}} spent',
+      add: 'One more level {{level}} slot',
+      remove: 'One less level {{level}} slot',
+      confirm: 'Recover (levels left: {{left}})',
+      skip: 'Not now',
+      done: '{{name}}: slots recovered',
+    },
+    convert: {
+      open: 'Convert points and slots',
+      title: 'Font of Magic',
+      points: 'Sorcery Points: {{available}} of {{max}} left',
+      createTitle: 'Points into a slot',
+      createHint: 'Gives back a slot you have spent.',
+      create: 'Level {{level}} slot · {{cost}} points',
+      spendTitle: 'A slot into points',
+      spend: 'Level {{level}} slot · +{{points}}',
+      created: 'Level {{level}} slot created: −{{cost}} points',
+      converted: 'Level {{level}} slot converted into points',
+    },
+    power: { cost: 'Cost: {{cost}}', useOne: 'Spend {{cost}} point', useMany: 'Spend {{cost}} points', used: '{{name}}: −{{cost}}' },
+    uses: {
+      spend: '{{name}}: spend a use',
+      regain: '{{name}}: get a use back',
+      label: '{{name}}: {{available}} of {{max}} uses left',
+      spent: '{{name}}: one use spent',
+      regained: '{{name}}: one use back',
+    },
+    xp: {
+      label: 'XP',
+      title: 'Experience Points',
+      hint: 'Opens the entry of XP',
+      add: 'Add {{amount}} XP',
+      remove: 'Take away {{amount}} XP',
+      ready: 'Enough for level {{level}}',
+      added: 'XP gained: {{amount}}',
+      removed: 'XP taken away: {{amount}}',
+    },
+    inspiration: { hint: 'Turns it on or off', on: 'Inspiration gained', off: 'Inspiration spent' },
+    openHint: 'Opens play mode',
+    newSession: {
+      button: 'New session',
+      title: 'Start a new session?',
+      body: 'Hit Points, spell slots, class resources, feature uses and Hit Dice all come back. Temporary Hit Points and death saves are cleared. Inspiration and XP stay. This cannot be undone.',
+      confirm: 'Start',
+    },
     settingsSection: 'Play mode',
     effects: 'Visual effects and vibrations',
     effectsHint: 'Blood on the edges at low Hit Points, spell animations, vibrations.',
@@ -195,7 +269,7 @@ export const frPlay: PlayCatalogText = {
     rest: 'Repos',
     shortRest: 'Repos court',
     longRest: 'Repos long',
-    restHint: 'Court : emplacements de pacte, ressources de classe qui reviennent et aptitudes de repos court. Long : PV, tous les emplacements et ressources, aptitudes et dés de vie.',
+    restHint: 'Court : emplacements de pacte, ressources de classe qui reviennent et capacités de repos court. Long : PV, tous les emplacements et ressources, capacités et dés de vie.',
     restNeedsHp: 'Il vous faut au moins 1 PV pour vous reposer.',
     undo: 'Annuler',
     ready: 'Chaque action peut être annulée ici.',
@@ -227,6 +301,55 @@ export const frPlay: PlayCatalogText = {
       spent: '{{name}} : −{{amount}}',
       regained: '{{name}} : +{{amount}}',
       none: 'Il n’en reste pas assez.',
+    },
+    pin: { label: 'Afficher {{name}} dans le mode Jeu', title: 'Épinglées', hint: 'L’épingle affiche une capacité dans le mode Jeu.' },
+    recover: {
+      hint: 'Choisissez des emplacements dépensés, {{budget}} niveaux au plus en tout. À nouveau possible après un repos long.',
+      none: 'Aucun emplacement dépensé de niveau 5 ou moins à récupérer.',
+      level: 'Niveau {{level}} · dépensés : {{count}}',
+      add: 'Un emplacement de niveau {{level}} de plus',
+      remove: 'Un emplacement de niveau {{level}} de moins',
+      confirm: 'Récupérer (niveaux restants : {{left}})',
+      skip: 'Pas maintenant',
+      done: '{{name}} : emplacements récupérés',
+    },
+    convert: {
+      open: 'Convertir points et emplacements',
+      title: 'Réserve arcanique',
+      points: 'Points de sorcellerie : {{available}} sur {{max}}',
+      createTitle: 'Des points contre un emplacement',
+      createHint: 'Vous rend un emplacement déjà dépensé.',
+      create: 'Emplacement niv. {{level}} · {{cost}} points',
+      spendTitle: 'Un emplacement contre des points',
+      spend: 'Emplacement niv. {{level}} · +{{points}}',
+      created: 'Emplacement niv. {{level}} créé : −{{cost}} points',
+      converted: 'Emplacement niv. {{level}} converti en points',
+    },
+    power: { cost: 'Coût : {{cost}}', useOne: 'Dépenser {{cost}} point', useMany: 'Dépenser {{cost}} points', used: '{{name}} : −{{cost}}' },
+    uses: {
+      spend: '{{name}} : dépenser une utilisation',
+      regain: '{{name}} : rendre une utilisation',
+      label: '{{name}} : {{available}} utilisations sur {{max}}',
+      spent: '{{name}} : une utilisation dépensée',
+      regained: '{{name}} : une utilisation rendue',
+    },
+    xp: {
+      label: 'XP',
+      title: 'Points d’expérience',
+      hint: 'Ouvre la saisie d’XP',
+      add: 'Ajouter {{amount}} XP',
+      remove: 'Retirer {{amount}} XP',
+      ready: 'Assez pour le niveau {{level}}',
+      added: 'XP gagnés : {{amount}}',
+      removed: 'XP retirés : {{amount}}',
+    },
+    inspiration: { hint: 'L’active ou la retire', on: 'Inspiration gagnée', off: 'Inspiration dépensée' },
+    openHint: 'Ouvre le mode Jeu',
+    newSession: {
+      button: 'Nouvelle session',
+      title: 'Commencer une nouvelle session ?',
+      body: 'Vous récupérez vos PV, emplacements de sort, ressources de classe, utilisations de capacités et dés de vie. Les PV temporaires et les jets contre la mort sont effacés. L’inspiration et l’XP restent. Impossible à annuler.',
+      confirm: 'Commencer',
     },
     settingsSection: 'Mode Jeu',
     effects: 'Effets visuels et vibrations',

@@ -1,6 +1,7 @@
 import {
   CHARACTERS,
   CHILD_TABLES,
+  CUSTOM_CLASSES,
   CUSTOM_ORIGINS,
   SPELLS,
   SPELL_CLASSES,
@@ -8,6 +9,7 @@ import {
   childSpec,
   isUserSlug,
   type BackupCharacter,
+  type BackupClass,
   type BackupCounts,
   type BackupData,
   type BackupOrigin,
@@ -18,6 +20,7 @@ import {
 } from '../../db/backup';
 import { latestSchemaVersion } from '../../db/migrate';
 import { customRefId, isValidOriginRef, srdOptionParent } from '../../db/originRefs';
+import { customClassNumber, isClassId } from '../../rules/classes';
 import { LOCALE_PREFERENCES, type LocalePreference } from '../../i18n/locale';
 import { PLAY_EFFECTS, type PlayEffects } from '../play/logic';
 import { GRIMOIRE_EDITIONS, type GrimoireEdition } from '../spells/edition';
@@ -92,6 +95,7 @@ export function makeBackup(
 
 export const countsOf = (data: BackupData): BackupCounts => ({
   characters: data.characters.length,
+  customClasses: data.customClasses.length,
   customOrigins: data.customOrigins.length,
   spells: data.spells.length,
 });
@@ -116,6 +120,25 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       ),
     };
   },
+  // Schema 9 adds columns with a default to three tables.
+  8: (data) => {
+    const { characters, customOrigins } = (data ?? {}) as { characters?: unknown; customOrigins?: unknown };
+    if (!Array.isArray(characters) || !Array.isArray(customOrigins)) return data;
+    const withRow = (item: { row?: object }, defaults: object) => (item?.row ? { ...item, row: { ...defaults, ...item.row } } : item);
+    return {
+      ...(data as object),
+      customOrigins: customOrigins.map((o) => withRow(o, { features: '[]', skills: '[]' })),
+      characters: characters.map((c) => {
+        const next = withRow(c, { pinned_features: '[]' }) as { children?: { character_features?: unknown } };
+        const features = next?.children?.character_features;
+        if (!Array.isArray(features)) return next;
+        const defaults = { pinned: 0, resource_id: null, resource_cost: null };
+        return { ...next, children: { ...next.children, character_features: features.map((f: object) => ({ ...defaults, ...f })) } };
+      }),
+    };
+  },
+  // Schema 10 adds the user's own classes: none before.
+  9: (data) => (typeof data === 'object' && data !== null && !Array.isArray(data) ? { customClasses: [], ...data } : data),
 };
 
 export function upgradeData(
@@ -199,8 +222,11 @@ const isFilled = (value: unknown) => typeof value === 'string' && /[^ ]/.test(va
 function cell(value: unknown, spec: ColumnSpec, path: string): Row[string] {
   if (value === null && 'nullable' in spec && spec.nullable) return null;
   switch (spec.type) {
-    case 'int':
-      return integer(value, path, spec.min, spec.max);
+    case 'int': {
+      const found = integer(value, path, spec.min, spec.max);
+      if (spec.among && !spec.among.includes(found)) throw bad(path, 'unknown value');
+      return found;
+    }
     case 'text': {
       const text = string(value, path);
       if (spec.filled && !isFilled(text)) throw bad(path, 'empty');
@@ -209,11 +235,19 @@ function cell(value: unknown, spec: ColumnSpec, path: string): Row[string] {
     case 'enum':
       if (typeof value !== 'string' || !spec.values.includes(value)) throw bad(path, 'unknown value');
       return value;
+    case 'class':
+      if (typeof value !== 'string' || !(isClassId(value) || (spec.empty && value === ''))) throw bad(path, 'unknown class');
+      return value;
     case 'time':
       return time(value, path);
     case 'ref': {
       const text = string(value, path);
       if (!isValidOriginRef(text, spec.slot)) throw bad(path, 'not a reference');
+      return text;
+    }
+    case 'json': {
+      const text = string(value, path);
+      if (!spec.check(text)) throw bad(path, 'not the expected list');
       return text;
     }
     case 'slug':
@@ -241,6 +275,15 @@ function rows(value: unknown, spec: TableSpec, path: string, read = (item: unkno
   const result = list(value, path, read);
   if (spec.key) unique(result.map(spec.key), path);
   return result;
+}
+
+function customClass(value: unknown, path: string): BackupClass {
+  const source = object(value, path);
+  const id = integer(get(source, 'id'), `${path}.id`, 1, Number.MAX_SAFE_INTEGER);
+  const r = row(get(source, 'row'), CUSTOM_CLASSES, `${path}.row`);
+  if (!isFilled(r.name_fr) && !isFilled(r.name_en)) throw bad(path, 'no name');
+  if ((r.progression === 'none') !== (r.spell_ability === null)) throw bad(path, 'an ability goes with spellcasting');
+  return { id, row: r };
 }
 
 function customOrigin(value: unknown, path: string): BackupOrigin {
@@ -288,6 +331,7 @@ function character(value: unknown, path: string): BackupCharacter {
   if (children.character_classes.reduce((sum, c) => sum + Number(c.level), 0) > 20) throw bad(path, 'level above 20');
   for (const f of children.character_features) {
     if (f.max_uses === null && (f.uses_spent !== 0 || f.recovery !== null)) throw bad(path, 'uses of a feature without uses');
+    if ((f.resource_id === null) !== (f.resource_cost === null)) throw bad(path, 'a cost goes with a resource');
   }
   for (const o of children.character_original_texts) {
     if ((o.field === 'subclass') !== (o.class_id !== '')) throw bad(path, 'a class goes with a subclass text');
@@ -295,12 +339,18 @@ function character(value: unknown, path: string): BackupCharacter {
   return { id, row: r, children };
 }
 
-/** What the foreign keys and the triggers of migration 006 would refuse. */
+/** What the foreign keys and the triggers of migrations 006 and 010 would refuse. */
 function checkReferences(data: BackupData): void {
+  unique(data.customClasses.map((c) => c.id), 'customClasses');
   unique(data.customOrigins.map((o) => o.id), 'customOrigins');
   unique(data.characters.map((c) => c.id), 'characters');
   unique(data.spells.map((s) => String(s.row.slug)), 'spells');
   const origins = new Map(data.customOrigins.map((o) => [o.id, o.row]));
+  const classIds = new Set(data.customClasses.map((c) => c.id));
+  const checkClass = (value: Row[string], path: string) => {
+    const id = customClassNumber(String(value));
+    if (id !== null && !classIds.has(id)) throw bad(path, `no class ${id} in the file`);
+  };
   const slugs = new Set(data.spells.map((s) => String(s.row.slug)));
 
   /** The option a custom ref names, null for an SRD ref or none. */
@@ -316,8 +366,14 @@ function checkReferences(data: BackupData): void {
     if (isUserSlug(name) && !slugs.has(name)) throw bad(path, 'spell not in the file');
   };
 
-  for (const { id, row: r } of data.customOrigins) option(r.parent_ref, 'species', `customOrigins ${id}`);
-  for (const s of data.spells) if (s.base !== null) checkSpell(s.base, `spell ${s.row.slug}`);
+  for (const { id, row: r } of data.customOrigins) {
+    option(r.parent_ref, 'species', `customOrigins ${id}`);
+    checkClass(r.class_id, `customOrigins ${id}`);
+  }
+  for (const s of data.spells) {
+    if (s.base !== null) checkSpell(s.base, `spell ${s.row.slug}`);
+    for (const c of s.classes) checkClass(c.class, `spell ${s.row.slug}`);
+  }
   for (const { id, row: r, children } of data.characters) {
     const path = `character ${id}`;
     option(r.species_ref, 'species', path);
@@ -328,10 +384,14 @@ function checkReferences(data: BackupData): void {
       if (parent !== r.species_ref) throw bad(path, 'option of another species');
     }
     for (const c of children.character_classes) {
+      checkClass(c.class, path);
       const subclass = option(c.subclass_ref, 'subclass', path);
       if (subclass && subclass.class_id !== c.class) throw bad(path, 'subclass of another class');
     }
-    for (const s of children.character_spells) checkSpell(String(s.spell), path);
+    for (const s of children.character_spells) {
+      checkSpell(String(s.spell), path);
+      checkClass(s.source_class, path);
+    }
   }
 }
 
@@ -385,6 +445,7 @@ export function parseBackup(text: string): Backup {
 
   const raw = object(upgradeData(get(source, 'data'), schemaVersion), 'data');
   const data: BackupData = {
+    customClasses: list(get(raw, 'customClasses'), 'customClasses', customClass),
     customOrigins: list(get(raw, 'customOrigins'), 'customOrigins', customOrigin),
     spells: list(get(raw, 'spells'), 'spells', spell),
     characters: list(get(raw, 'characters'), 'characters', character),
@@ -393,8 +454,10 @@ export function parseBackup(text: string): Backup {
 
   const announced = object(get(source, 'counts'), 'counts');
   const counts = countsOf(data);
-  for (const key of ['characters', 'customOrigins', 'spells'] as const) {
-    if (get(announced, key) !== counts[key]) throw bad(`counts.${key}`, 'does not match the content');
+  for (const key of ['characters', 'customClasses', 'customOrigins', 'spells'] as const) {
+    // A file older than schema 10 does not count the classes it cannot have.
+    const expected = key === 'customClasses' && schemaVersion < 10 ? 0 : get(announced, key);
+    if (expected !== counts[key]) throw bad(`counts.${key}`, 'does not match the content');
   }
   return {
     format: BACKUP_FORMAT,

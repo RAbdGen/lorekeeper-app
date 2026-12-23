@@ -132,7 +132,7 @@ describe('validateDraft', () => {
       coins: { gp: 15, cp: 0 },
     });
     expect(result.patch.features).toEqual([
-      { id: undefined, name: 'Channel Divinity', description: '', source: 'class', maxUses: 2, recovery: 'short_rest' },
+      { id: undefined, name: 'Channel Divinity', description: '', source: 'class', maxUses: 2, recovery: 'short_rest', cost: null },
     ]);
     expect(result.patch.attacks?.[0]).toMatchObject({ name: 'Mace', attackBonus: 4 });
     expect(result.patch.slotOverrides?.slots.slice(0, 2)).toEqual([4, null]);

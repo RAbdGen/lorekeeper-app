@@ -20,6 +20,7 @@ import {
 } from '@/features/characters';
 import { resolveSubclass } from '@/features/origins';
 import { useClassIds } from '@/hooks/useClassIds';
+import { useClassName } from '@/hooks/useClassName';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
 import { MAX_CHARACTER_LEVEL, type ClassId } from '@/rules';
@@ -31,6 +32,7 @@ import type { SectionProps } from './types';
 
 export function ClassesSection({ draft, update, errorText, lookup, request }: SectionProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const router = useRouter();
   const [pickerFor, setPickerFor] = useState<string | null>(null);
@@ -53,8 +55,8 @@ export function ClassesSection({ draft, update, errorText, lookup, request }: Se
   };
   const classIds = useClassIds();
   const classOptions = useMemo<SheetOption<ClassId>[]>(
-    () => classIds.map((value) => ({ value, label: t(`class.${value}`) })),
-    [t, classIds],
+    () => classIds.map((value) => ({ value, label: classLabel(value) })),
+    [classLabel, classIds],
   );
   const patchClass = (key: string, change: Partial<CharacterDraft['classes'][number]>) =>
     update((d) => ({ ...d, classes: d.classes.map((c) => (c.key === key ? { ...c, ...change } : c)) }));
@@ -77,10 +79,10 @@ export function ClassesSection({ draft, update, errorText, lookup, request }: Se
           <View style={styles.itemHead}>
             <Chip
               dropdown
-              label={c.classId ? t(`class.${c.classId}`) : t('characterForm.chooseClass')}
+              label={c.classId ? classLabel(c.classId) : t('characterForm.chooseClass')}
               selected={c.classId !== null}
               onPress={() => setPickerFor(c.key)}
-              accessibilityLabel={`${t('characterForm.classLabel')}: ${c.classId ? t(`class.${c.classId}`) : t('characterForm.chooseClass')}`}
+              accessibilityLabel={`${t('characterForm.classLabel')}: ${c.classId ? classLabel(c.classId) : t('characterForm.chooseClass')}`}
             />
             <View style={styles.flex} />
             {draft.classes.length > 1 ? (
@@ -112,7 +114,7 @@ export function ClassesSection({ draft, update, errorText, lookup, request }: Se
             value={c.level}
             onChange={(level) => patchClass(c.key, { level })}
             onStep={(delta) => step(c.key, delta)}
-            label={c.classId ? t(`class.${c.classId}`) : t('characterForm.classLabel')}
+            label={c.classId ? classLabel(c.classId) : t('characterForm.classLabel')}
           />
           {errorText(`classes.${i}.level`) ? (
             <Text variant="caption" color="danger">

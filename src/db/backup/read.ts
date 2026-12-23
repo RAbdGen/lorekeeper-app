@@ -2,6 +2,7 @@ import type { SqlDatabase, SqlValue } from '../types';
 import {
   CHARACTERS,
   CHILD_TABLES,
+  CUSTOM_CLASSES,
   CUSTOM_ORIGINS,
   SPELLS,
   SPELL_CLASSES,
@@ -39,6 +40,10 @@ function groupBy(rows: Row[], column: string): Map<SqlValue, Row[]> {
 
 /** Everything the user owns in the database. No transaction, so it can run inside one. */
 export async function readBackupData(db: SqlDatabase): Promise<BackupData> {
+  const customClasses = await db.getAllAsync<Row>(
+    `SELECT id, ${columnList(CUSTOM_CLASSES)} FROM custom_classes ORDER BY ${CUSTOM_CLASSES.orderBy}`,
+    [],
+  );
   const origins = await db.getAllAsync<Row>(
     `SELECT id, ${columnList(CUSTOM_ORIGINS)} FROM custom_origins ORDER BY ${CUSTOM_ORIGINS.orderBy}`,
     [],
@@ -77,6 +82,7 @@ export async function readBackupData(db: SqlDatabase): Promise<BackupData> {
   }
 
   return {
+    customClasses: customClasses.map((row) => ({ id: Number(row.id), row: pick(row, CUSTOM_CLASSES) })),
     customOrigins: origins.map((row) => ({ id: Number(row.id), row: pick(row, CUSTOM_ORIGINS) })),
     spells: spells.map((row) => ({
       row: pick(row, SPELLS),
@@ -108,6 +114,7 @@ export async function readSrdSlugs(db: SqlDatabase): Promise<Set<string>> {
 
 export interface BackupCounts {
   characters: number;
+  customClasses: number;
   customOrigins: number;
   spells: number;
 }
@@ -116,9 +123,15 @@ export interface BackupCounts {
 export async function countUserData(db: SqlDatabase): Promise<BackupCounts> {
   const row = await db.getFirstAsync<BackupCounts>(
     `SELECT (SELECT COUNT(*) FROM characters) AS characters,
+            (SELECT COUNT(*) FROM custom_classes) AS customClasses,
             (SELECT COUNT(*) FROM custom_origins) AS customOrigins,
             (SELECT COUNT(*) FROM spells WHERE source <> 'srd') AS spells`,
     [],
   );
-  return { characters: row?.characters ?? 0, customOrigins: row?.customOrigins ?? 0, spells: row?.spells ?? 0 };
+  return {
+    characters: row?.characters ?? 0,
+    customClasses: row?.customClasses ?? 0,
+    customOrigins: row?.customOrigins ?? 0,
+    spells: row?.spells ?? 0,
+  };
 }

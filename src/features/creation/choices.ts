@@ -1,7 +1,7 @@
 import type { Alignment } from '../../db/characters';
 import type { Ability } from '../../rules/abilities';
 import { emptyScores, startScores, type AbilityMethod, type Scores } from '../../rules/abilityGeneration';
-import type { ClassId } from '../../rules/classes';
+import type { SrdClassId } from '../../rules/classes';
 import type { SkillId } from '../../rules/skills';
 import { newKey } from '../characters/form';
 import { emptyEquipmentChoice, type EquipmentChoice, type PackageId } from './startingEquipment';
@@ -66,7 +66,7 @@ export interface BoostChoice {
 export interface GuidedClass {
   /** Stable React key. Not stored: a draft read again gets new ones (see `newKey`). */
   key: string;
-  classId: ClassId | null;
+  classId: SrdClassId | null;
   level: number;
   subclass: OriginChoice | null;
 }
@@ -136,7 +136,7 @@ export function chooseBackground(c: GuidedChoices, ref: string, label: string): 
  * Another class forgets everything that came from the first one (skills, options, subclass, spells, equipment package); the
  * level, the abilities and the origin stay. The same class again changes nothing.
  */
-export function chooseClass(c: GuidedChoices, classId: ClassId): GuidedChoices {
+export function chooseClass(c: GuidedChoices, classId: SrdClassId): GuidedChoices {
   const [first, ...rest] = c.classes;
   if (first.classId === classId) return c;
   return { ...c, classes: [{ ...first, classId, subclass: null }, ...rest], classSkills: [], classOptions: {}, cantrips: [], spells: [], equipment: { ...c.equipment, class: null } };

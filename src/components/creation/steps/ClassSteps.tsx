@@ -9,6 +9,7 @@ import { useClassCardLine } from '@/components/wiki';
 import { indexKey } from '@/data/officialIndex';
 import {
   GUIDED_MAX_LEVEL,
+  acquiredSkills,
   backgroundSkills,
   originSkills,
   raceSkillSpec,
@@ -25,8 +26,8 @@ import { localized, subclassEntries } from '@/features/origins';
 import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
-import { SKILL_IDS } from '@/rules';
-import { spacing } from '@/theme';
+import { SKILL_IDS, isSrdClassId } from '@/rules';
+import { colors, radii, spacing } from '@/theme';
 import { OriginChoices } from './OriginChoices';
 import { Heading, Intro } from './parts';
 import type { StepProps } from './types';
@@ -40,7 +41,8 @@ export function ClassStep({ ctx, update }: StepProps) {
   const cardLine = useClassCardLine();
   const chosen = primaryClass(ctx.choices);
   const level = ctx.choices.classes[0].level;
-  const ordered = useClassIds();
+  // The steps rely on the data of the SRD classes: the user's own are for the free form.
+  const ordered = useClassIds().filter(isSrdClassId);
   const levels = Array.from({ length: GUIDED_MAX_LEVEL }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
   // 2014: level 1, and the wiki and the digests are the 2024 ones (there is no 2014 class text in the data).
   const is2014 = ctx.edition === '2014';
@@ -122,6 +124,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
   if (!chosen) return null;
   const skills = classSkillChoice(ctx.edition, chosen.classId);
   const { classSkills, classOptions, raceSkills } = ctx.choices;
+  const acquired = acquiredSkills(ctx);
   const granted = originSkills(ctx);
   const race = raceSkillSpec(ctx);
   // The skills of the race are asked here too (2014 Half-Elf), from all skills but those the background or the class already have.
@@ -132,6 +135,16 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
   return (
     <>
       <Intro text={t('creation.guide.classChoices.intro')} />
+      {acquired.length > 0 ? (
+        <View style={styles.acquired}>
+          <Heading>{t('creation.guide.classChoices.acquiredTitle')}</Heading>
+          {acquired.map(({ source, skills }) => (
+            <Text key={source} variant="body">
+              {t(`creation.guide.classChoices.acquired.${source}`, { list: skills.map((s) => t(`skill.${s}`)).join(', ') })}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {race.pick > 0 ? (
         <>
           <Heading>{t('creation.guide.classChoices.raceSkillsTitle')}</Heading>
@@ -164,11 +177,6 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
           />
         ))}
       </View>
-      {granted.some((s) => skills.from.includes(s)) ? (
-        <Text variant="caption" color="textMuted">
-          {t('creation.guide.classChoices.fromBackground', { list: granted.filter((s) => skills.from.includes(s)).map((s) => t(`skill.${s}`)).join(', ') })}
-        </Text>
-      ) : null}
       {specs.map((spec) => {
         const picked = classOptions[spec.id] ?? [];
         return (
@@ -237,5 +245,13 @@ export function SubclassStep({ ctx, update, optionsFailed, retryOptions }: StepP
 const styles = StyleSheet.create({
   list: { gap: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  acquired: {
+    gap: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSubtle,
+  },
   link: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
 });

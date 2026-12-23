@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BottomSheet, Button, PressableScale, Text } from '@/components/ui';
 import type { CharacterSpell, SpellSlotState } from '@/db';
-import { castModes, typeDigit, type CastMode } from '@/features/play';
+import { castModes, typeDigit, typeXpDigit, type CastMode } from '@/features/play';
 import { useT } from '@/i18n';
 import { colors, radii, spacing } from '@/theme';
 
@@ -23,8 +23,41 @@ interface AmountSheetProps {
   onConfirm: (amount: number, critical: boolean) => void;
 }
 
+/** The amount and the digits to type it. `long`: six digits (XP) instead of three. */
+export function Keypad({ amount, onChange, max = Infinity, long = false }: { amount: number; onChange: (change: (amount: number) => number) => void; max?: number; long?: boolean }) {
+  const { t } = useT();
+  const type = long ? typeXpDigit : typeDigit;
+  const key = (label: string, onPress: () => void, a11y = label) => (
+    <PressableScale key={label} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={styles.key}>
+      <Text variant="title">{label}</Text>
+    </PressableScale>
+  );
+  const digit = (d: number) => key(String(d), () => onChange((a) => Math.min(type(a, d), max)));
+  return (
+    <>
+      <Text variant="display" style={styles.amount} accessibilityLiveRegion="polite">
+        {amount}
+      </Text>
+      {[
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9],
+      ].map((row) => (
+        <View key={row[0]} style={styles.row}>
+          {row.map(digit)}
+        </View>
+      ))}
+      <View style={styles.row}>
+        {key('C', () => onChange(() => 0), t('play.clear'))}
+        {digit(0)}
+        {key('⌫', () => onChange((a) => Math.floor(a / 10)), t('play.backspace'))}
+      </View>
+    </>
+  );
+}
+
 /** Keypad for an exact amount. Mounted only while open, so it starts from zero each time. */
-export function AmountSheet({ kind, title, max = Infinity, canBeCritical, onClose, onConfirm }: AmountSheetProps) {
+export function AmountSheet({ kind, title, max, canBeCritical, onClose, onConfirm }: AmountSheetProps) {
   const { t } = useT();
   const [amount, setAmount] = useState(0);
   const sent = useRef(false);
@@ -33,37 +66,15 @@ export function AmountSheet({ kind, title, max = Infinity, canBeCritical, onClos
     sent.current = true;
     onConfirm(amount, critical);
   };
-  const key = (label: string, onPress: () => void, a11y = label) => (
-    <PressableScale key={label} onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={styles.key}>
-      <Text variant="title">{label}</Text>
-    </PressableScale>
-  );
-  const digit = (d: number) => key(String(d), () => setAmount((a) => Math.min(typeDigit(a, d), max)));
   return (
     <BottomSheet visible title={title ?? t(`play.amountTitle.${kind}`)} closeLabel={t('grimoire.close')} onClose={onClose}>
       <ScrollView contentContainerStyle={styles.sheet}>
-        <Text variant="display" style={styles.amount} accessibilityLiveRegion="polite">
-          {amount}
-        </Text>
         {kind === 'temp' ? (
           <Text variant="small" color="textMuted" style={styles.centered}>
             {t('play.tempHint')}
           </Text>
         ) : null}
-        {[
-          [1, 2, 3],
-          [4, 5, 6],
-          [7, 8, 9],
-        ].map((row) => (
-          <View key={row[0]} style={styles.row}>
-            {row.map(digit)}
-          </View>
-        ))}
-        <View style={styles.row}>
-          {key('C', () => setAmount(0), t('play.clear'))}
-          {digit(0)}
-          {key('⌫', () => setAmount((a) => Math.floor(a / 10)), t('play.backspace'))}
-        </View>
+        <Keypad amount={amount} onChange={setAmount} max={max} />
         <Button
           label={t(`play.confirm.${kind}`, { amount })}
           variant={kind === 'damage' ? 'danger' : 'primary'}

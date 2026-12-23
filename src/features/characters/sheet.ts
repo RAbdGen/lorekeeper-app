@@ -1,6 +1,7 @@
 import type { Character } from '../../db/characters';
 import { ABILITIES, abilityModifier, type Ability } from '../../rules/abilities';
-import { CLASS_SPELLCASTING, type ClassId } from '../../rules/classes';
+import type { ClassId } from '../../rules/classes';
+import { spellcastingOf } from '../../rules/customClasses';
 import { armorClass, initiativeBonus } from '../../rules/combat';
 import { hitDicePools, type HitDicePool } from '../../rules/hitPoints';
 import { MIN_CHARACTER_LEVEL, nextLevelXp, proficiencyBonus } from '../../rules/proficiency';
@@ -83,7 +84,7 @@ export function sheetNumbers(character: Character): SheetNumbers {
 
   const spellcasting: SpellcastingLine[] = [];
   for (const c of character.classes) {
-    const ability = CLASS_SPELLCASTING[c.classId].ability;
+    const ability = spellcastingOf(c.classId).ability;
     if (!ability) continue;
     const mod = abilityModifier(scores[ability]);
     spellcasting.push({

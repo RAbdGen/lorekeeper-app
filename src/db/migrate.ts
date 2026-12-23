@@ -1,3 +1,4 @@
+import { loadCustomClasses } from './customClasses';
 import { DataError } from './errors';
 import { MIGRATIONS, type Migration } from './migrations';
 import { seedEmbeddedSrdSpells } from './seedSrdSpells';
@@ -19,7 +20,9 @@ import { transaction, type SqlDatabase } from './types';
  *   and `custom_origins` carry triggers that read each other (origin refs): save every trigger whose
  *   `sqlite_schema.sql` names the rebuilt table, drop them first, recreate them last (see the rebuild
  *   test in `__tests__/migrate.test.ts`). Rebuilding `custom_origins` must also carry its `sqlite_sequence`
- *   value over (AUTOINCREMENT): copying the rows only restores the highest id still present.
+ *   value over (AUTOINCREMENT): copying the rows only restores the highest id still present (done by migration 010).
+ *   Since v10 the same goes for `custom_classes`, read by triggers of `character_classes`, `character_spells`,
+ *   `spell_classes` and `custom_origins`.
  *
  * Each migration and its `user_version` bump run in one transaction, so a
  * failing migration leaves the database exactly as it was.
@@ -91,8 +94,9 @@ export async function migrateDatabase(
   return current;
 }
 
-/** `onInit` callback for `<SQLiteProvider>`: migrations, then the embedded SRD spells, 2024 and 2014 (each once per data version). */
+/** `onInit` callback for `<SQLiteProvider>`: migrations, the user's classes in memory, then the embedded SRD spells, 2024 and 2014 (each once per data version). */
 export async function initDatabase(db: SqlDatabase): Promise<void> {
   await migrateDatabase(db);
+  await loadCustomClasses(db);
   await seedEmbeddedSrdSpells(db);
 }

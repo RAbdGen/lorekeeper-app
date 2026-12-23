@@ -1,5 +1,5 @@
 import type { ClassColumn, OptionKind } from '../../../src/data/classes.ts';
-import type { ClassId } from '../../../src/rules/classes.ts';
+import type { SrdClassId } from '../../../src/rules/classes.ts';
 
 /**
  * Names that tie the English and French PDFs together, for the classes and
@@ -9,7 +9,7 @@ import type { ClassId } from '../../../src/rules/classes.ts';
  */
 
 export interface ClassName {
-  id: ClassId;
+  id: SrdClassId;
   en: string;
   fr: string;
   /** French name with its article, as in "Aptitudes du Barbare". */
@@ -40,7 +40,7 @@ export const COMMON_FEATURES: [string, string][] = [
 ];
 
 /** English feature name -> French one, per class, in the order of the English text. A name may come twice. */
-export const FEATURES: Record<ClassId, [string, string][]> = {
+export const FEATURES: Record<SrdClassId, [string, string][]> = {
   barbarian: [
     ['Rage', 'Rage'],
     ['Unarmored Defense', 'Défense sans armure'],
@@ -209,12 +209,12 @@ export const FEATURES: Record<ClassId, [string, string][]> = {
  * Names that the features table and the text of the same PDF do not print alike (errors of the source). The text wins.
  * Table name -> heading.
  */
-export const TABLE_ALIASES: { lang: 'en' | 'fr'; classId: ClassId; level: number; table: string; heading: string }[] = [
+export const TABLE_ALIASES: { lang: 'en' | 'fr'; classId: SrdClassId; level: number; table: string; heading: string }[] = [
   { lang: 'fr', classId: 'barbarian', level: 7, table: 'Bond agressif', heading: 'Bond instinctif' },
 ];
 
 /** Columns of the features table that are the class's own, left to right (cantrips, prepared spells and slots come after). */
-export const COLUMNS: Record<ClassId, { id: string; en: string; fr: string; kind: ClassColumn['kind'] }[]> = {
+export const COLUMNS: Record<SrdClassId, { id: string; en: string; fr: string; kind: ClassColumn['kind'] }[]> = {
   barbarian: [
     { id: 'rages', en: 'Rages', fr: 'Rages', kind: 'count' },
     { id: 'rage-damage', en: 'Rage Damage', fr: 'Dégâts de Rage', kind: 'bonus' },
@@ -268,7 +268,7 @@ export const FEATURE_OPTIONS: Record<string, { kind: OptionKind; list: [string, 
 };
 
 /** Sections of options after the features. */
-export const OPTION_LISTS: { classId: ClassId; featureId: string; en: string; fr: string; options: [string, string][] }[] = [
+export const OPTION_LISTS: { classId: SrdClassId; featureId: string; en: string; fr: string; options: [string, string][] }[] = [
   {
     classId: 'sorcerer',
     featureId: 'metamagic',
@@ -326,7 +326,7 @@ export const OPTION_LISTS: { classId: ClassId; featureId: string; en: string; fr
 ];
 
 /** Sidebars of the chapter. Their title is printed in small caps the PDF gives garbled: only its letters are compared. */
-export const SIDEBARS: { classId: ClassId; en: string; fr: string }[] = [
+export const SIDEBARS: { classId: SrdClassId; en: string; fr: string }[] = [
   { classId: 'paladin', en: 'Breaking Your Oath', fr: 'Rompre votre serment' },
   { classId: 'wizard', en: 'Expanding and Replacing a Spellbook', fr: 'Étoffer et remplacer son grimoire' },
 ];
@@ -419,7 +419,7 @@ export const FEAT_CATEGORIES = {
  * Spells whose description names the class although the spell list of the class lacks them, in both PDFs (an error of
  * the source: `srd-spells.json` follows the descriptions). Reported, not corrected.
  */
-export const MISSING_FROM_SPELL_LIST: { en: string; classes: ClassId[] }[] = [
+export const MISSING_FROM_SPELL_LIST: { en: string; classes: SrdClassId[] }[] = [
   { en: 'Mind Spike', classes: ['sorcerer'] },
   { en: 'Phantasmal Force', classes: ['bard', 'sorcerer', 'wizard'] },
 ];

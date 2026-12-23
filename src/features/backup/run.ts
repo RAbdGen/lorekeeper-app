@@ -64,7 +64,7 @@ export async function replaceAll(
   const { counts } = before;
   if (!verified) throw new BackupError('rescueFailed', 'The safety copy would be refused');
   // Nothing to lose: an empty copy would only push a useful one out.
-  if (counts.characters + counts.customOrigins + counts.spells > 0) {
+  if (counts.characters + counts.customClasses + counts.customOrigins + counts.spells > 0) {
     try {
       name = await rescues.write(text, meta.now);
     } catch (e) {

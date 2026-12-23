@@ -2,15 +2,16 @@ import { View } from 'react-native';
 
 import { Text, TextField } from '@/components/ui';
 import { parseInteger } from '@/features/characters';
+import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
 import {
-  CLASS_SPELLCASTING,
   MAX_CHARACTER_LEVEL,
   abilityModifier,
   effectiveSpellSlots,
   formatModifier,
   spellAttackBonus,
   spellSaveDc,
+  spellcastingOf,
 } from '@/rules';
 
 import { Row, Hint } from './parts';
@@ -19,6 +20,7 @@ import type { SectionProps } from './types';
 
 export function SpellcastingSection({ draft, update, errorText, derived }: SectionProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const validClasses = draft.classes.flatMap((c) => {
     const level = parseInteger(c.level);
     return c.classId && level >= 1 && level <= MAX_CHARACTER_LEVEL ? [{ classId: c.classId, level }] : [];
@@ -31,7 +33,7 @@ export function SpellcastingSection({ draft, update, errorText, derived }: Secti
       {derived.casters.length === 0 ? <Hint>{t('characterForm.noSpellcasting')}</Hint> : null}
       {draft.classes.map((c, i) => {
         if (!c.classId) return null;
-        const ability = CLASS_SPELLCASTING[c.classId].ability;
+        const ability = spellcastingOf(c.classId).ability;
         if (!ability) return null;
         const mod = abilityModifier(derived.scores[ability]);
         const patch = (change: Partial<typeof c>) =>
@@ -39,7 +41,7 @@ export function SpellcastingSection({ draft, update, errorText, derived }: Secti
         return (
           <View key={c.key} style={styles.itemCard}>
             <Text variant="bodyStrong">
-              {`${t('characterForm.spellcastingFor', { class: t(`class.${c.classId}`) })} · ${t(`ability.${ability}.abbr`)}`}
+              {`${t('characterForm.spellcastingFor', { class: classLabel(c.classId) })} · ${t(`ability.${ability}.abbr`)}`}
             </Text>
             <Row>
               <TextField

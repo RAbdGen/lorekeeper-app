@@ -1,12 +1,13 @@
 import type { SpellRuleset } from '../../db/characters';
 import type { CharacterSpell, CharacterSpellStatus } from '../../db/characterSpells';
-import { CLASS_SPELLCASTING, type ClassId } from '../../rules/classes';
+import type { ClassId } from '../../rules/classes';
+import { spellcastingOf } from '../../rules/customClasses';
 import type { SpellEntry } from '../spells/entries';
 import type { EditionBadgeMode } from '../spells/edition';
 
 /** The character's classes that cast spells (Spellcasting or Pact Magic), in sheet order. */
 export function castingClasses(classIds: readonly ClassId[]): ClassId[] {
-  return classIds.filter((id) => CLASS_SPELLCASTING[id].progression !== 'none');
+  return classIds.filter((id) => spellcastingOf(id).progression !== 'none');
 }
 
 /** Spells of at least one of `classIds`. An empty list keeps every spell. */

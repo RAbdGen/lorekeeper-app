@@ -5,13 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { editionParam, intParam, stringParam, usePickFlow } from '@/components/origins';
+import { CustomFeatureFields, editionParam, intParam, stringParam, usePickFlow } from '@/components/origins';
+import { Chip } from '@/components/spells';
 import { BottomSheet, Button, Segmented, Text, TextField } from '@/components/ui';
 import {
   CUSTOM_ORIGIN_KINDS,
   customOriginName,
   getCustomOrigin,
   getCustomOriginUsage,
+  type CustomFeature,
   type CustomOrigin,
   type CustomOriginKind,
   type CustomOriginUsage,
@@ -19,11 +21,12 @@ import {
   type OriginEdition,
 } from '@/db';
 import { createOrigin, deleteOrigin, findCustom, findSpecies, localized, updateOrigin, type PickResult } from '@/features/origins';
+import { useClassName } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
-import { isClassId, type ClassId } from '@/rules';
+import { SKILL_IDS, isClassId, type ClassId, type SkillId } from '@/rules';
 import { colors, screenGutter, spacing } from '@/theme';
 
 type EditionChoice = OriginEdition | 'both';
@@ -32,6 +35,8 @@ interface Draft {
   name: Record<Locale, string>;
   description: Record<Locale, string>;
   edition: EditionChoice;
+  features: CustomFeature[];
+  skills: SkillId[];
 }
 
 const isKind = (value: string | undefined): value is CustomOriginKind =>
@@ -89,11 +94,15 @@ export default function CustomOriginScreen() {
         name: { ...existing.name },
         description: { ...existing.description },
         edition: existing.edition ?? 'both',
+        features: existing.features,
+        skills: existing.skills,
       }
     : {
         name: { fr: locale === 'fr' ? prefill : '', en: locale === 'en' ? prefill : '' },
         description: { fr: '', en: '' },
         edition: editionParam(params.edition) ?? 'both',
+        features: [],
+        skills: [],
       };
 
   return (
@@ -134,6 +143,7 @@ interface FormProps {
 
 function CustomOriginForm({ kind, existing, classId, parentRef, initial, requestId, depth }: FormProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -145,6 +155,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
   const { leave } = useScreenExit();
   const [draft, setDraft] = useState<Draft>(initial);
   const [nameError, setNameError] = useState(false);
+  const [featureErrors, setFeatureErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const savingRef = useRef(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -158,7 +169,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
   // "Wizard subclass", "Lineage: Elf", or the kind.
   const context =
     kind === 'subclass' && classId
-      ? t('origins.customForm.subclassOf', { class: t(`class.${classId}`) })
+      ? t('origins.customForm.subclassOf', { class: classLabel(classId) })
       : kind === 'species_option'
         ? t('origins.customForm.optionOf', {
             kind: parentKind ? t(`origins.optionKind.${parentKind}`) : t('origins.customForm.kind.species_option'),
@@ -173,10 +184,14 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
   const setDescription = (l: Locale, value: string) => setDraft((d) => ({ ...d, description: { ...d.description, [l]: value } }));
 
   const save = async () => {
-    if (draft.name.fr.trim() === '' && draft.name.en.trim() === '') {
-      setNameError(true);
-      return;
-    }
+    // A feature left completely empty is dropped, a started one needs a name.
+    const texts = (f: CustomFeature) => [f.name.fr, f.name.en, f.description.fr, f.description.en].map((s) => s.trim());
+    const features = draft.features.filter((f) => texts(f).some((s) => s !== ''));
+    const nameless = features.some((f) => f.name.fr.trim() === '' && f.name.en.trim() === '');
+    const noName = draft.name.fr.trim() === '' && draft.name.en.trim() === '';
+    setNameError(noName);
+    setFeatureErrors(nameless);
+    if (noName || nameless) return;
     // Set synchronously: `busy` only changes on the next render, after a quick second tap.
     if (savingRef.current) return;
     savingRef.current = true;
@@ -185,7 +200,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
     const edition = kind === 'species_option' || draft.edition === 'both' ? null : draft.edition;
     try {
       if (existing) {
-        await updateOrigin(db, existing.id, { name: draft.name, description: draft.description, edition });
+        await updateOrigin(db, existing.id, { name: draft.name, description: draft.description, edition, features, skills: draft.skills });
         leave();
         return;
       }
@@ -196,6 +211,8 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
         edition,
         name: draft.name,
         description: draft.description,
+        features,
+        skills: draft.skills,
       });
       // If the user went back during the save, nothing moves: the option exists (the lists were told, see
       // `createOrigin`) but is not chosen. If nobody waits for the answer any more, only this screen closes.
@@ -254,6 +271,35 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
           <Text variant="caption" color="textFaint">
             {t('origins.customForm.descriptionHint')}
           </Text>
+          {kind === 'background' ? (
+            <View style={styles.field}>
+              <Text variant="label" color="textMuted">
+                {t('origins.customForm.skills')}
+              </Text>
+              <View style={styles.chips}>
+                {[...SKILL_IDS].sort((a, b) => t(`skill.${a}`).localeCompare(t(`skill.${b}`), locale)).map((skill) => {
+                  const selected = draft.skills.includes(skill);
+                  return (
+                    <Chip
+                      key={skill}
+                      label={t(`skill.${skill}`)}
+                      selected={selected}
+                      onPress={() => setDraft((d) => ({ ...d, skills: selected ? d.skills.filter((s) => s !== skill) : [...d.skills, skill] }))}
+                    />
+                  );
+                })}
+              </View>
+              <Text variant="caption" color="textFaint">
+                {t('origins.customForm.skillsHint')}
+              </Text>
+            </View>
+          ) : (
+            <CustomFeatureFields
+              features={draft.features}
+              showErrors={featureErrors}
+              onChange={(change) => setDraft((d) => ({ ...d, features: change(d.features) }))}
+            />
+          )}
           {kind !== 'species_option' ? (
             <View style={styles.field}>
               <Text variant="label" color="textMuted">
@@ -441,6 +487,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: screenGutter, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
   flex: { flex: 1 },
   field: { gap: spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   deleteLine: { flexDirection: 'row', marginTop: spacing.lg },
   footer: {
     gap: spacing.sm,

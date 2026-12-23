@@ -17,6 +17,7 @@ import { customRefId } from '../../db/originRefs';
 import type { OriginLookup } from '../origins/catalog';
 import { backgroundChoiceKeys, speciesChoiceKeys, subclassChoiceKeys, textIsOneOf } from '../origins/match';
 import { ABILITIES, MAX_ABILITY_SCORE, MIN_ABILITY_SCORE, abilityModifier, type Ability } from '../../rules/abilities';
+import type { ResourceId } from '../../rules/classResources';
 import type { ClassId } from '../../rules/classes';
 import { feetToMeters, metersToFeet } from '../../rules/combat';
 import { fixedHitPointMax } from '../../rules/hitPoints';
@@ -58,6 +59,8 @@ export interface FeatureDraft {
   source: FeatureSource;
   maxUses: string;
   recovery: FeatureRecovery | null;
+  /** Points of a class resource it spends; `amount` as typed. */
+  cost: { resource: ResourceId; amount: string } | null;
 }
 
 export interface AttackDraft {
@@ -142,7 +145,7 @@ export function emptyClassDraft(classId: ClassId | null = null): ClassDraft {
 }
 
 export function emptyFeatureDraft(): FeatureDraft {
-  return { key: newKey('feature'), name: '', description: '', source: 'class', maxUses: '', recovery: null };
+  return { key: newKey('feature'), name: '', description: '', source: 'class', maxUses: '', recovery: null, cost: null };
 }
 
 export function emptyAttackDraft(): AttackDraft {
@@ -429,6 +432,7 @@ export function draftFromCharacter(c: Character, unit: SpeedUnit): CharacterDraf
       source: f.source,
       maxUses: text(f.maxUses),
       recovery: f.recovery,
+      cost: f.cost && { resource: f.cost.resource, amount: String(f.cost.amount) },
     })),
     attacks: c.attacks.map((a) => ({
       key: newKey('attack'),
@@ -626,6 +630,7 @@ export function validateDraft(draft: CharacterDraft, unit: SpeedUnit): DraftResu
         source: f.source,
         maxUses,
         recovery: maxUses === null ? null : f.recovery,
+        cost: f.cost && { resource: f.cost.resource, amount: v.int(`features.${i}.cost`, f.cost.amount, 1, 99, true) },
       },
     ];
   });

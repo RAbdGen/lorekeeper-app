@@ -1,3 +1,4 @@
+import { SLUG_PREFIXES } from '../../db/spells';
 import type { GuidedChoices } from './choices';
 import {
   LANGUAGE_PICKS,
@@ -33,7 +34,7 @@ export function reconcileChoices(ctx: StepContext): GuidedChoices {
   const chosen = primaryClass(choices);
   const next: GuidedChoices = { ...choices };
 
-  // 2014: level 1 only (no 2014 class tables in the data).
+  // 2014: level 1 only, the steps above it are not written yet.
   const top = maxGuidedLevel(edition);
   if (choices.classes[0].level > top) next.classes = choices.classes.map((row, i) => (i === 0 ? { ...row, level: top } : row));
   // Before the spells: their number follows the ability scores, racial increases included.
@@ -63,7 +64,12 @@ export function reconcileChoices(ctx: StepContext): GuidedChoices {
     // The counts follow the options and, in 2014, the ability scores: the new choices are what they are worked out from.
     const counts = spellCountsFor({ ...ctx, choices: { ...choices, classOptions: options, raceBonus: next.raceBonus } });
     const list = classSpells(classId, edition);
-    const inList = (slug: string, test: (level: number) => boolean) => list.some((s) => s.slug === slug && test(s.level));
+    const own = ctx.customSpells?.filter((s) => s.classes.includes(classId));
+    // A custom spell that was deleted, or moved to another class or level, goes like any other.
+    const inList = (slug: string, test: (level: number) => boolean) =>
+      slug.startsWith(SLUG_PREFIXES.custom)
+        ? (own?.some((s) => s.slug === slug && test(s.level)) ?? true)
+        : list.some((s) => s.slug === slug && test(s.level));
     next.cantrips = unique(choices.cantrips.filter((slug) => inList(slug, (l) => l === 0))).slice(0, counts.cantrips);
     next.spells = unique(choices.spells.filter((slug) => inList(slug, (l) => l >= 1 && l <= counts.maxLevel))).slice(0, counts.spells);
   }

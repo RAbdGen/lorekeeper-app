@@ -10,7 +10,7 @@ import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
 import { spacing } from '@/theme';
 import { openCustomForm } from './navigation';
-import { ChooseBar, DetailSection, EditLink, OriginBadges, UserText, detailStyles } from './parts';
+import { ChooseBar, CustomFeatures, DetailSection, EditLink, OriginBadges, UserText, detailStyles } from './parts';
 
 interface CustomOriginDetailProps {
   origin: CustomOrigin;
@@ -77,6 +77,7 @@ export function CustomOriginDetail({ origin, subtitle, chooseLabel, chooseHint, 
               {t('origins.detail.noDescription')}
             </Text>
           )}
+          <CustomFeatures origin={origin} />
         </DetailSection>
         {children}
       </ScrollView>

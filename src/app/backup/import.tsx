@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BackupCard, formatDate } from '@/components/backup';
 import { BottomSheet, Button, Icon, PressableScale, Segmented, Text } from '@/components/ui';
+import { customOriginName } from '@/db';
 import { applyBackup, type ImportResult } from '@/db/backup';
 import { notifyDataImported } from '@/features/backup/events';
 import { backupMeta, rescueStore } from '@/features/backup/files';
@@ -15,6 +16,7 @@ import { applySettings } from '@/features/backup/settings';
 import { takePendingImport } from '@/features/import/pendingImport';
 import { FileReadError, readFileBytes } from '@/features/import/pickFile';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useClassName } from '@/hooks/useClassName';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
 import { colors, hitTarget, radii, screenGutter, spacing } from '@/theme';
@@ -142,6 +144,7 @@ export default function BackupImportScreen() {
         <Stack.Screen options={{ title: t('backup.done.title') }} />
         <BackupCard title={t('backup.done.title')}>
           <Line label={t('backup.done.characters')} value={String(added.characters)} />
+          <Line label={t('backup.done.classes')} value={String(added.customClasses)} />
           <Line label={t('backup.done.options')} value={String(added.customOrigins)} />
           <Line label={t('backup.done.spells')} value={String(added.spells)} />
         </BackupCard>
@@ -162,7 +165,7 @@ export default function BackupImportScreen() {
   const { backup, plan, failed } = state;
   const { current } = plan;
   const canAdd = addsSomething(plan, selected);
-  const empty = current.characters + current.customOrigins + current.spells === 0;
+  const empty = current.characters + current.customClasses + current.customOrigins + current.spells === 0;
   return (
     <>
       <Stack.Screen options={{ title: t('backup.review.title') }} />
@@ -213,6 +216,9 @@ export default function BackupImportScreen() {
           ))}
         </BackupCard>
 
+        <BackupCard title={t('backup.review.classes')}>
+          <Text variant="body">{t('backup.review.counts', plan.customClasses)}</Text>
+        </BackupCard>
         <BackupCard title={t('backup.review.options')}>
           <Text variant="body">{t('backup.review.counts', plan.customOrigins)}</Text>
         </BackupCard>
@@ -295,8 +301,12 @@ function CharacterRow({
   onToggle: (() => void) | null;
 }) {
   const { t } = useT();
+  const { locale } = useLocale();
+  const classLabel = useClassName();
   const classes = character.classes
-    .map((c) => t('backup.review.classLevel', { class: t(`class.${c.classId}`), level: c.level }))
+    .map(({ classId, customName, level }) =>
+      t('backup.review.classLevel', { class: customName ? customOriginName({ name: customName }, locale) : classLabel(classId), level }),
+    )
     .join(', ');
   const status =
     character.status === 'identical'

@@ -1,5 +1,5 @@
 import type { Ability } from '../rules/abilities';
-import type { ClassId } from '../rules/classes';
+import type { SrdClassId } from '../rules/classes';
 import type { SkillId } from '../rules/skills';
 import meta from './srd-origins.meta.json';
 
@@ -159,7 +159,7 @@ export interface SubclassFeature {
 
 export interface Subclass {
   id: string;
-  classId: ClassId;
+  classId: SrdClassId;
   edition: OriginEdition;
   name: LocalizedText;
   /** The category as the SRD titles it: "Barbarian Subclass" (2024), "Primal Path" (2014). */

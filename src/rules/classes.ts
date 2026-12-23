@@ -16,7 +16,10 @@ export const CLASS_IDS = [
   'wizard',
 ] as const;
 
-export type ClassId = (typeof CLASS_IDS)[number];
+export type SrdClassId = (typeof CLASS_IDS)[number];
+/** One of the user's own classes: `custom-<id>` of `custom_classes`. */
+export type CustomClassId = `custom-${number}`;
+export type ClassId = SrdClassId | CustomClassId;
 
 /**
  * - `full`: Spellcasting feature, every level counts for the Multiclass Spellcaster table.
@@ -37,7 +40,7 @@ export interface ClassSpellcasting {
  * Cleric, Druid, Paladin, Ranger, Sorcerer, Warlock, Wizard), and the
  * Multiclassing "Spell Slots" rule (PDF p. 25) for full / half casters.
  */
-export const CLASS_SPELLCASTING: Record<ClassId, ClassSpellcasting> = {
+export const CLASS_SPELLCASTING: Record<SrdClassId, ClassSpellcasting> = {
   barbarian: { progression: 'none', ability: null },
   bard: { progression: 'full', ability: 'charisma' },
   cleric: { progression: 'full', ability: 'wisdom' },
@@ -53,14 +56,28 @@ export const CLASS_SPELLCASTING: Record<ClassId, ClassSpellcasting> = {
 };
 
 /** `CLASS_IDS` follows the English names; a list on screen follows the names it shows. */
-export function classIdsByName(nameOf: (id: ClassId) => string, locale: string): ClassId[] {
-  return [...CLASS_IDS].sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale));
+export function classIdsByName(nameOf: (id: ClassId) => string, locale: string, ids: readonly ClassId[] = CLASS_IDS): ClassId[] {
+  return [...ids].sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale));
 }
 
-export function isClassId(value: string): value is ClassId {
+export function isSrdClassId(value: string): value is SrdClassId {
   return (CLASS_IDS as readonly string[]).includes(value);
 }
 
-export function spellcastingAbility(classId: ClassId): Ability | null {
+export function isCustomClassId(value: string): value is CustomClassId {
+  return /^custom-[1-9][0-9]*$/.test(value);
+}
+
+export const customClassId = (id: number): CustomClassId => `custom-${id}`;
+
+/** The `<id>` of `custom-<id>`, null for any other class. */
+export const customClassNumber = (classId: string): number | null => (isCustomClassId(classId) ? Number(classId.slice(7)) : null);
+
+/** A well-formed class id; one of the user's own may no longer exist. */
+export function isClassId(value: string): value is ClassId {
+  return isSrdClassId(value) || isCustomClassId(value);
+}
+
+export function spellcastingAbility(classId: SrdClassId): Ability | null {
   return CLASS_SPELLCASTING[classId].ability;
 }
