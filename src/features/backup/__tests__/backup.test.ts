@@ -1,3 +1,4 @@
+import { remapFeatureKeys } from '../../../db/featureKeys';
 import { applyBackup, readBackupData, type BackupData } from '../../../db/backup';
 import { createCharacterDraft, listCharacterDrafts } from '../../../db/characterDrafts';
 import { createCharacter, getCharacter, listCharacters } from '../../../db/characters';
@@ -45,7 +46,10 @@ const all = (data: BackupData) => ({ kind: 'add' as const, characterIds: new Set
 /** The data with ids renumbered by order, so that two databases compare "up to the ids". */
 function canonical(data: BackupData): BackupData {
   const origins = new Map(data.customOrigins.map((o, i) => [`custom:${o.id}`, `custom:${i + 1}`]));
-  const copy = JSON.parse(JSON.stringify(data), (_key, value) => (typeof value === 'string' ? (origins.get(value) ?? value) : value));
+  const copy = JSON.parse(JSON.stringify(data), (key, value) => {
+    if (key === 'pinned_features') return remapFeatureKeys(value, (id) => origins.get(`custom:${id}`));
+    return typeof value === 'string' ? (origins.get(value) ?? value) : value;
+  });
   copy.customOrigins.forEach((o: { id: number }, i: number) => (o.id = i + 1));
   copy.characters.forEach((c: { id: number }, i: number) => (c.id = i + 1));
   return copy;
@@ -587,18 +591,28 @@ describe('versions', () => {
     for (let v = FIRST_BACKUP_SCHEMA; v < latestSchemaVersion(); v += 1) expect(BACKUP_STEPS[v]).toBeDefined();
   });
 
-  // A database older than schema 8 cannot be read by this app, so the old file is the current one with the
-  // table that schema 8 added taken out.
-  it.each([6, 7])('restores a backup written by schema %i, by addition and by replacement', async (version) => {
+  // An older database cannot be read by this app, so the old file is the current one with what schemas 8 and 9
+  // added taken out.
+  it.each([6, 7, 8])('restores a backup written by schema %i, by addition and by replacement', async (version) => {
     const old = tamper((b) => {
       b.schemaVersion = version;
-      for (const c of b.data.characters) delete c.children.character_resources;
+      for (const o of b.data.customOrigins) for (const column of ['features', 'skills']) delete o.row[column];
+      for (const c of b.data.characters) {
+        if (version < 8) delete c.children.character_resources;
+        delete c.row.pinned_features;
+        for (const f of c.children.character_features) for (const column of ['pinned', 'resource_id', 'resource_cost']) delete f[column];
+      }
     });
     const read = parseBackup(old);
     expect(read.counts).toEqual(backup.counts);
     const expected = parseBackup(text).data;
     expect(expected.characters.some((c) => c.children.character_resources.length > 0)).toBe(true);
-    for (const c of expected.characters) c.children.character_resources = [];
+    for (const o of expected.customOrigins) Object.assign(o.row, { features: '[]', skills: '[]' });
+    for (const c of expected.characters) {
+      if (version < 8) c.children.character_resources = [];
+      c.row.pinned_features = '[]';
+      for (const f of c.children.character_features) Object.assign(f, { pinned: 0, resource_id: null, resource_cost: null });
+    }
     await applyBackup(target, read.data, all(read.data));
     sameUpToIds(await readBackupData(target), expected);
     await applyBackup(target, read.data, { kind: 'replace', expected: await readBackupData(target) });

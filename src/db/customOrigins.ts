@@ -1,4 +1,6 @@
 import { isClassId, type ClassId } from '../rules/classes';
+import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
+import { SKILL_IDS, type SkillId } from '../rules/skills';
 import { DataError, invalid, notFound } from './errors';
 import { addMissingOriginal } from './originalTexts';
 import { customOriginRef, isValidOriginRef, parseOriginRef, type OriginEdition } from './originRefs';
@@ -20,6 +22,17 @@ export interface LocalizedPair {
   en: string;
 }
 
+/** A feature or trait of the user's own option, given to the character at `level`. */
+export interface CustomFeature {
+  /** Unique within the option, never reused by the form: a pinned feature is found by it. */
+  id: string;
+  /** Level in the class for a subclass, of the character for a species. */
+  level: number;
+  /** At least one of the two is not empty. */
+  name: LocalizedPair;
+  description: LocalizedPair;
+}
+
 export interface CustomOrigin {
   id: number;
   /** `custom:<id>`, the value stored on a character. */
@@ -34,6 +47,10 @@ export interface CustomOrigin {
   /** At least one of the two is not empty. */
   name: LocalizedPair;
   description: LocalizedPair;
+  /** By level. Empty for a background. */
+  features: CustomFeature[];
+  /** Skills a background gives; empty for the other kinds. */
+  skills: SkillId[];
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +62,8 @@ export interface NewCustomOriginInput {
   edition?: OriginEdition | null;
   name: Partial<LocalizedPair>;
   description?: Partial<LocalizedPair>;
+  features?: readonly CustomFeature[];
+  skills?: readonly SkillId[];
 }
 
 /** `kind`, `classId` and `parentRef` never change (a character using the option would no longer fit). */
@@ -52,6 +71,8 @@ export interface CustomOriginPatch {
   edition?: OriginEdition | null;
   name?: Partial<LocalizedPair>;
   description?: Partial<LocalizedPair>;
+  features?: readonly CustomFeature[];
+  skills?: readonly SkillId[];
 }
 
 export interface CustomOriginFilter {
@@ -77,13 +98,67 @@ interface CustomOriginRow {
   name_en: string;
   description_fr: string;
   description_en: string;
+  /** Missing before schema 9 (tests of the older migrations). */
+  features?: string;
+  skills?: string;
   created_at: string;
   updated_at: string;
 }
 
 const NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
-const COLUMNS = `id, kind, class_id, parent_ref, edition, name_fr, name_en, description_fr, description_en,
-  created_at, updated_at`;
+
+const isPair = (value: unknown): value is LocalizedPair =>
+  typeof value === 'object' && value !== null && typeof (value as LocalizedPair).fr === 'string' && typeof (value as LocalizedPair).en === 'string';
+
+function isCustomFeature(value: unknown): value is CustomFeature {
+  if (typeof value !== 'object' || value === null) return false;
+  const f = value as CustomFeature;
+  return (
+    typeof f.id === 'string' &&
+    /^[a-z0-9-]+$/.test(f.id) &&
+    Number.isInteger(f.level) &&
+    f.level >= 1 &&
+    f.level <= MAX_CHARACTER_LEVEL &&
+    isPair(f.name) &&
+    isPair(f.description) &&
+    (f.name.fr.trim() !== '' || f.name.en.trim() !== '')
+  );
+}
+
+function parseList<T>(json: string | undefined, isItem: (value: unknown) => value is T, keyOf: (item: T) => string): T[] | null {
+  try {
+    const list: unknown = JSON.parse(json ?? '[]');
+    return Array.isArray(list) && list.every(isItem) && new Set(list.map(keyOf)).size === list.length ? list : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The stored features of an option, null when the text is not a list of them. */
+export const parseCustomFeatures = (json: string | undefined): CustomFeature[] | null => parseList(json, isCustomFeature, (f) => f.id);
+
+/** A stored list of skills, null when the text is not one. */
+export const parseSkills = (json: string | undefined): SkillId[] | null =>
+  parseList(json, (v): v is SkillId => (SKILL_IDS as readonly unknown[]).includes(v), (s) => s);
+
+/** Checked, trimmed and by level, as stored. */
+function featuresJson(kind: CustomOriginKind, features: readonly CustomFeature[]): string {
+  if (kind === 'background' && features.length > 0) throw invalid('A background has no features');
+  const trim = (pair: LocalizedPair) => ({ fr: pair.fr.trim(), en: pair.en.trim() });
+  const list = features
+    .map(({ id, level, name, description }) => ({ id, level, name: trim(name), description: trim(description) }))
+    .sort((a, b) => a.level - b.level);
+  const json = JSON.stringify(list);
+  if (!parseCustomFeatures(json)) throw invalid('Invalid features');
+  return json;
+}
+
+function skillsJson(kind: CustomOriginKind, skills: readonly SkillId[]): string {
+  if (kind !== 'background' && skills.length > 0) throw invalid('Only a background has skills');
+  const json = JSON.stringify(skills);
+  if (!parseSkills(json)) throw invalid('Invalid skills');
+  return json;
+}
 
 function mapRow(row: CustomOriginRow): CustomOrigin {
   return {
@@ -95,6 +170,8 @@ function mapRow(row: CustomOriginRow): CustomOrigin {
     edition: row.edition,
     name: { fr: row.name_fr, en: row.name_en },
     description: { fr: row.description_fr, en: row.description_en },
+    features: parseCustomFeatures(row.features) ?? [],
+    skills: parseSkills(row.skills) ?? [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -121,7 +198,7 @@ function assertNames(name: LocalizedPair): void {
 }
 
 async function readRow(db: SqlDatabase, id: number): Promise<CustomOriginRow | null> {
-  return db.getFirstAsync<CustomOriginRow>(`SELECT ${COLUMNS} FROM custom_origins WHERE id = ?`, [id]);
+  return db.getFirstAsync<CustomOriginRow>(`SELECT * FROM custom_origins WHERE id = ?`, [id]);
 }
 
 /** Every custom option, or those of one kind / class / species, sorted by creation. */
@@ -141,7 +218,7 @@ export async function listCustomOrigins(db: SqlDatabase, filter: CustomOriginFil
     params.push(filter.parentRef);
   }
   const rows = await db.getAllAsync<CustomOriginRow>(
-    `SELECT ${COLUMNS} FROM custom_origins ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id`,
+    `SELECT * FROM custom_origins ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id`,
     params,
   );
   return rows.map(mapRow);
@@ -207,10 +284,17 @@ export async function createCustomOrigin(db: SqlDatabase, input: NewCustomOrigin
       ],
     );
     id = run.lastInsertRowId;
+    await writeDetails(db, id, input.kind, input);
   });
   const created = await getCustomOrigin(db, id);
   if (!created) throw notFound('Custom origin', id);
   return created;
+}
+
+/** The lists of an option, those given only. No transaction. */
+async function writeDetails(db: SqlDatabase, id: number, kind: CustomOriginKind, { features, skills }: Pick<CustomOriginPatch, 'features' | 'skills'>) {
+  if (features) await db.runAsync('UPDATE custom_origins SET features = ? WHERE id = ?', [featuresJson(kind, features), id]);
+  if (skills) await db.runAsync('UPDATE custom_origins SET skills = ? WHERE id = ?', [skillsJson(kind, skills), id]);
 }
 
 /** Renames, describes or changes the edition of an option; the characters using it follow (they hold its ref). */
@@ -240,6 +324,7 @@ export async function updateCustomOrigin(db: SqlDatabase, id: number, patch: Cus
         id,
       ],
     );
+    await writeDetails(db, id, row.kind, patch);
   });
   const updated = await getCustomOrigin(db, id);
   if (!updated) throw notFound('Custom origin', id);

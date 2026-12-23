@@ -52,6 +52,8 @@ function custom(partial: Partial<CustomOrigin> & Pick<CustomOrigin, 'id' | 'kind
     edition: null,
     name: { fr: '', en: '' },
     description: { fr: '', en: '' },
+    features: [],
+    skills: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...partial,

@@ -12,7 +12,8 @@ import {
   PROFICIENCY_KINDS,
   SPELL_RULESETS,
 } from '../characters';
-import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS } from '../customOrigins';
+import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
+import { parseFeatureKeys } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
 import type { SqlValue } from '../types';
 
@@ -34,6 +35,7 @@ export type ColumnSpec =
   /** `strftime('%Y-%m-%dT%H:%M:%fZ')`. */
   | { type: 'time'; nullable?: boolean }
   | { type: 'ref'; slot: 'plain' | 'option'; nullable: true }
+  | { type: 'json'; check: (json: string) => boolean }
   | { type: 'slug' }
   | { type: 'url'; nullable: true };
 
@@ -57,6 +59,7 @@ const intOrNull = (min: number, max: number): ColumnSpec => ({ type: 'int', min,
 const oneOf = (values: readonly string[]): ColumnSpec => ({ type: 'enum', values });
 const oneOfOrNull = (values: readonly string[]): ColumnSpec => ({ type: 'enum', values, nullable: true });
 const ref = (slot: 'plain' | 'option'): ColumnSpec => ({ type: 'ref', slot, nullable: true });
+const json = (check: (value: string) => boolean): ColumnSpec => ({ type: 'json', check });
 const bool = int(0, 1);
 const count = int(0, BIG);
 const position = int(-BIG, BIG);
@@ -103,6 +106,7 @@ export const CHARACTERS: TableSpec = {
     personality: text,
     backstory: text,
     notes: text,
+    pinned_features: json((v) => parseFeatureKeys(v) !== null),
     created_at: time,
     updated_at: time,
   },
@@ -181,6 +185,9 @@ export const CHILDREN = {
       max_uses: intOrNull(1, 99),
       uses_spent: count,
       recovery: oneOfOrNull(FEATURE_RECOVERIES),
+      pinned: bool,
+      resource_id: oneOfOrNull(RESOURCE_IDS),
+      resource_cost: intOrNull(1, 99),
       position,
     },
   },
@@ -221,6 +228,8 @@ export const CUSTOM_ORIGINS: TableSpec = {
     name_en: text,
     description_fr: text,
     description_en: text,
+    features: json((v) => parseCustomFeatures(v) !== null),
+    skills: json((v) => parseSkills(v) !== null),
     created_at: time,
     updated_at: time,
   },

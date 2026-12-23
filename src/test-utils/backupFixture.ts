@@ -1,6 +1,6 @@
 import { addCharacterSpell } from '../db/characterSpells';
-import { createCharacter, updateCharacter } from '../db/characters';
-import { createCustomOrigin } from '../db/customOrigins';
+import { createCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
+import { createCustomOrigin, updateCustomOrigin } from '../db/customOrigins';
 import { migrateDatabase } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
 import { createCustomSpell, createImportedSpell, getSpellBySlug, upsertSrdSpells } from '../db/spells';
@@ -100,6 +100,14 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
   const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
   if (version!.user_version >= 8) {
     await db.runAsync("INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, 'rage', 2), (?, 'lay_on_hands', 15)", [hero.id, hero.id]);
+  }
+  if (version!.user_version >= 9) {
+    const feature = { id: 'f1', level: 2, name: { fr: 'Don « test »', en: '' }, description: { fr: 'Texte.', en: '' } };
+    await updateCustomOrigin(db, subclass.id, { features: [feature] });
+    await updateCustomOrigin(db, background.id, { skills: ['arcana', 'history'] });
+    await setFeaturePinned(db, hero.id, `${subclass.ref}#f1`, true);
+    await setFeaturePinned(db, hero.id, 'class:wizard#arcane-recovery', true);
+    await db.runAsync("UPDATE character_features SET pinned = 1, resource_id = 'sorcery_points', resource_cost = 2 WHERE name = 'Plain'", []);
   }
 
   const other = await createCharacter(db, { name: 'Second test', species: 'Free text', edition: '2014' });

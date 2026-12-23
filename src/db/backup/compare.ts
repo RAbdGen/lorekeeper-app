@@ -1,3 +1,4 @@
+import { remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
 import { isUserSlug, type BackupCharacter, type BackupData, type BackupOrigin, type BackupSpell, type Row } from './schema';
 
@@ -52,6 +53,7 @@ function fingerprints(data: BackupData): Map<BackupCharacter, string> {
           species_ref: ref(row.species_ref),
           species_option_ref: ref(row.species_option_ref),
           background_ref: ref(row.background_ref),
+          pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id)),
         }),
         children: content(
           Object.fromEntries(

@@ -64,6 +64,8 @@ describe('the originals the form offers back', () => {
       edition: null,
       name: { fr: 'Évocateur', en: 'Evoker' },
       description: { fr: '', en: '' },
+      features: [],
+      skills: [],
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     };

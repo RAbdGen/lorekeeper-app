@@ -7,12 +7,14 @@ import {
   type Ability,
   type AbilityScores,
 } from '../rules/abilities';
+import { RESOURCE_IDS, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { fixedHitPointMax } from '../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL, proficiencyBonus, xpForLevel } from '../rules/proficiency';
 import { SKILL_IDS, isProficiencyRank, isSkillId, type ProficiencyRank, type SkillId } from '../rules/skills';
 import { MAX_SPELL_LEVEL, NO_SLOT_OVERRIDES, isSlotLevel, type SlotOverrides } from '../rules/spellcasting';
 import { DataError, invalid, notFound } from './errors';
+import { parseFeatureKeys } from './featureKeys';
 import { addMissingOriginal, type OriginalField } from './originalTexts';
 import { customRefId, isValidOriginRef, srdOptionParent } from './originRefs';
 import type { Locale } from './spells';
@@ -96,6 +98,11 @@ export type SkillStates = Record<SkillId, SkillState>;
 export type SaveStates = Record<Ability, SaveState>;
 export type ProficiencyLists = Record<ProficiencyKind, string[]>;
 
+export interface FeatureCost {
+  resource: ResourceId;
+  amount: number;
+}
+
 export interface CharacterFeature {
   id: number;
   name: string;
@@ -104,9 +111,13 @@ export interface CharacterFeature {
   maxUses: number | null;
   usesSpent: number;
   recovery: FeatureRecovery | null;
+  /** Shown on the play screen. */
+  pinned: boolean;
+  /** The points of a class resource it spends (Metamagic), null for none. */
+  cost: FeatureCost | null;
 }
 
-/** With `id`, updates that feature (its spent uses are kept); without, adds one. */
+/** With `id`, updates that feature (its spent uses are kept); without, adds one. `pinned` and `cost`: unchanged when left out. */
 export interface CharacterFeatureInput {
   id?: number;
   name: string;
@@ -114,6 +125,8 @@ export interface CharacterFeatureInput {
   source?: FeatureSource;
   maxUses?: number | null;
   recovery?: FeatureRecovery | null;
+  pinned?: boolean;
+  cost?: FeatureCost | null;
 }
 
 export interface CharacterAttack {
@@ -196,6 +209,8 @@ export interface Character extends CharacterSummary {
   features: CharacterFeature[];
   attacks: CharacterAttack[];
   slotOverrides: SlotOverrides;
+  /** Keys of the features of the rules shown on the play screen (`featureKeys.ts`). */
+  pinnedFeatures: string[];
 }
 
 /** Scalar fields of a sheet, all optional in a patch. */
@@ -302,6 +317,8 @@ interface CharacterRow {
   backstory: string;
   notes: string;
   portrait_uri: string | null;
+  /** Missing before schema 9 (tests of the older migrations). */
+  pinned_features?: string;
   created_at: string;
   updated_at: string;
 }
@@ -471,6 +488,10 @@ function assertFeatures(features: readonly CharacterFeatureInput[]): void {
     if (f.recovery != null) {
       if (!(FEATURE_RECOVERIES as readonly string[]).includes(f.recovery)) throw invalid(`Invalid recovery: ${f.recovery}`);
       if (f.maxUses == null) throw invalid('A recovery needs a number of uses');
+    }
+    if (f.cost != null) {
+      if (!(RESOURCE_IDS as readonly string[]).includes(f.cost.resource)) throw invalid(`Invalid resource: ${f.cost.resource}`);
+      assertInt(f.cost.amount, 'cost', 1, 99);
     }
   }
 }
@@ -695,6 +716,17 @@ async function syncRows<T extends { id?: number }>(
   }
 }
 
+async function writeFeatureExtras(db: SqlDatabase, id: number, { pinned, cost }: CharacterFeatureInput) {
+  if (pinned !== undefined) await db.runAsync('UPDATE character_features SET pinned = ? WHERE id = ?', [toSqlBool(pinned), id]);
+  if (cost !== undefined) {
+    await db.runAsync('UPDATE character_features SET resource_id = ?, resource_cost = ? WHERE id = ?', [
+      cost?.resource ?? null,
+      cost?.amount ?? null,
+      id,
+    ]);
+  }
+}
+
 async function writeFeatures(db: SqlDatabase, characterId: number, features: readonly CharacterFeatureInput[]) {
   await syncRows(
     db,
@@ -719,10 +751,11 @@ async function writeFeatures(db: SqlDatabase, characterId: number, features: rea
           id,
         ],
       );
+      await writeFeatureExtras(db, id, f);
     },
     async (f, position) => {
       const maxUses = f.maxUses ?? null;
-      await db.runAsync(
+      const run = await db.runAsync(
         `INSERT INTO character_features (character_id, name, description, source, max_uses, recovery, position)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -735,6 +768,7 @@ async function writeFeatures(db: SqlDatabase, characterId: number, features: rea
           position,
         ],
       );
+      await writeFeatureExtras(db, run.lastInsertRowId, f);
     },
   );
 }
@@ -982,9 +1016,11 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
       max_uses: number | null;
       uses_spent: number;
       recovery: FeatureRecovery | null;
+      pinned?: number;
+      resource_id?: ResourceId | null;
+      resource_cost?: number | null;
     }>(
-      `SELECT id, name, description, source, max_uses, uses_spent, recovery
-       FROM character_features WHERE character_id = ? ORDER BY position, id`,
+      `SELECT * FROM character_features WHERE character_id = ? ORDER BY position, id`,
       [row.id],
     )
   ).map((f) => ({
@@ -995,6 +1031,8 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     maxUses: f.max_uses,
     usesSpent: f.uses_spent,
     recovery: f.recovery,
+    pinned: f.pinned === 1,
+    cost: f.resource_id && f.resource_cost ? { resource: f.resource_id, amount: f.resource_cost } : null,
   }));
 
   const attacks = (
@@ -1063,7 +1101,25 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     features,
     attacks,
     slotOverrides: { slots, pact },
+    pinnedFeatures: parseFeatureKeys(row.pinned_features ?? '[]') ?? [],
   };
+}
+
+/** Shows a feature on the play screen or takes it off: a row of the sheet (its id) or a feature of the rules (its key). */
+export async function setFeaturePinned(db: SqlDatabase, characterId: number, feature: number | string, pinned: boolean): Promise<void> {
+  await transaction(db, async () => {
+    if (typeof feature === 'number') {
+      const run = await db.runAsync('UPDATE character_features SET pinned = ? WHERE id = ? AND character_id = ?', [toSqlBool(pinned), feature, characterId]);
+      if (run.changes === 0) throw notFound('Feature', feature);
+      return;
+    }
+    const { pinnedFeatures } = await requireLoaded(db, characterId);
+    const next = pinnedFeatures.filter((key) => key !== feature);
+    if (pinned) next.push(feature);
+    const json = JSON.stringify(next);
+    if (!parseFeatureKeys(json)) throw invalid(`Invalid feature key: ${feature}`);
+    await db.runAsync('UPDATE characters SET pinned_features = ? WHERE id = ?', [json, characterId]);
+  });
 }
 
 /** All characters (summary only), most recently updated first. */
@@ -1258,12 +1314,14 @@ export function duplicateInput(source: Character, options: DuplicateOptions): Ne
     savingThrows,
     proficiencies: source.proficiencies,
     // No id: new rows, with no spent use.
-    features: source.features.map(({ name, description, source: from, maxUses, recovery }) => ({
+    features: source.features.map(({ name, description, source: from, maxUses, recovery, pinned, cost }) => ({
       name,
       description,
       source: from,
       maxUses,
       recovery,
+      pinned,
+      cost,
     })),
     attacks: source.attacks.map(({ name, attackBonus, damage, damageType, notes }) => ({
       name,
@@ -1292,6 +1350,7 @@ export async function duplicateCharacter(
     const input = duplicateInput(source, options);
     assertPatch(input);
     id = await insertCharacter(db, input);
+    await db.runAsync('UPDATE characters SET pinned_features = ? WHERE id = ?', [JSON.stringify(source.pinnedFeatures), id]);
     await db.runAsync(
       `INSERT INTO character_spells (character_id, spell_id, status, source_class)
        SELECT ?, spell_id, status, source_class FROM character_spells WHERE character_id = ? ORDER BY id`,

@@ -1,4 +1,5 @@
 import { DataError } from '../errors';
+import { remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
 import { transaction, type SqlDatabase, type SqlValue } from '../types';
 import { matchUserData, withoutUnknownSpells, type MissingSpell } from './compare';
@@ -190,6 +191,7 @@ async function insertCharacter(
     species_ref: remap(row.species_ref, origins),
     species_option_ref: remap(row.species_option_ref, origins),
     background_ref: remap(row.background_ref, origins),
+    pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id)),
   });
   for (const table of CHILD_TABLES) {
     for (const child of children[table]) {

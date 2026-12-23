@@ -116,6 +116,23 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       ),
     };
   },
+  // Schema 9 adds columns with a default to three tables.
+  8: (data) => {
+    const { characters, customOrigins } = (data ?? {}) as { characters?: unknown; customOrigins?: unknown };
+    if (!Array.isArray(characters) || !Array.isArray(customOrigins)) return data;
+    const withRow = (item: { row?: object }, defaults: object) => (item?.row ? { ...item, row: { ...defaults, ...item.row } } : item);
+    return {
+      ...(data as object),
+      customOrigins: customOrigins.map((o) => withRow(o, { features: '[]', skills: '[]' })),
+      characters: characters.map((c) => {
+        const next = withRow(c, { pinned_features: '[]' }) as { children?: { character_features?: unknown } };
+        const features = next?.children?.character_features;
+        if (!Array.isArray(features)) return next;
+        const defaults = { pinned: 0, resource_id: null, resource_cost: null };
+        return { ...next, children: { ...next.children, character_features: features.map((f: object) => ({ ...defaults, ...f })) } };
+      }),
+    };
+  },
 };
 
 export function upgradeData(
@@ -216,6 +233,11 @@ function cell(value: unknown, spec: ColumnSpec, path: string): Row[string] {
       if (!isValidOriginRef(text, spec.slot)) throw bad(path, 'not a reference');
       return text;
     }
+    case 'json': {
+      const text = string(value, path);
+      if (!spec.check(text)) throw bad(path, 'not the expected list');
+      return text;
+    }
     case 'slug':
       return slug(value, path);
     case 'url': {
@@ -288,6 +310,7 @@ function character(value: unknown, path: string): BackupCharacter {
   if (children.character_classes.reduce((sum, c) => sum + Number(c.level), 0) > 20) throw bad(path, 'level above 20');
   for (const f of children.character_features) {
     if (f.max_uses === null && (f.uses_spent !== 0 || f.recovery !== null)) throw bad(path, 'uses of a feature without uses');
+    if ((f.resource_id === null) !== (f.resource_cost === null)) throw bad(path, 'a cost goes with a resource');
   }
   for (const o of children.character_original_texts) {
     if ((o.field === 'subclass') !== (o.class_id !== '')) throw bad(path, 'a class goes with a subclass text');
