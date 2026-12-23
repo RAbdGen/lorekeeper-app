@@ -33,7 +33,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useSpellEntries } from '@/hooks/useSpellEntries';
 import { useLocale, useT } from '@/i18n';
-import type { ClassId } from '@/rules';
+import { isSrdClassId, type ClassId } from '@/rules';
 import { colors, schoolColors, screenGutter, spacing } from '@/theme';
 
 const LEVEL_CHOICES: (number | null)[] = [null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -76,9 +76,11 @@ export default function CharacterSpellsScreen() {
   const allowed = useMemo(() => filterByRuleset(entries, listed, owned), [entries, listed, owned]);
   const editionBadge = spellEditionBadgeMode(listed);
   const scoped = useMemo(() => {
-    const byClass = mine ? filterByClasses(allowed, casters) : allowed;
+    // A class of the user that no spell names yet would hide everything.
+    const withSpells = casters.filter((c) => isSrdClassId(c) || entries.some((e) => e.classes.includes(c)));
+    const byClass = mine ? filterByClasses(allowed, withSpells) : allowed;
     return onSheet ? filterOwned(byClass, owned) : byClass;
-  }, [allowed, mine, casters, onSheet, owned]);
+  }, [allowed, entries, mine, casters, onSheet, owned]);
   // Items and sticky indices from one call (see buildSpellList), and a new list when the content changes.
   const { items, stickyIndices } = useMemo(() => buildSpellList(scoped, effective, locale), [scoped, effective, locale]);
   const listKey = `${spellListKey(effective, locale)}:${mine}:${onSheet}:${scoped.length}`;

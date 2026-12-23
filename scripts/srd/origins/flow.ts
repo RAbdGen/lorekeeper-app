@@ -29,6 +29,8 @@ export interface DocLayout {
    * leading spaces in the text instead, and indents whole blocks (the options of a lineage), so the indent says nothing there.
    */
   indentedParagraphs: boolean;
+  /** Offset (px) under which a line that follows a list item starts a paragraph of its own (default 15). */
+  bulletHang?: number;
   isTableLine(line: PdfLine): boolean;
 }
 
@@ -417,7 +419,7 @@ export function buildNodes(lines: readonly PdfLine[], ctx: FlowContext): Node[] 
       lead !== null ||
       (!leadOnly && label) ||
       bullet ||
-      (!leadOnly && ((inBullet && offset < 15) || (inLabel && offset < 6))) ||
+      (!leadOnly && ((inBullet && offset < (layout.bulletHang ?? 15)) || (inLabel && offset < 6))) ||
       (!leadOnly && !inBullet && !inLabel && (leadingSpaces || (prevEnds && firstLineIndent)));
     if (startsParagraph) {
       flushPara();

@@ -1,10 +1,11 @@
 import { loadSrdClass, type ClassFeature, type SrdClass } from '../../data/classes';
+import { loadSrd51Class } from '../../data/classes51';
 import type { LocalizedText } from '../../data/origins';
 import type { Character } from '../../db/characters';
 import type { CustomFeature } from '../../db/customOrigins';
 import { featureKey } from '../../db/featureKeys';
 import type { Locale } from '../../db/spells';
-import { isSrdClassId, type ClassId } from '../../rules/classes';
+import { isSrdClassId, type SrdClassId } from '../../rules/classes';
 import type { ResourceId } from '../../rules/classResources';
 import { getCustomClasses } from '../../rules/customClasses';
 import type { RulesEdition } from '../../rules/spellcasting';
@@ -31,16 +32,31 @@ export interface AutoFeatureGroup {
   features: AutoFeature[];
 }
 
-/** The SRD classes of an edition; null when the app has no data for it. */
-function classData(edition: RulesEdition, id: ClassId): Pick<SrdClass, 'name' | 'features'> | null {
-  return edition === '2024' && isSrdClassId(id) ? loadSrdClass(id) : null;
-}
+const classData = (edition: RulesEdition, id: SrdClassId): Pick<SrdClass, 'name' | 'features'> =>
+  edition === '2024' ? loadSrdClass(id) : loadSrd51Class(id);
 
 /** 2014 race traits already on the sheet as numbers, or that every race has. */
 const SHEET_TRAITS = new Set(['ability-score-increase', 'age', 'alignment', 'size', 'speed', 'languages']);
 
+/**
+ * The 2014 features that only say "choose a subclass". Not the Divine Domain nor the Sacred Oath: they also hold rules
+ * (domain spells, Channel Divinity) that no other feature repeats.
+ */
+const SUBCLASS_ENTRIES_2014 = new Set([
+  'primal-path',
+  'bard-college',
+  'druid-circle',
+  'martial-archetype',
+  'monastic-tradition',
+  'ranger-archetype',
+  'roguish-archetype',
+  'sorcerous-origin',
+  'otherworldly-patron',
+  'arcane-tradition',
+]);
+
 /** The class says "you gain a subclass": the subclass itself is shown instead. */
-const isSubclassEntry = (feature: ClassFeature) => feature.id.endsWith('-subclass');
+const isSubclassEntry = (feature: ClassFeature) => feature.id.endsWith('-subclass') || SUBCLASS_ENTRIES_2014.has(feature.id);
 
 /** The text of a feature, then its options, each with its name at the start of the paragraph as the SRD does. */
 function featureText(feature: ClassFeature, locale: Locale): string {
@@ -72,18 +88,22 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
   };
 
   for (const row of character.classes) {
-    const data = classData(character.edition, row.classId);
-    const owner = `class:${row.classId}`;
-    // Both editions: a class of the user has none.
-    const mine = getCustomClasses().get(row.classId);
-    if (mine) add(owner, localized(mine.name, locale), userFeatures(owner, mine.features, row.level));
-    add(
-      owner,
-      data ? localized(data.name, locale) : '',
-      (data?.features ?? [])
-        .filter((f) => f.levels[0] <= row.level && !isSubclassEntry(f))
-        .flatMap((f) => make(owner, f, f.levels[0], featureText(f, locale))),
-    );
+    const { classId } = row;
+    const owner = `class:${classId}`;
+    if (isSrdClassId(classId)) {
+      const data = classData(character.edition, classId);
+      add(
+        owner,
+        localized(data.name, locale),
+        data.features
+          .filter((f) => f.levels[0] <= row.level && !isSubclassEntry(f))
+          .flatMap((f) => make(owner, f, f.levels[0], featureText(f, locale))),
+      );
+    } else {
+      // The same in both editions.
+      const mine = getCustomClasses().get(classId);
+      if (mine) add(owner, localized(mine.name, locale), userFeatures(owner, mine.features, row.level));
+    }
     const ref = row.subclassRef;
     const subclass = findSubclass(lookup.catalog, ref);
     const label = resolveSubclass(lookup, row, locale).label;
@@ -126,10 +146,12 @@ interface PowerSpec {
   feature: string;
   /** Its option, when the feature has several. */
   option?: string;
+  /** The start of its paragraph, when the text of the feature holds several powers (2014). */
+  paragraph?: LocalizedText;
   cost: number;
 }
 
-/** What Focus Points pay for (SRD 5.2.1). The texts and the levels come from the features themselves. */
+/** What Focus Points (SRD 5.2.1) and Ki Points (SRD 5.1) pay for. The texts and the levels come from the features themselves. */
 const FOCUS_POWERS: Record<RulesEdition, readonly PowerSpec[]> = {
   2024: [
     { feature: 'class:monk#monks-focus', option: 'flurry-of-blows', cost: 1 },
@@ -141,7 +163,16 @@ const FOCUS_POWERS: Record<RulesEdition, readonly PowerSpec[]> = {
     { feature: 'srd:2024:warrior-of-the-open-hand#quivering-palm', cost: 4 },
     { feature: 'class:monk#superior-defense', cost: 3 },
   ],
-  2014: [],
+  2014: [
+    { feature: 'class:monk#ki', paragraph: { en: 'Flurry of Blows', fr: 'Déluge de coups' }, cost: 1 },
+    { feature: 'class:monk#ki', paragraph: { en: 'Patient Defense', fr: 'Défense patiente' }, cost: 1 },
+    { feature: 'class:monk#ki', paragraph: { en: 'Step of the Wind', fr: 'Porté par le vent' }, cost: 1 },
+    { feature: 'class:monk#deflect-missiles', cost: 1 },
+    { feature: 'class:monk#stunning-strike', cost: 1 },
+    { feature: 'class:monk#diamond-soul', cost: 1 },
+    { feature: 'srd:2014:way-of-the-open-hand#quivering-palm', cost: 3 },
+    { feature: 'class:monk#empty-body', cost: 4 },
+  ],
 };
 
 /** The powers of the character: those of the Monk it has at its level, then its own features with a cost. */
@@ -156,13 +187,19 @@ export function resourcePowers(
     monk ? autoFeatures({ ...character, features: [] }, lookup, locale).flatMap((g) => g.features.map((f) => [f.key, f] as const)) : [],
   );
   const cls = monk ? classData(character.edition, 'monk') : null;
-  const powers = FOCUS_POWERS[character.edition].flatMap<ResourcePower>(({ feature: key, option: optionId, cost }) => {
+  const powers = FOCUS_POWERS[character.edition].flatMap<ResourcePower>(({ feature: key, option: optionId, paragraph, cost }) => {
     const feature = known.get(key);
     if (!feature) return [];
     const base = { resource: 'focus_points' as const, cost, custom: false };
+    if (paragraph) {
+      const name = localized(paragraph, locale);
+      const start = `${name}. `;
+      const text = feature.text.split('\n').find((line) => line.startsWith(start));
+      return text ? [{ ...base, key: `${key}/${paragraph.en}`, name, text: text.slice(start.length) }] : [];
+    }
     if (!optionId) return [{ ...base, key, name: feature.name, text: feature.text }];
     // A later feature may improve the same option (Heightened Focus).
-    const versions = (cls?.features ?? [])
+    const versions = cls!.features
       .filter((f) => f.levels[0] <= monk!.level)
       .flatMap((f) => f.options?.list.filter((o) => o.id === optionId) ?? []);
     if (versions.length === 0) return [];

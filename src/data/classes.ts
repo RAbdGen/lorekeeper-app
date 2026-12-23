@@ -336,7 +336,7 @@ export function loadSrdFeatText(id: string): LocalizedText | null {
 }
 
 /** The subclasses a class links to, with their features. */
-export function loadSrdSubclassesOf(entry: Pick<SrdClass, 'id' | 'edition' | 'subclasses'>): Subclass[] {
+export function loadSrdSubclassesOf(entry: Pick<SrdClass, 'id' | 'subclasses'> & Pick<Subclass, 'edition'>): Subclass[] {
   return loadSrdOrigins().subclasses.filter(
     (s) => s.classId === entry.id && s.edition === entry.edition && entry.subclasses.includes(s.id),
   );

@@ -13,6 +13,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'auto-features',
+    date: '2026-12-23',
+    changes: {
+      fr: [
+        'Fiche : les capacités de votre classe, de votre sous-classe et de votre espèce s’ajoutent toutes seules selon le niveau, en 2014 comme en 2024.',
+        'Épinglez une capacité pour la garder sous la main dans le mode Jeu.',
+        'Mode Jeu : le moine voit ce que ses points permettent, l’ensorceleur convertit points et emplacements, et le magicien et le druide du Cercle de la Terre récupèrent des emplacements après un repos court.',
+        'Inspiration et XP : un appui suffit, sur la fiche et en jeu.',
+        '« Nouvelle session », à côté de « Jouer », remet votre personnage à neuf. « Jouer » est aussi dans la liste des personnages.',
+        'Créez vos propres classes, avec leurs capacités, leur incantation et leurs sous-classes : Wiki ou Réglages > Mes options perso.',
+        'Créez vos propres sorts, ou copiez un sort existant pour le modifier.',
+        'Options perso : des capacités avec leur niveau pour vos espèces et sous-classes, et des compétences pour vos historiques.',
+        'Sous-classes et espèces : les capacités sont dans des tiroirs. Création guidée : les compétences déjà acquises s’affichent en haut.',
+      ],
+      en: [
+        'Sheet: the features of your class, subclass and species now appear on their own at the right level, in 2014 and 2024 rules.',
+        'Pin a feature to keep it at hand in play mode.',
+        'Play mode: the Monk sees what its points pay for, the Sorcerer converts points and slots, and the Wizard and the Circle of the Land Druid recover slots after a Short Rest.',
+        'Inspiration and XP: one tap, on the sheet and in play.',
+        '“New session”, next to “Play”, makes your character fresh again. “Play” is also in the character list.',
+        'Create your own classes, with their features, spellcasting and subclasses: Wiki or Settings > My options.',
+        'Create your own spells, or copy one to change it.',
+        'Your own options: features with a level for species and subclasses, and skills for backgrounds.',
+        'Subclasses and species: features are in drawers. Guided creation: the skills you already have are shown at the top.',
+      ],
+    },
+  },
+  {
     id: 'class-resources',
     date: '2026-12-22',
     changes: {

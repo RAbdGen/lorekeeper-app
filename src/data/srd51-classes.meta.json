@@ -1,0 +1,22 @@
+{
+  "version": "5.1+b553831b29fd",
+  "srdVersion": "5.1",
+  "edition": "2014",
+  "counts": {
+    "classes": 12,
+    "levels": 240,
+    "features": 123,
+    "featureOptions": 17,
+    "listedOptions": 40
+  },
+  "sources": {
+    "english": {
+      "pdf": "SRD_CC_v5.1.pdf",
+      "sha256": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0"
+    },
+    "french": {
+      "pdf": "SRD_CC_v5.1_FR.pdf",
+      "sha256": "f5cdd4d34c8e61f9c2db5cbaeaf7c75f245a3de001136b7e9037a653c7aa1ccc"
+    }
+  }
+}
