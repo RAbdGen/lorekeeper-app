@@ -49,6 +49,14 @@ it('gives the traits of the species, custom ones at the level of the character',
   expect(keys(sheet([{ classId: 'bard', level: 2 }, { classId: 'monk', level: 4 }], { speciesRef: 'custom:2' })).filter((k) => k.startsWith('custom:'))).toHaveLength(2);
 });
 
+it('reads the 2014 classes, without the lines that only say to choose a subclass', () => {
+  const monk = keys(sheet([{ classId: 'monk', level: 3 }], { edition: '2014' }));
+  expect(monk).toEqual(expect.arrayContaining(['class:monk#ki', 'class:monk#deflect-missiles']));
+  expect(monk).not.toContain('class:monk#monastic-tradition');
+  const others = (['barbarian', 'bard', 'druid', 'fighter', 'ranger', 'rogue', 'sorcerer', 'warlock', 'wizard'] as const).map((classId) => ({ classId, level: 3 }));
+  expect(keys(sheet(others, { edition: '2014' })).some((k) => /path|college|circle|archetype|origin|patron|tradition$/.test(k))).toBe(false);
+});
+
 it('leaves out what the sheet already has, in either language', () => {
   const character = sheet([{ classId: 'monk', level: 1 }], { features: [own('ARTS martiaux'), own('Unarmored Defense')] });
   expect(keys(character)).toEqual([]);
@@ -64,6 +72,14 @@ describe('powers', () => {
     expect(high).toHaveLength(8);
     expect(high.every((p) => p.text.length > 40)).toBe(true);
     expect(high[0].text.split('\n')).toHaveLength(2);
+  });
+
+  it.each(['fr', 'en'] as const)('knows the 2014 ones (%s)', (locale) => {
+    const ki = (level: number) =>
+      resourcePowers(sheet([{ classId: 'monk', level, subclassRef: 'srd:2014:way-of-the-open-hand' }], { edition: '2014' }), lookup, locale);
+    expect(ki(2).map((p) => p.cost)).toEqual([1, 1, 1]);
+    expect(ki(2).every((p) => p.text.length > 40 && !p.text.startsWith(p.name))).toBe(true);
+    expect(ki(20)).toHaveLength(8);
   });
 
   it('adds the features of the sheet that cost points', () => {
