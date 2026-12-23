@@ -68,7 +68,7 @@ What the pages need that the 2024 build does not (`read.ts`, `names.ts`):
 
 - the features and spell tables are read line by line: their layout differs from one language to the other (the number of cantrips is in one table or the other), the dashes of the English PDF are lost glyphs, and the monk's features are printed beside their rows;
 - hit points, proficiencies and starting equipment are cut out before the paragraphs are built, as they land in the middle of the features when the columns are read in order;
-- `TEXT_FIXES` holds the three places where the geometry of the page misleads the reader, `TABLE_ALIASES` the table cells that are not named like their feature.
+- `TEXT_FIXES` holds the three places where the geometry of the page misleads the reader, `TABLE_ALIASES` the table cells that are not named like their feature, `FRENCH_NAMES` the one French name the app shows otherwise than printed.
 
 Blocking checks: 12 classes, same features in both languages at the same levels (row by row), levels 1 to 20, hit dice, proficiency bonus and spell slots equal to `src/rules`, subclass levels equal to those of `srd-origins.json`, level named by a feature's text among those of the table, options and prerequisites matched one to one, same bullets and table shapes, no empty field, no page number, footer (the French "usage personnel" one included), cut word or half sentence. The report also lists, to be read by a human, the words the text layer may have cut or glued.
 

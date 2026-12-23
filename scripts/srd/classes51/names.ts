@@ -107,6 +107,14 @@ export const TABLE_ALIASES: Record<'en' | 'fr', Record<string, { headings: strin
   },
 };
 
+/**
+ * French names shown instead of the printed one, by "class/feature": the French 5.1 PDF already uses the 2024 name,
+ * while the French 2014 books and sheets say "Restauration arcanique".
+ */
+export const FRENCH_NAMES: Record<string, { printed: string; shown: string }> = {
+  'wizard/arcane-recovery': { printed: 'Restauration magique', shown: 'Restauration arcanique' },
+};
+
 /** A table cell that stands for "a feature of your subclass". */
 export const SUBCLASS_CELLS: Record<SrdClassId, { en: string; fr: string }> = {
   barbarian: { en: 'Path feature', fr: 'Aptitude de voie' },

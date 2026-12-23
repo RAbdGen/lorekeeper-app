@@ -4,7 +4,8 @@ import { getOriginCatalog, makeLookup } from '../../origins';
 import { setCustomClasses } from '../../../rules/customClasses';
 import type { CustomClass } from '../../../db/customClasses';
 import { customClassInput } from '../../../test-utils/backupFixture';
-import { autoFeatures, resourcePowers } from '../autoFeatures';
+import { toggleMetamagic } from '../../play/logic';
+import { autoFeatures, metamagicCost, metamagicOf, resourcePowers } from '../autoFeatures';
 
 const custom = (id: number, kind: CustomOrigin['kind'], extra: Partial<CustomOrigin> = {}): CustomOrigin => ({
   id, ref: `custom:${id}`, kind, classId: null, parentRef: null, edition: null,
@@ -16,7 +17,7 @@ const lookup = makeLookup(getOriginCatalog(), [custom(1, 'subclass', { classId: 
 
 type Row = { classId: Character['classes'][number]['classId']; level: number; subclassRef?: string; subclass?: string };
 const sheet = (classes: Row[], extra: Partial<Character> = {}) => ({
-  edition: '2024' as const, species: '', speciesRef: null, speciesOptionRef: null, features: [] as CharacterFeature[],
+  edition: '2024' as const, species: '', speciesRef: null, speciesOptionRef: null, features: [] as CharacterFeature[], metamagic: [] as string[],
   ...extra,
   level: classes.reduce((sum, c) => sum + c.level, 0),
   classes: classes.map((c, id) => ({ id, subclass: null, subclassRef: null, hitDiceUsed: 0, spellSaveDcOverride: null, spellAttackOverride: null, ...c })),
@@ -110,7 +111,35 @@ describe('powers', () => {
   it('adds the features of the sheet that cost points', () => {
     const character = sheet([{ classId: 'sorcerer', level: 3 }], { features: [own('Sort jumeau', { cost: { resource: 'sorcery_points', amount: 1 } }), own('Note')] });
     expect(resourcePowers(character, lookup, 'fr')).toEqual([
-      { key: 'own:7', resource: 'sorcery_points', name: 'Sort jumeau', cost: 1, text: 'À moi.', custom: true },
+      { key: 'own:7', resource: 'sorcery_points', name: 'Sort jumeau', cost: 1, text: 'À moi.', custom: true, metamagic: { combines: false } },
     ]);
+  });
+
+  it('gives Metamagic to a Sorcerer of the level that has it', () => {
+    const of = (level: number, extra: Partial<Character> = {}) => metamagicOf(sheet([{ classId: 'sorcerer', level }], extra), 'fr');
+    expect(of(1)).toBeNull();
+    expect(of(2, { edition: '2014' })).toBeNull();
+    expect(metamagicOf(sheet([{ classId: 'wizard', level: 9 }], { metamagic: ['subtle-spell'] }), 'fr')).toBeNull();
+    expect([2, 10, 17].map((level) => of(level)?.allowed)).toEqual([2, 4, 6]);
+    expect([3, 10, 17].map((level) => of(level, { edition: '2014' })?.allowed)).toEqual([2, 3, 4]);
+    expect([6, 7].map((level) => of(level)?.perSpell)).toEqual([1, 2]);
+    expect(costs(sheet([{ classId: 'sorcerer', level: 3 }], { metamagic: ['quickened-spell', 'twinned-spell'] }))).toEqual([['Sort accéléré', 2], ['Sort jumeau', 1]]);
+  });
+
+  it('shows once an option also typed on the sheet, and prices the 2014 Twinned Spell by the spell', () => {
+    const typed = own('Sort Accéléré', { cost: { resource: 'sorcery_points', amount: 2 } });
+    const known = metamagicOf(sheet([{ classId: 'sorcerer', level: 3 }], { edition: '2014', features: [typed], metamagic: ['quickened-spell', 'twinned-spell', 'seeking-spell'] }), 'fr')!.known;
+    expect(known.map((p) => [p.name, p.cost, p.custom])).toEqual([['Sort jumeau', null, false], ['Sort Accéléré', 2, true]]);
+    expect([0, 1, 3].map((level) => metamagicCost(known[0], level))).toEqual([1, 1, 3]);
+  });
+
+  it('allows one option per spell, and the ones that combine', () => {
+    const { options } = metamagicOf(sheet([{ classId: 'sorcerer', level: 3 }]), 'en')!;
+    const [subtle, quickened, empowered] = ['subtle-spell', 'quickened-spell', 'empowered-spell'].map((id) => options.find((o) => o.id === id)!.power);
+    expect(toggleMetamagic([subtle], quickened, 1)).toEqual([quickened]);
+    expect(toggleMetamagic([subtle], quickened, 2)).toEqual([subtle, quickened]);
+    expect(toggleMetamagic([subtle], empowered, 1)).toEqual([subtle, empowered]);
+    expect(toggleMetamagic([empowered], quickened, 1)).toEqual([empowered, quickened]);
+    expect(toggleMetamagic([subtle, empowered], subtle, 1)).toEqual([empowered]);
   });
 });

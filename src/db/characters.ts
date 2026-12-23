@@ -7,6 +7,7 @@ import {
   type Ability,
   type AbilityScores,
 } from '../rules/abilities';
+import { isAttackBuild, type AttackBuild } from '../rules/attacks';
 import { RESOURCE_IDS, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { fixedHitPointMax } from '../rules/hitPoints';
@@ -14,7 +15,7 @@ import { MAX_CHARACTER_LEVEL, proficiencyBonus, xpForLevel } from '../rules/prof
 import { SKILL_IDS, isProficiencyRank, isSkillId, type ProficiencyRank, type SkillId } from '../rules/skills';
 import { MAX_SPELL_LEVEL, NO_SLOT_OVERRIDES, isSlotLevel, type SlotOverrides } from '../rules/spellcasting';
 import { DataError, invalid, notFound } from './errors';
-import { parseFeatureKeys } from './featureKeys';
+import { parseFeatureKeys, parseMetamagic } from './featureKeys';
 import { addMissingOriginal, type OriginalField } from './originalTexts';
 import { customRefId, isValidOriginRef, srdOptionParent } from './originRefs';
 import type { Locale } from './spells';
@@ -137,6 +138,8 @@ export interface CharacterAttack {
   damage: string;
   damageType: string;
   notes: string;
+  /** Set: the numbers are worked out from the sheet, and the typed ones above are empty. */
+  build: AttackBuild | null;
 }
 
 export interface CharacterAttackInput {
@@ -146,6 +149,17 @@ export interface CharacterAttackInput {
   damage?: string;
   damageType?: string;
   notes?: string;
+  build?: AttackBuild | null;
+}
+
+/** A stored `character_attacks.build`: null for an attack typed by hand, undefined when the text is neither. */
+export function parseAttackBuild(json: string): AttackBuild | null | undefined {
+  try {
+    const value: unknown = JSON.parse(json);
+    return value === null || isAttackBuild(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -211,6 +225,8 @@ export interface Character extends CharacterSummary {
   slotOverrides: SlotOverrides;
   /** Keys of the features of the rules shown on the play screen (`featureKeys.ts`). */
   pinnedFeatures: string[];
+  /** Metamagic options it knows, by SRD id. */
+  metamagic: string[];
 }
 
 /** Scalar fields of a sheet, all optional in a patch. */
@@ -319,6 +335,8 @@ interface CharacterRow {
   portrait_uri: string | null;
   /** Missing before schema 9 (tests of the older migrations). */
   pinned_features?: string;
+  /** Missing before schema 12. */
+  metamagic?: string;
   created_at: string;
   updated_at: string;
 }
@@ -500,6 +518,7 @@ function assertAttacks(attacks: readonly CharacterAttackInput[]): void {
   for (const a of attacks) {
     if (typeof a.name !== 'string' || a.name.trim() === '') throw invalid('Attack name is required');
     if (a.attackBonus != null) assertInt(a.attackBonus, 'attackBonus', -99, 99);
+    if (a.build != null && !isAttackBuild(a.build)) throw invalid('Invalid attack build');
   }
 }
 
@@ -789,17 +808,18 @@ async function writeAttacks(db: SqlDatabase, characterId: number, attacks: reado
     attacks,
     async (a, position, id) => {
       await db.runAsync(
-        `UPDATE character_attacks SET name = ?, attack_bonus = ?, damage = ?, damage_type = ?, notes = ?, position = ?
+        `UPDATE character_attacks SET name = ?, attack_bonus = ?, damage = ?, damage_type = ?, notes = ?, position = ?, build = ?
          WHERE id = ?`,
-        [...values(a, position), id],
+        [...values(a, position), JSON.stringify(a.build ?? null), id],
       );
     },
     async (a, position) => {
-      await db.runAsync(
+      const run = await db.runAsync(
         `INSERT INTO character_attacks (name, attack_bonus, damage, damage_type, notes, position, character_id)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [...values(a, position), characterId],
       );
+      if (a.build) await db.runAsync('UPDATE character_attacks SET build = ? WHERE id = ?', [JSON.stringify(a.build), run.lastInsertRowId]);
     },
   );
 }
@@ -1043,9 +1063,9 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
       damage: string;
       damage_type: string;
       notes: string;
+      build: string;
     }>(
-      `SELECT id, name, attack_bonus, damage, damage_type, notes
-       FROM character_attacks WHERE character_id = ? ORDER BY position, id`,
+      `SELECT * FROM character_attacks WHERE character_id = ? ORDER BY position, id`,
       [row.id],
     )
   ).map((a) => ({
@@ -1055,6 +1075,7 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     damage: a.damage,
     damageType: a.damage_type,
     notes: a.notes,
+    build: parseAttackBuild(a.build) ?? null,
   }));
 
   const slots: (number | null)[] = [...NO_SLOT_OVERRIDES.slots];
@@ -1102,6 +1123,7 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     attacks,
     slotOverrides: { slots, pact },
     pinnedFeatures: parseFeatureKeys(row.pinned_features ?? '[]') ?? [],
+    metamagic: parseMetamagic(row.metamagic ?? '[]') ?? [],
   };
 }
 
@@ -1120,6 +1142,14 @@ export async function setFeaturePinned(db: SqlDatabase, characterId: number, fea
     if (!parseFeatureKeys(json)) throw invalid(`Invalid feature key: ${feature}`);
     await db.runAsync('UPDATE characters SET pinned_features = ? WHERE id = ?', [json, characterId]);
   });
+}
+
+/** Replaces the Metamagic options the character knows. */
+export async function setMetamagic(db: SqlDatabase, characterId: number, ids: readonly string[]): Promise<void> {
+  const json = JSON.stringify(ids);
+  if (!parseMetamagic(json)) throw invalid('Invalid Metamagic options');
+  const run = await db.runAsync('UPDATE characters SET metamagic = ? WHERE id = ?', [json, characterId]);
+  if (run.changes === 0) throw notFound('Character', characterId);
 }
 
 /** All characters (summary only), most recently updated first. */
@@ -1323,12 +1353,13 @@ export function duplicateInput(source: Character, options: DuplicateOptions): Ne
       pinned,
       cost,
     })),
-    attacks: source.attacks.map(({ name, attackBonus, damage, damageType, notes }) => ({
+    attacks: source.attacks.map(({ name, attackBonus, damage, damageType, notes, build }) => ({
       name,
       attackBonus,
       damage,
       damageType,
       notes,
+      build,
     })),
     slotOverrides: levelsChanged ? NO_SLOT_OVERRIDES : source.slotOverrides,
   };
@@ -1350,7 +1381,11 @@ export async function duplicateCharacter(
     const input = duplicateInput(source, options);
     assertPatch(input);
     id = await insertCharacter(db, input);
-    await db.runAsync('UPDATE characters SET pinned_features = ? WHERE id = ?', [JSON.stringify(source.pinnedFeatures), id]);
+    await db.runAsync('UPDATE characters SET pinned_features = ?, metamagic = ? WHERE id = ?', [
+      JSON.stringify(source.pinnedFeatures),
+      JSON.stringify(source.metamagic),
+      id,
+    ]);
     await db.runAsync(
       `INSERT INTO character_spells (character_id, spell_id, status, source_class)
        SELECT ?, spell_id, status, source_class FROM character_spells WHERE character_id = ? ORDER BY id`,

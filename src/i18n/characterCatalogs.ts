@@ -17,6 +17,7 @@
  *    (« Pièces »); « Repos court », « Repos long ».
  */
 import type { CharacterSpellStatus } from '../db/characterSpells';
+import type { DamageType } from '../rules/attacks';
 import type { Coin, FeatureRecovery, FeatureSource, ProficiencyKind } from '../db/characters';
 import type { FormErrorCode } from '../features/characters/form';
 import type { SkillId } from '../rules/skills';
@@ -138,6 +139,7 @@ export interface CharacterCatalog {
     notes: string;
     empty: string;
   };
+  damageType: Record<DamageType, string>;
   characterForm: {
     newTitle: string;
     editTitle: string;
@@ -217,6 +219,21 @@ export interface CharacterCatalog {
     attackDamage: string;
     attackDamageType: string;
     attackNotes: string;
+    attackComputed: string;
+    attackFixedHint: string;
+    attackPreview: string;
+    attackAbility: string;
+    attackAbilityNone: string;
+    attackProficient: string;
+    attackMagicBonus: string;
+    magicDamage: string;
+    magicDamageNone: string;
+    magicDamageFlat: string;
+    magicDamageDice: string;
+    magicDamageValue: string;
+    diceCount: string;
+    diceSides: string;
+    damageTypeNone: string;
     addAttack: string;
     removeAttack: string;
     proficienciesHint: string;
@@ -400,6 +417,21 @@ export const enCharacters: CharacterCatalog = {
     notes: 'Notes',
     empty: 'Nothing written yet.',
   },
+  damageType: {
+    acid: 'Acid',
+    bludgeoning: 'Bludgeoning',
+    cold: 'Cold',
+    fire: 'Fire',
+    force: 'Force',
+    lightning: 'Lightning',
+    necrotic: 'Necrotic',
+    piercing: 'Piercing',
+    poison: 'Poison',
+    psychic: 'Psychic',
+    radiant: 'Radiant',
+    slashing: 'Slashing',
+    thunder: 'Thunder',
+  },
   characterForm: {
     newTitle: 'New character',
     editTitle: 'Edit',
@@ -479,6 +511,21 @@ export const enCharacters: CharacterCatalog = {
     attackDamage: 'Damage',
     attackDamageType: 'Damage type',
     attackNotes: 'Notes (range, properties)',
+    attackComputed: 'Follow the sheet',
+    attackFixedHint: 'Fixed values: they do not change with your level.',
+    attackPreview: '{{bonus}} to hit · {{damage}}',
+    attackAbility: 'Ability (attack and damage)',
+    attackAbilityNone: 'None',
+    attackProficient: 'Proficient (adds the Proficiency Bonus)',
+    attackMagicBonus: 'Magic bonus to the attack roll (optional)',
+    magicDamage: 'Magic bonus to damage',
+    magicDamageNone: 'No bonus',
+    magicDamageFlat: 'Fixed bonus',
+    magicDamageDice: 'Bonus dice',
+    magicDamageValue: 'Bonus',
+    diceCount: 'Number of dice',
+    diceSides: 'Die',
+    damageTypeNone: 'Not set',
     addAttack: 'Add an attack',
     removeAttack: 'Remove this attack',
     proficienciesHint: 'Separate entries with commas.',
@@ -673,6 +720,21 @@ export const frCharacters: CharacterCatalog = {
     notes: 'Notes',
     empty: 'Rien d’écrit pour l’instant.',
   },
+  damageType: {
+    acid: 'Acide',
+    bludgeoning: 'Contondants',
+    cold: 'Froid',
+    fire: 'Feu',
+    force: 'Force',
+    lightning: 'Foudre',
+    necrotic: 'Nécrotiques',
+    piercing: 'Perforants',
+    poison: 'Poison',
+    psychic: 'Psychiques',
+    radiant: 'Radiants',
+    slashing: 'Tranchants',
+    thunder: 'Tonnerre',
+  },
   characterForm: {
     newTitle: 'Nouveau personnage',
     editTitle: 'Modifier',
@@ -752,6 +814,21 @@ export const frCharacters: CharacterCatalog = {
     attackDamage: 'Dégâts',
     attackDamageType: 'Type de dégâts',
     attackNotes: 'Notes (portée, propriétés)',
+    attackComputed: 'Calculer d’après la fiche',
+    attackFixedHint: 'Valeurs fixes : elles ne changent pas avec le niveau.',
+    attackPreview: '{{bonus}} pour toucher · {{damage}}',
+    attackAbility: 'Caractéristique (attaque et dégâts)',
+    attackAbilityNone: 'Aucune',
+    attackProficient: 'Arme maîtrisée (bonus de maîtrise)',
+    attackMagicBonus: 'Bonus magique au jet d’attaque (facultatif)',
+    magicDamage: 'Bonus magique aux dégâts',
+    magicDamageNone: 'Pas de bonus',
+    magicDamageFlat: 'Bonus fixe',
+    magicDamageDice: 'Dé bonus',
+    magicDamageValue: 'Bonus',
+    diceCount: 'Nombre de dés',
+    diceSides: 'Type de dé',
+    damageTypeNone: 'Non précisé',
     addAttack: 'Ajouter une attaque',
     removeAttack: 'Retirer cette attaque',
     proficienciesHint: 'Séparez les entrées par des virgules.',

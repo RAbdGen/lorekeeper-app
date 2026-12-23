@@ -139,6 +139,28 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
   },
   // Schema 10 adds the user's own classes: none before.
   9: (data) => (typeof data === 'object' && data !== null && !Array.isArray(data) ? { customClasses: [], ...data } : data),
+  // Schema 11 adds a column to the attacks: all typed by hand before.
+  10: (data) => {
+    const characters = (data as { characters?: unknown } | null)?.characters;
+    if (!Array.isArray(characters)) return data;
+    return {
+      ...(data as object),
+      characters: characters.map((c: { children?: { character_attacks?: unknown } }) => {
+        const attacks = c?.children?.character_attacks;
+        if (!Array.isArray(attacks)) return c;
+        return { ...c, children: { ...c.children, character_attacks: attacks.map((a: object) => ({ build: 'null', ...a })) } };
+      }),
+    };
+  },
+  // Schema 12 adds a column to the characters: no Metamagic option known before.
+  11: (data) => {
+    const characters = (data as { characters?: unknown } | null)?.characters;
+    if (!Array.isArray(characters)) return data;
+    return {
+      ...(data as object),
+      characters: characters.map((c: { row?: object }) => (c?.row ? { ...c, row: { metamagic: '[]', ...c.row } } : c)),
+    };
+  },
 };
 
 export function upgradeData(

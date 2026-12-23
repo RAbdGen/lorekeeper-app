@@ -1,4 +1,5 @@
 import type { SpellSlotState } from '../../db/spellSlots';
+import type { ResourcePower } from '../characters/autoFeatures';
 
 /** How much blood the edges show: nothing from half of the Hit Points up, everything at 0. */
 export function bloodIntensity(hpCurrent: number, hpMax: number): number {
@@ -8,6 +9,15 @@ export function bloodIntensity(hpCurrent: number, hpMax: number): number {
 
 /** A quarter of the Hit Points or less: the blood beats. */
 export const isCritical = (hpCurrent: number, hpMax: number): boolean => hpMax > 0 && hpCurrent * 4 <= hpMax;
+
+/** Ticks or unticks an option: past `perSpell`, the oldest one leaves. Those that combine do not count. */
+export function toggleMetamagic(chosen: readonly ResourcePower[], power: ResourcePower, perSpell: number): ResourcePower[] {
+  if (chosen.includes(power)) return chosen.filter((p) => p !== power);
+  if (power.metamagic?.combines) return [...chosen, power];
+  const counted = chosen.filter((p) => !p.metamagic?.combines);
+  const leaving = counted.slice(0, Math.max(0, counted.length + 1 - perSpell));
+  return [...chosen.filter((p) => !leaving.includes(p)), power];
+}
 
 export type CastMode =
   | { kind: 'slot' | 'pact'; level: number; available: number; max: number }

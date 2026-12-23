@@ -11,10 +11,11 @@ import {
   FEATURE_SOURCES,
   PROFICIENCY_KINDS,
   SPELL_RULESETS,
+  parseAttackBuild,
 } from '../characters';
 import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities } from '../customClasses';
 import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
-import { parseFeatureKeys } from '../featureKeys';
+import { parseFeatureKeys, parseMetamagic } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
 import type { SqlValue } from '../types';
 
@@ -113,6 +114,7 @@ export const CHARACTERS: TableSpec = {
     backstory: text,
     notes: text,
     pinned_features: json((v) => parseFeatureKeys(v) !== null),
+    metamagic: json((v) => parseMetamagic(v) !== null),
     created_at: time,
     updated_at: time,
   },
@@ -206,6 +208,7 @@ export const CHILDREN = {
       damage: text,
       damage_type: text,
       notes: text,
+      build: json((v) => parseAttackBuild(v) !== undefined),
       position,
     },
   },

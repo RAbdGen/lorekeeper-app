@@ -13,6 +13,7 @@ import {
   CastSheet,
   ConvertSheet,
   HpBar,
+  MetamagicPicker,
   PowerSheet,
   RecoverSheet,
   RollSheet,
@@ -38,6 +39,7 @@ import {
   restorePlaySnapshot,
   setFeaturePinned,
   setInspiration,
+  setMetamagic,
   shortRest,
   slotRecoveryBudget,
   spendClassResource,
@@ -48,15 +50,16 @@ import {
   type ResourceState,
   type SlotRecoveryId,
 } from '@/db';
-import { autoFeatures, formatInteger, groupByLevel, resourcePowers, sheetNumbers, type ResourcePower } from '@/features/characters';
+import { autoFeatures, formatInteger, groupByLevel, metamagicOf, resourcePowers, sheetNumbers, type ResourcePower } from '@/features/characters';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
+import { useAttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
-import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, deathSaveOutcome, findDice, formatModifier, vitalStatus } from '@/rules';
+import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, deathSaveOutcome, formatModifier, vitalStatus, type Ability } from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
 const MAX_UNDO = 30;
@@ -117,8 +120,9 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [converting, setConverting] = useState<ResourceState | null>(null);
   const [power, setPower] = useState<ResourcePower | null>(null);
   const [xpOpen, setXpOpen] = useState(false);
+  const [choosingMetamagic, setChoosingMetamagic] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
-  const [rolling, setRolling] = useState<{ subject: RollSubject | null } | null>(null);
+  const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -127,13 +131,21 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   const numbers = useMemo(() => sheetNumbers(character), [character]);
+  const attackLine = useAttackLine();
   const groups = useMemo(() => groupByLevel(spells), [spells]);
   const { lookup } = useOriginLookup();
   const powers = useMemo(() => resourcePowers(character, lookup, locale), [character, lookup, locale]);
+  const metamagic = useMemo(() => metamagicOf(character, locale), [character, locale]);
   const pinnedRules = useMemo(
     () => autoFeatures(character, lookup, locale).flatMap((g) => g.features.filter((f) => character.pinnedFeatures.includes(f.key))),
     [character, lookup, locale],
   );
+  /** "Cost: 2 (Sorcery Points)", for a pinned feature that is also a power. */
+  const costOf = (powerKey: string) => {
+    const found = powers.find((p) => p.key === powerKey);
+    const resource = found && resources.find((r) => r.id === found.resource);
+    return found && resource && t('play.power.costOf', { cost: found.cost, resource: resource.name[locale] });
+  };
   const pinnedOwn = character.features.filter((f) => f.pinned);
   const { hpCurrent, hpMax, hpTemp, deathSaves } = character;
   const status = vitalStatus({
@@ -168,7 +180,13 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const act = (text: string, action: () => Promise<unknown>, onDone?: () => void) =>
     enqueue(async () => {
       const before = await takePlaySnapshot(db, character.id);
-      if ((await action()) === false) return t('play.done.nothing');
+      try {
+        if ((await action()) === false) return t('play.done.nothing');
+      } catch (e) {
+        // An action of several steps (Metamagic, then the slot) counts whole or not at all.
+        await restorePlaySnapshot(db, character.id, before);
+        throw e;
+      }
       history.current = [...history.current, before].slice(-MAX_UNDO);
       onDone?.();
       return text;
@@ -226,12 +244,26 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
     setRolling({ subject: { title: t('play.roll.deathSaveTitle'), bonus: 0, damage: [], once: { onLanded, note } } });
   };
 
-  const cast = (spell: CharacterSpell, mode: CastMode) => {
+  const saveMetamagic = (ids: string[]) => {
+    queue.current = queue.current
+      .then(() => setMetamagic(db, character.id, ids))
+      .then(
+        () => {
+          setMessage(t('play.metamagic.saved'));
+          reload();
+        },
+        () => setMessage(t('play.error')),
+      );
+  };
+
+  const cast = (spell: CharacterSpell, mode: CastMode, options: ResourcePower[], cost: number) => {
     const { name, school } = spell.spell;
     const spends = mode.kind === 'slot' || mode.kind === 'pact';
+    const text = spends ? t('play.done.castSlot', { spell: name, level: mode.level }) : t('play.done.castFree', { spell: name });
     act(
-      spends ? t('play.done.castSlot', { spell: name, level: mode.level }) : t('play.done.castFree', { spell: name }),
+      options.length > 0 ? t('play.metamagic.done', { text, names: options.map((o) => o.name).join(' + '), cost }) : text,
       async () => {
+        if (cost > 0) await spendClassResource(db, character.id, 'sorcery_points', cost);
         if (mode.kind === 'slot') await expendSpellSlot(db, character.id, mode.level);
         if (mode.kind === 'pact') await expendPactSlot(db, character.id);
       },
@@ -241,6 +273,18 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       },
     );
   };
+
+  const powerLine = (p: ResourcePower) => (
+    <PressableScale key={p.key} onPress={() => setPower(p)} pressedScale={0.985} accessibilityRole="button" style={styles.line}>
+      <View style={styles.flex}>
+        <Text variant="body">{p.name}</Text>
+        <Text variant="caption" color="textMuted">
+          {t('play.power.cost', { cost: p.cost ?? t('play.metamagic.spellLevel') })}
+        </Text>
+      </View>
+      <Icon name="sparkle" color={colors.accent} size={20} />
+    </PressableScale>
+  );
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -347,7 +391,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
               <FeatureItem
                 key={f.id}
                 name={f.name}
-                detail={f.maxUses === null ? undefined : t('sheet.uses', { spent: f.usesSpent, max: f.maxUses })}
+                detail={[f.maxUses === null ? null : t('sheet.uses', { spent: f.usesSpent, max: f.maxUses }), costOf(`own:${f.id}`)].filter(Boolean).join(' · ')}
                 text={f.description}
                 custom
                 pinned
@@ -369,37 +413,54 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
               </FeatureItem>
             ))}
             {pinnedRules.map((f) => (
-              <FeatureItem key={f.key} name={f.name} text={f.text} custom={f.custom} pinned onTogglePin={() => unpin(f.key)} />
+              <FeatureItem key={f.key} name={f.name} detail={costOf(f.key)} text={f.text} custom={f.custom} pinned onTogglePin={() => unpin(f.key)} />
             ))}
           </SheetSection>
         ) : null}
 
+        {[numbers.abilities.slice(0, 3), numbers.abilities.slice(3)].map((row) => (
+          <TileRow key={row[0].ability}>
+            {row.map((a) => (
+              <StatTile
+                key={a.ability}
+                label={t(`ability.${a.ability}.name`)}
+                value={formatModifier(a.modifier)}
+                hint={t('play.roll.hint')}
+                onPress={() => setRolling({ subject: null, ability: a.ability })}
+              />
+            ))}
+          </TileRow>
+        ))}
+
         {character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
-            {character.attacks.map((a) => (
-              <PressableScale
-                key={a.id}
-                onPress={() => setRolling({ subject: { title: a.name, bonus: a.attackBonus, damage: findDice(a.damage) } })}
-                // Neither a bonus nor dice: nothing to roll.
-                disabled={a.attackBonus === null && findDice(a.damage).length === 0}
-                pressedScale={0.985}
-                accessibilityRole="button"
-                accessibilityHint={t('play.roll.hint')}
-                style={styles.line}
-              >
-                <View style={styles.flex}>
-                  <Text variant="body">{a.name}</Text>
-                  {a.damage !== '' || a.damageType !== '' ? (
-                    <Text variant="caption" color="textMuted">
-                      {[a.damage, a.damageType].filter(Boolean).join(' ')}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text variant="bodyStrong" color="accent">
-                  {a.attackBonus === null ? t('sheet.noAttackRoll') : formatModifier(a.attackBonus)}
-                </Text>
-              </PressableScale>
-            ))}
+            {character.attacks.map((a) => {
+              const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
+              return (
+                <PressableScale
+                  key={a.id}
+                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls } })}
+                  // Neither a bonus nor dice: nothing to roll.
+                  disabled={line.bonus === null && line.rolls.length === 0}
+                  pressedScale={0.985}
+                  accessibilityRole="button"
+                  accessibilityHint={t('play.roll.hint')}
+                  style={styles.line}
+                >
+                  <View style={styles.flex}>
+                    <Text variant="body">{a.name}</Text>
+                    {line.damage !== '' ? (
+                      <Text variant="caption" color="textMuted">
+                        {line.damage}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text variant="bodyStrong" color="accent">
+                    {line.bonus === null ? t('sheet.noAttackRoll') : formatModifier(line.bonus)}
+                  </Text>
+                </PressableScale>
+              );
+            })}
           </SheetSection>
         ) : null}
 
@@ -444,18 +505,17 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                     onRegain={() => (isPool ? setPool({ resource: r, kind: 'regain' }) : changeResource(r, 'regain', 1))}
                   />
                   {powers
-                    .filter((p) => p.resource === r.id)
-                    .map((p) => (
-                      <PressableScale key={p.key} onPress={() => setPower(p)} pressedScale={0.985} accessibilityRole="button" style={styles.line}>
-                        <View style={styles.flex}>
-                          <Text variant="body">{p.name}</Text>
-                          <Text variant="caption" color="textMuted">
-                            {t('play.power.cost', { cost: p.cost })}
-                          </Text>
-                        </View>
-                        <Icon name="sparkle" color={colors.accent} size={20} />
-                      </PressableScale>
-                    ))}
+                    .filter((p) => p.resource === r.id && !p.metamagic)
+                    .map(powerLine)}
+                  {r.id === 'sorcery_points' && metamagic ? (
+                    <>
+                      <Text variant="bodyStrong" color="accent" accessibilityRole="header" style={styles.padded}>
+                        {t('play.metamagic.title')}
+                      </Text>
+                      {metamagic.known.map(powerLine)}
+                      <Button label={t('play.metamagic.choose')} compact onPress={() => setChoosingMetamagic(true)} style={styles.convert} />
+                    </>
+                  ) : null}
                   {r.id === 'sorcery_points' ? (
                     <Button label={t('play.convert.open')} compact onPress={() => setConverting(r)} style={styles.convert} />
                   ) : null}
@@ -588,15 +648,16 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           power={power}
           available={resources.find((r) => r.id === power.resource)?.available ?? 0}
           onClose={() => setPower(null)}
-          onUse={() => {
+          onUse={(cost) => {
             setPower(null);
-            act(t('play.power.used', { name: power.name, cost: power.cost }), () => spendClassResource(db, character.id, power.resource, power.cost));
+            act(t('play.power.used', { name: power.name, cost }), () => spendClassResource(db, character.id, power.resource, cost));
           }}
         />
       ) : null}
       {rolling ? (
         <RollSheet
           subject={rolling.subject}
+          ability={rolling.ability}
           numbers={numbers}
           effects={effects}
           onClose={() => setRolling(null)}
@@ -618,6 +679,16 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           }}
         />
       ) : null}
+      {choosingMetamagic && metamagic ? (
+        <MetamagicPicker
+          metamagic={metamagic}
+          onClose={() => setChoosingMetamagic(false)}
+          onSave={(ids) => {
+            setChoosingMetamagic(false);
+            saveMetamagic(ids);
+          }}
+        />
+      ) : null}
       {casting ? (
         <CastSheet
           spell={casting}
@@ -629,9 +700,11 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
               router.push({ pathname: '/spell/[slug]', params: { slug: casting.spell.slug, mode: character.spellRuleset } }),
             );
           }}
-          onCast={(mode) => {
+          metamagic={metamagic}
+          sorceryPoints={resources.find((r) => r.id === 'sorcery_points')?.available ?? 0}
+          onCast={(mode, options, cost) => {
             setCasting(null);
-            cast(casting, mode);
+            cast(casting, mode, options, cost);
           }}
         />
       ) : null}

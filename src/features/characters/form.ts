@@ -3,6 +3,7 @@ import {
   PROFICIENCY_KINDS,
   type Alignment,
   type Character,
+  type CharacterAttackInput,
   type CharacterEdition,
   type CharacterPatch,
   type Coin,
@@ -16,7 +17,8 @@ import type { CustomOriginUse } from '../../db/customOrigins';
 import { customRefId } from '../../db/originRefs';
 import type { OriginLookup } from '../origins/catalog';
 import { backgroundChoiceKeys, speciesChoiceKeys, subclassChoiceKeys, textIsOneOf } from '../origins/match';
-import { ABILITIES, MAX_ABILITY_SCORE, MIN_ABILITY_SCORE, abilityModifier, type Ability } from '../../rules/abilities';
+import { ABILITIES, MAX_ABILITY_SCORE, MIN_ABILITY_SCORE, abilityModifier, type Ability, type AbilityScores } from '../../rules/abilities';
+import { DEFAULT_ATTACK_BUILD, inferAttackBuild, type AttackBuild } from '../../rules/attacks';
 import type { ResourceId } from '../../rules/classResources';
 import type { ClassId } from '../../rules/classes';
 import { feetToMeters, metersToFeet } from '../../rules/combat';
@@ -71,6 +73,9 @@ export interface AttackDraft {
   damage: string;
   damageType: string;
   notes: string;
+  /** Set: worked out from the sheet, and the three fields above are not used. Its magic bonus is typed apart. */
+  build: AttackBuild | null;
+  magicBonus: string;
 }
 
 export interface CharacterDraft {
@@ -149,7 +154,19 @@ export function emptyFeatureDraft(): FeatureDraft {
 }
 
 export function emptyAttackDraft(): AttackDraft {
-  return { key: newKey('attack'), name: '', attackBonus: '', damage: '', damageType: '', notes: '' };
+  return { key: newKey('attack'), name: '', attackBonus: '', damage: '', damageType: '', notes: '', build: null, magicBonus: '' };
+}
+
+/** An attack typed by hand, now worked out from the sheet with the same numbers where it can. */
+export function typedAttackBuild(attack: AttackDraft, scores: AbilityScores, proficiency: number): Partial<AttackDraft> {
+  const bonus = parseInteger(attack.attackBonus);
+  const build = inferAttackBuild({ ...attack, attackBonus: Number.isNaN(bonus) ? null : bonus }, scores, proficiency);
+  return { build, magicBonus: build.attackBonus === 0 ? '' : String(build.attackBonus) };
+}
+
+/** The other way: the current numbers, to type over. */
+export function fixAttackDraft(bonus: number | null, damage: string): Partial<AttackDraft> {
+  return { build: null, magicBonus: '', attackBonus: bonus === null ? '' : String(bonus), damage, damageType: '' };
 }
 
 export function emptyDraft(unit: SpeedUnit): CharacterDraft {
@@ -442,6 +459,8 @@ export function draftFromCharacter(c: Character, unit: SpeedUnit): CharacterDraf
       damage: a.damage,
       damageType: a.damageType,
       notes: a.notes,
+      build: a.build,
+      magicBonus: a.build && a.build.attackBonus !== 0 ? String(a.build.attackBonus) : '',
     })),
     coins: Object.fromEntries(COINS.map((coin) => [coin, c.coins[coin] === 0 ? '' : String(c.coins[coin])])) as Record<
       Coin,
@@ -634,10 +653,17 @@ export function validateDraft(draft: CharacterDraft, unit: SpeedUnit): DraftResu
       },
     ];
   });
-  const attacks = draft.attacks.flatMap((a, i) => {
-    const blank = [a.name, a.attackBonus, a.damage, a.damageType, a.notes].every((s) => s.trim() === '');
+  const attacks = draft.attacks.flatMap((a, i): CharacterAttackInput[] => {
+    // A computed attack left as it was added counts as empty too.
+    const typed = a.build ? [a.magicBonus] : [a.attackBonus, a.damage, a.damageType];
+    const blank =
+      [a.name, a.notes, ...typed].every((s) => s.trim() === '') && (!a.build || JSON.stringify(a.build) === JSON.stringify(DEFAULT_ATTACK_BUILD));
     if (blank) return [];
     if (a.name.trim() === '') v.errors[`attacks.${i}.name`] = { code: 'required' };
+    if (a.build) {
+      const attackBonus = v.int(`attacks.${i}.magicBonus`, a.magicBonus, -99, 99) ?? 0;
+      return [{ id: a.id, name: a.name.trim(), notes: a.notes.trim(), build: { ...a.build, attackBonus } }];
+    }
     return [
       {
         id: a.id,

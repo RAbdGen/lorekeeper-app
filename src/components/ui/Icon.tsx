@@ -24,13 +24,15 @@ interface IconProps {
   name: IconName;
   color: ColorValue;
   size?: number;
+  /** Filled instead of outlined (pin only). */
+  filled?: boolean;
 }
 
 /**
  * Small stroke icon set drawn on a 24-unit grid. Hand-drawn paths keep the
  * icons consistent and work in Expo Go without an icon font.
  */
-export function Icon({ name, color, size = 24 }: IconProps) {
+export function Icon({ name, color, size = 24, filled = false }: IconProps) {
   return (
     <Svg
       width={size}
@@ -108,7 +110,7 @@ export function Icon({ name, color, size = 24 }: IconProps) {
       )}
       {name === 'pin' && (
         <>
-          <Path d="M9 4h6l-.8 6 3.3 3.5h-11L9.8 10 9 4Z" />
+          <Path d="M9 4h6l-.8 6 3.3 3.5h-11L9.8 10 9 4Z" fill={filled ? color : 'none'} />
           <Path d="M12 13.5v7" />
         </>
       )}

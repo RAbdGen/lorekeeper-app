@@ -40,6 +40,7 @@ describe('embedded SRD 5.1 classes', () => {
     expect(feature('monk', 'ki')?.level).toBe(2);
     expect(loadSrd51Class('monk').levels[1].values['ki-points']).toBe(2);
     expect(feature('wizard', 'arcane-recovery')?.level).toBe(1);
+    expect(feature('wizard', 'arcane-recovery')?.name.fr).toBe('Restauration arcanique');
     const [land] = loadSrdSubclassesOf(loadSrd51Class('druid'));
     expect(land).toMatchObject({ id: 'circle-of-the-land', edition: '2014' });
     expect(land.features.find((f) => f.id === 'natural-recovery')?.level).toBe(2);

@@ -13,6 +13,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'computed-attacks',
+    date: '2026-12-23',
+    changes: {
+      fr: [
+        'Attaques : choisissez la caractéristique, la maîtrise, les dés, le type de dégâts et les bonus magiques. Les totaux suivent votre niveau et vos caractéristiques.',
+        'Vos attaques déjà saisies ne changent pas. Pour les convertir, modifiez la fiche et activez « Calculer d’après la fiche ».',
+        'Mode Jeu : six cases, une par caractéristique, pour lancer un jet de sauvegarde, un jet de caractéristique ou une compétence.',
+        'Ensorceleur : choisissez vos options de Métamagie dans le mode Jeu, sous les points de Sorcellerie. Quand vous lancez un sort, elles vous sont proposées après l’emplacement, avec leur coût et leur effet.',
+        'Capacités épinglées : l’épingle est bien plus visible, et le coût en points s’affiche aussi dans le mode Jeu.',
+        'Magicien 2014 : la capacité s’appelle « Restauration arcanique ».',
+      ],
+      en: [
+        'Attacks: choose the ability, proficiency, dice, damage type and magic bonuses. The totals follow your level and your abilities.',
+        'The attacks you already typed do not change. To convert one, edit the sheet and turn on “Follow the sheet”.',
+        'Play mode: six tiles, one per ability, to roll a saving throw, an ability check or a skill.',
+        'Sorcerer: choose your Metamagic options in play mode, under the Sorcery Points. When you cast a spell, they are offered after the slot, with their cost and effect.',
+        'Pinned features: the pin is much easier to see, and the cost in points is also shown in play mode.',
+        'French only: the 2014 Wizard’s Arcane Recovery is now called “Restauration arcanique”.',
+      ],
+    },
+  },
+  {
     id: 'auto-features',
     date: '2026-12-23',
     changes: {

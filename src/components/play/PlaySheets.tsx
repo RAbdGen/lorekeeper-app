@@ -3,9 +3,11 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BottomSheet, Button, PressableScale, Text } from '@/components/ui';
 import type { CharacterSpell, SpellSlotState } from '@/db';
+import { metamagicCost, type Metamagic, type ResourcePower } from '@/features/characters';
 import { castModes, typeDigit, typeXpDigit, type CastMode } from '@/features/play';
 import { useT } from '@/i18n';
 import { colors, radii, spacing } from '@/theme';
+import { MetamagicStep } from './MetamagicSheets';
 
 export type AmountKind = 'damage' | 'heal' | 'temp';
 /** A pool of points (Lay on Hands): spent or given back. */
@@ -95,36 +97,55 @@ interface CastSheetProps {
   slots: SpellSlotState;
   onClose: () => void;
   onRead: () => void;
-  onCast: (mode: CastMode) => void;
+  /** Null when the character has none. */
+  metamagic: Metamagic | null;
+  sorceryPoints: number;
+  /** `cost`: Sorcery Points of the chosen Metamagic options. */
+  onCast: (mode: CastMode, powers: ResourcePower[], cost: number) => void;
 }
 
-/** How to cast a spell: which slot to spend, as a ritual, or without a slot. Mounted only while open. */
-export function CastSheet({ spell, slots, onClose, onRead, onCast }: CastSheetProps) {
+/** How to cast a spell: which slot to spend, as a ritual, or without a slot, then its Metamagic. Mounted only while open. */
+export function CastSheet({ spell, slots, metamagic, sorceryPoints, onClose, onRead, onCast }: CastSheetProps) {
   const { t } = useT();
   const sent = useRef(false);
   const modes = castModes(spell.spell, slots);
+  const [mode, setMode] = useState<CastMode | null>(null);
+  const levelOf = (m: CastMode) => ('level' in m ? m.level : spell.spell.level);
+  const cast = (m: CastMode, powers: ResourcePower[] = [], cost = 0) => {
+    if (sent.current) return;
+    sent.current = true;
+    onCast(m, powers, cost);
+  };
+  if (mode && metamagic) {
+    return (
+      <BottomSheet visible title={t('play.metamagic.title')} closeLabel={t('grimoire.close')} onClose={onClose}>
+        <ScrollView contentContainerStyle={styles.sheet}>
+          <MetamagicStep metamagic={metamagic} available={sorceryPoints} spellLevel={levelOf(mode)} onCast={(powers, cost) => cast(mode, powers, cost)} />
+        </ScrollView>
+      </BottomSheet>
+    );
+  }
   return (
     <BottomSheet visible title={spell.spell.name} closeLabel={t('grimoire.close')} onClose={onClose}>
       <ScrollView contentContainerStyle={styles.sheet}>
         <Text variant="small" color="textMuted">
           {[spell.spell.castingTime, spell.spell.range, spell.spell.duration].filter(Boolean).join(' · ')}
         </Text>
-        {modes.map((mode) => {
-          const spends = 'level' in mode;
+        {modes.map((way) => {
+          const spends = 'level' in way;
           const label = spends
-            ? t(mode.kind === 'pact' ? 'play.castPact' : 'play.castSlot', { level: mode.level, available: mode.available, max: mode.max })
-            : t(`play.cast.${mode.kind}`);
+            ? t(way.kind === 'pact' ? 'play.castPact' : 'play.castSlot', { level: way.level, available: way.available, max: way.max })
+            : t(`play.cast.${way.kind}`);
           return (
             <Button
-              key={spends ? `${mode.kind}${mode.level}` : mode.kind}
+              key={spends ? `${way.kind}${way.level}` : way.kind}
               label={label}
-              variant={mode.kind === 'cantrip' || (spends && mode.level === spell.spell.level) ? 'primary' : 'secondary'}
-              disabled={spends && mode.available === 0}
-              onPress={() => {
-                if (sent.current) return;
-                sent.current = true;
-                onCast(mode);
-              }}
+              variant={way.kind === 'cantrip' || (spends && way.level === spell.spell.level) ? 'primary' : 'secondary'}
+              disabled={spends && way.available === 0}
+              onPress={() =>
+                // Nothing to choose when no option can be paid for.
+                metamagic?.known.some((p) => metamagicCost(p, levelOf(way)) <= sorceryPoints) ? setMode(way) : cast(way)
+              }
               block
             />
           );
