@@ -113,6 +113,8 @@ export interface PlayCatalogText {
       save: string;
       checkOf: string;
       saveOf: string;
+      saveButton: string;
+      checkButton: string;
       hint: string;
       deathSave: string;
       deathSaveTitle: string;
@@ -271,6 +273,8 @@ export const enPlay: PlayCatalogText = {
       save: 'Save',
       checkOf: '{{name}} check',
       saveOf: '{{name}} saving throw',
+      saveButton: 'Saving throw {{bonus}}',
+      checkButton: 'Ability check {{bonus}}',
       hint: 'Opens the dice',
       deathSave: 'Roll the d20',
       deathSaveTitle: 'Death saving throw',
@@ -428,6 +432,8 @@ export const frPlay: PlayCatalogText = {
       save: 'Sauveg.',
       checkOf: 'Test de caractéristique : {{name}}',
       saveOf: 'Jet de sauvegarde : {{name}}',
+      saveButton: 'Jet de sauvegarde {{bonus}}',
+      checkButton: 'Jet de caractéristique {{bonus}}',
       hint: 'Ouvre les dés',
       deathSave: 'Lancer le d20',
       deathSaveTitle: 'Jet contre la mort',

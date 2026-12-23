@@ -9,6 +9,7 @@ import { migration007CharacterDrafts } from './007_character_drafts';
 import { migration008ClassResources } from './008_class_resources';
 import { migration009Features } from './009_features';
 import { migration010CustomClasses } from './010_custom_classes';
+import { migration011AttackBuilds } from './011_attack_builds';
 
 export interface Migration {
   /** Target `user_version`. Must be 1, 2, 3… in list order. */
@@ -32,4 +33,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration008ClassResources,
   migration009Features,
   migration010CustomClasses,
+  migration011AttackBuilds,
 ];

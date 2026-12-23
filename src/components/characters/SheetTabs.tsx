@@ -23,6 +23,7 @@ import {
   type SheetNumbers,
 } from '@/features/characters';
 import { normalizeText } from '@/features/spells';
+import { useAttackLine } from '@/hooks/useAttackLine';
 import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
 import { formatModifier } from '@/rules';
@@ -369,8 +370,9 @@ interface FeaturesTabProps extends TabProps {
   onPin: (feature: number | string, pinned: boolean) => void;
 }
 
-export function FeaturesTab({ character, locale, resources, groups, onPin }: FeaturesTabProps) {
+export function FeaturesTab({ character, numbers, locale, resources, groups, onPin }: FeaturesTabProps) {
   const { t } = useT();
+  const attackLine = useAttackLine();
   return (
     <View style={styles.tab}>
       {resources.length > 0 ? (
@@ -444,26 +446,27 @@ export function FeaturesTab({ character, locale, resources, groups, onPin }: Fea
             {t('sheet.noAttacks')}
           </Text>
         ) : (
-          character.attacks.map((a, i) => (
-            <View key={a.id} style={[styles.entry, i < character.attacks.length - 1 && styles.rule]}>
-              <View style={styles.entryHead}>
-                <Text variant="bodyStrong" style={styles.flex}>
-                  {a.name}
-                </Text>
-                <Text variant="bodyStrong" color="accent" accessibilityLabel={`${t('sheet.attackBonus')} ${a.attackBonus ?? ''}`}>
-                  {a.attackBonus === null ? t('sheet.noAttackRoll') : formatModifier(a.attackBonus)}
-                </Text>
+          character.attacks.map((a, i) => {
+            const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
+            return (
+              <View key={a.id} style={[styles.entry, i < character.attacks.length - 1 && styles.rule]}>
+                <View style={styles.entryHead}>
+                  <Text variant="bodyStrong" style={styles.flex}>
+                    {a.name}
+                  </Text>
+                  <Text variant="bodyStrong" color="accent" accessibilityLabel={`${t('sheet.attackBonus')} ${line.bonus ?? ''}`}>
+                    {line.bonus === null ? t('sheet.noAttackRoll') : formatModifier(line.bonus)}
+                  </Text>
+                </View>
+                {line.damage !== '' ? <Text variant="small">{line.damage}</Text> : null}
+                {a.notes !== '' ? (
+                  <Text variant="caption" color="textMuted">
+                    {a.notes}
+                  </Text>
+                ) : null}
               </View>
-              {a.damage !== '' || a.damageType !== '' ? (
-                <Text variant="small">{[a.damage, a.damageType].filter((s) => s !== '').join(' ')}</Text>
-              ) : null}
-              {a.notes !== '' ? (
-                <Text variant="caption" color="textMuted">
-                  {a.notes}
-                </Text>
-              ) : null}
-            </View>
-          ))
+            );
+          })
         )}
       </SheetSection>
     </View>

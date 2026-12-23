@@ -664,7 +664,7 @@ describe('versions', () => {
     for (let v = FIRST_BACKUP_SCHEMA; v < latestSchemaVersion(); v += 1) expect(BACKUP_STEPS[v]).toBeDefined();
   });
 
-  /** The data without the user's own classes, nor anything that names one. */
+  /** The data without the user's own classes, nor anything that names one, nor computed attacks (schema 11). */
   function withoutClasses(data: any) {
     const isOwn = (value: unknown) => String(value).startsWith('custom-');
     data.customClasses = [];
@@ -675,6 +675,7 @@ describe('versions', () => {
       c.children.character_spells = c.children.character_spells.filter((r: any) => !isOwn(r.source_class));
       c.children.character_original_texts = c.children.character_original_texts.filter((r: any) => !isOwn(r.class_id));
       c.row.pinned_features = remapFeatureKeys(c.row.pinned_features, (id) => id, () => undefined);
+      for (const a of c.children.character_attacks) a.build = 'null';
     }
     return data;
   }
@@ -692,6 +693,21 @@ describe('versions', () => {
     sameUpToIds(await readBackupData(target), expected);
     await applyBackup(target, read.data, { kind: 'replace', expected: await readBackupData(target) });
     sameUpToIds(await readBackupData(target), expected);
+  });
+
+  it('restores the attacks of schema 10 as typed by hand, and refuses a broken build', async () => {
+    const attacks = (data: BackupData) => data.characters.flatMap((c) => c.children.character_attacks);
+    expect(attacks(backup.data).some((a) => a.build !== 'null')).toBe(true);
+    const read = parseBackup(tamper((b) => {
+      b.schemaVersion = 10;
+      for (const c of b.data.characters) for (const a of c.children.character_attacks) delete a.build;
+    }));
+    expect(attacks(read.data).every((a) => a.build === 'null')).toBe(true);
+    await applyBackup(target, read.data, all(read.data));
+    sameUpToIds(await readBackupData(target), read.data);
+    expect(() => parseBackup(tamper((b) => {
+      for (const c of b.data.characters) for (const a of c.children.character_attacks) a.build = '{"ability":"luck"}';
+    }))).toThrow();
   });
 
   // An older database cannot be read by this app, so the old file is the current one with what schemas 8 to 10

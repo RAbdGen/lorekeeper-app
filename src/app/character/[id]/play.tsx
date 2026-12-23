@@ -50,13 +50,14 @@ import {
 } from '@/db';
 import { autoFeatures, formatInteger, groupByLevel, resourcePowers, sheetNumbers, type ResourcePower } from '@/features/characters';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
+import { useAttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
-import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, deathSaveOutcome, findDice, formatModifier, vitalStatus } from '@/rules';
+import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, deathSaveOutcome, formatModifier, vitalStatus, type Ability } from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
 const MAX_UNDO = 30;
@@ -118,7 +119,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [power, setPower] = useState<ResourcePower | null>(null);
   const [xpOpen, setXpOpen] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
-  const [rolling, setRolling] = useState<{ subject: RollSubject | null } | null>(null);
+  const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -127,6 +128,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const queue = useRef<Promise<void>>(Promise.resolve());
 
   const numbers = useMemo(() => sheetNumbers(character), [character]);
+  const attackLine = useAttackLine();
   const groups = useMemo(() => groupByLevel(spells), [spells]);
   const { lookup } = useOriginLookup();
   const powers = useMemo(() => resourcePowers(character, lookup, locale), [character, lookup, locale]);
@@ -374,32 +376,49 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           </SheetSection>
         ) : null}
 
+        {[numbers.abilities.slice(0, 3), numbers.abilities.slice(3)].map((row) => (
+          <TileRow key={row[0].ability}>
+            {row.map((a) => (
+              <StatTile
+                key={a.ability}
+                label={t(`ability.${a.ability}.name`)}
+                value={formatModifier(a.modifier)}
+                hint={t('play.roll.hint')}
+                onPress={() => setRolling({ subject: null, ability: a.ability })}
+              />
+            ))}
+          </TileRow>
+        ))}
+
         {character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
-            {character.attacks.map((a) => (
-              <PressableScale
-                key={a.id}
-                onPress={() => setRolling({ subject: { title: a.name, bonus: a.attackBonus, damage: findDice(a.damage) } })}
-                // Neither a bonus nor dice: nothing to roll.
-                disabled={a.attackBonus === null && findDice(a.damage).length === 0}
-                pressedScale={0.985}
-                accessibilityRole="button"
-                accessibilityHint={t('play.roll.hint')}
-                style={styles.line}
-              >
-                <View style={styles.flex}>
-                  <Text variant="body">{a.name}</Text>
-                  {a.damage !== '' || a.damageType !== '' ? (
-                    <Text variant="caption" color="textMuted">
-                      {[a.damage, a.damageType].filter(Boolean).join(' ')}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text variant="bodyStrong" color="accent">
-                  {a.attackBonus === null ? t('sheet.noAttackRoll') : formatModifier(a.attackBonus)}
-                </Text>
-              </PressableScale>
-            ))}
+            {character.attacks.map((a) => {
+              const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
+              return (
+                <PressableScale
+                  key={a.id}
+                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls } })}
+                  // Neither a bonus nor dice: nothing to roll.
+                  disabled={line.bonus === null && line.rolls.length === 0}
+                  pressedScale={0.985}
+                  accessibilityRole="button"
+                  accessibilityHint={t('play.roll.hint')}
+                  style={styles.line}
+                >
+                  <View style={styles.flex}>
+                    <Text variant="body">{a.name}</Text>
+                    {line.damage !== '' ? (
+                      <Text variant="caption" color="textMuted">
+                        {line.damage}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text variant="bodyStrong" color="accent">
+                    {line.bonus === null ? t('sheet.noAttackRoll') : formatModifier(line.bonus)}
+                  </Text>
+                </PressableScale>
+              );
+            })}
           </SheetSection>
         ) : null}
 
@@ -597,6 +616,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       {rolling ? (
         <RollSheet
           subject={rolling.subject}
+          ability={rolling.ability}
           numbers={numbers}
           effects={effects}
           onClose={() => setRolling(null)}

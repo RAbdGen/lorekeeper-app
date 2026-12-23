@@ -1,3 +1,4 @@
+import { DEFAULT_ATTACK_BUILD } from '../rules/attacks';
 import { addCharacterSpell } from '../db/characterSpells';
 import { createCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
 import { createCustomClass, type CustomClassInput } from '../db/customClasses';
@@ -140,6 +141,10 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
     });
     await addCharacterSpell(db, other.id, { spellId: custom, status: 'prepared', sourceClass: cls.classId });
     await setFeaturePinned(db, other.id, `class:${cls.classId}#f1`, true);
+  }
+  if (version!.user_version >= 11) {
+    const fire = { kind: 'dice', count: 2, sides: 6, type: 'fire' } as const;
+    await updateCharacter(db, other.id, { attacks: [{ name: 'Flaming sword', build: { ...DEFAULT_ATTACK_BUILD, attackBonus: 1, damageBonus: fire } }] });
   }
   return { hero: hero.id, other: other.id };
 }

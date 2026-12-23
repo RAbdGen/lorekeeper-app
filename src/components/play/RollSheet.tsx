@@ -12,6 +12,7 @@ import {
   formatModifier,
   rollD20,
   rollFormula,
+  type Ability,
   type D20Roll,
   type DiceFormula,
   type FormulaRoll,
@@ -24,7 +25,10 @@ import { Die, ROLL_MS, STAGGER_MS } from './Die';
 export interface RollSubject {
   title: string;
   bonus: number | null;
-  damage: DiceFormula[];
+  /** `type`: the damage type, said on the buttons. */
+  damage: (DiceFormula & { type?: string })[];
+  /** An ability check: the skills of the ability are listed under it. */
+  skillsOf?: Ability;
   /** A roll that counts once (death save): made on opening, and told when the die lands. */
   once?: { onLanded: (natural: number) => void; note: (natural: number) => string };
 }
@@ -32,8 +36,9 @@ export interface RollSubject {
 type Shown = { kind: 'd20'; roll: D20Roll } | { kind: 'dice'; roll: FormulaRoll; formula: DiceFormula; label: string };
 
 interface RollSheetProps {
-  /** Null: opens on the list of everything to roll. */
+  /** Null: opens on the rolls of `ability`, or on the list of everything to roll. */
   subject: RollSubject | null;
+  ability?: Ability;
   numbers: SheetNumbers;
   /** The dice roll on screen; without it the result is there at once. */
   effects: boolean;
@@ -43,9 +48,10 @@ interface RollSheetProps {
 }
 
 /** Rolls the dice of the character. Nothing is written: there is nothing to undo. Mounted only while open. */
-export function RollSheet({ subject: initial, numbers, effects, onClose, onRolled }: RollSheetProps) {
+export function RollSheet({ subject: initial, ability: initialAbility, numbers, effects, onClose, onRolled }: RollSheetProps) {
   const { t } = useT();
   const [subject, setSubject] = useState(initial);
+  const [ability, setAbility] = useState(initialAbility ?? null);
   const reducedMotion = useReducedMotion();
   const animated = effects && !reducedMotion;
   const [current, setCurrent] = useState<{ id: number; title: string; shown: Shown } | null>(() =>
@@ -65,7 +71,7 @@ export function RollSheet({ subject: initial, numbers, effects, onClose, onRolle
   };
 
   return (
-    <BottomSheet visible title={subject?.title ?? t('play.roll.title')} closeLabel={t('grimoire.close')} onClose={onClose}>
+    <BottomSheet visible title={subject?.title ?? (ability ? t(`ability.${ability}.name`) : t('play.roll.title'))} closeLabel={t('grimoire.close')} onClose={onClose}>
       <ScrollView contentContainerStyle={styles.sheet}>
         {current ? (
           <Result key={current.id} shown={current.shown} note={subject?.once?.note} animated={animated} onLanded={() => land(current)} />
@@ -75,10 +81,25 @@ export function RollSheet({ subject: initial, numbers, effects, onClose, onRolle
         ) : subject ? (
           // Not before it lands: the buttons would tell a natural 20.
           <Subject subject={subject} shown={current && landed === current.id ? current.shown : null} onShow={(next) => show(next, subject.title)} />
-        ) : (
+        ) : ability ? null : (
           <FreeDice onShow={show} />
         )}
-        {subject?.once ? null : subject ? <Button label={t('play.roll.others')} variant="ghost" onPress={() => open(null)} block /> : <Menu numbers={numbers} onPick={open} />}
+        {subject?.skillsOf ? <Skills numbers={numbers} ability={subject.skillsOf} onPick={open} /> : null}
+        {subject || !ability ? null : <AbilityMenu numbers={numbers} ability={ability} onPick={open} />}
+        {subject?.once ? null : subject || ability ? (
+          <Button
+            label={t('play.roll.others')}
+            variant="ghost"
+            onPress={() => {
+              // From a roll of an ability back to its choices, then to everything.
+              if (!subject) setAbility(null);
+              open(null);
+            }}
+            block
+          />
+        ) : (
+          <Menu numbers={numbers} onPick={open} />
+        )}
       </ScrollView>
     </BottomSheet>
   );
@@ -195,8 +216,9 @@ function Subject({ subject, shown, onShow }: { subject: RollSubject; shown: Show
   const { t } = useT();
   const { bonus, damage } = subject;
   const critical = shown?.kind === 'd20' && shown.roll.natural === 20;
-  const roll = (formula: DiceFormula, double: boolean) =>
-    onShow({ kind: 'dice', roll: rollFormula(formula, double), formula, label: formatFormula(formula, double) });
+  const withType = (dice: string, type?: string) => (type ? `${dice} ${type}` : dice);
+  const roll = (formula: RollSubject['damage'][number], double: boolean) =>
+    onShow({ kind: 'dice', roll: rollFormula(formula, double), formula, label: withType(formatFormula(formula, double), formula.type) });
   return (
     <>
       {bonus === null ? null : (
@@ -218,14 +240,14 @@ function Subject({ subject, shown, onShow }: { subject: RollSubject; shown: Show
       {damage.map((formula, i) => (
         <View key={i} style={styles.row}>
           <Button
-            label={t('play.roll.damage', { dice: formatFormula(formula) })}
+            label={t('play.roll.damage', { dice: withType(formatFormula(formula), formula.type) })}
             variant={bonus === null ? 'primary' : 'secondary'}
             onPress={() => roll(formula, false)}
             style={styles.half}
           />
           {bonus === null ? null : (
             <Button
-              label={t('play.roll.critical', { dice: formatFormula(formula, true) })}
+              label={t('play.roll.critical', { dice: withType(formatFormula(formula, true), formula.type) })}
               variant={critical ? 'primary' : 'secondary'}
               onPress={() => roll(formula, true)}
               style={styles.half}
@@ -296,9 +318,71 @@ function FreeDice({ onShow }: { onShow: (shown: Shown, title: string) => void })
   );
 }
 
-function Menu({ numbers, onPick }: { numbers: SheetNumbers; onPick: (subject: RollSubject) => void }) {
+interface PickProps {
+  numbers: SheetNumbers;
+  onPick: (subject: RollSubject) => void;
+}
+
+/** Saving throw or ability check. */
+function AbilityMenu({ numbers, ability, onPick }: PickProps & { ability: Ability }) {
+  const { t } = useT();
+  const { modifier, save } = numbers.abilities.find((a) => a.ability === ability)!;
+  const name = t(`ability.${ability}.name`);
+  return (
+    <>
+      <Button
+        label={t('play.roll.saveButton', { bonus: formatModifier(save.value) })}
+        onPress={() => onPick({ title: t('play.roll.saveOf', { name }), bonus: save.value, damage: [] })}
+        block
+      />
+      <Button
+        label={t('play.roll.checkButton', { bonus: formatModifier(modifier) })}
+        onPress={() => onPick({ title: t('play.roll.checkOf', { name }), bonus: modifier, damage: [], skillsOf: ability })}
+        block
+      />
+    </>
+  );
+}
+
+/** The skills, all or those of one ability (none for Constitution). */
+function Skills({ numbers, ability, onPick }: PickProps & { ability?: Ability }) {
   const { t } = useT();
   const { locale } = useLocale();
+  const skills = numbers.skills
+    .filter((s) => ability === undefined || s.ability === ability)
+    .map((s) => ({ id: s.skill, name: t(`skill.${s.skill}`), bonus: s.bonus.value }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale));
+  if (skills.length === 0) return null;
+  return (
+    <>
+      <Heading>{t('sheet.skills')}</Heading>
+      {skills.map((s) => (
+        <RollLine key={s.id} name={s.name} bonus={s.bonus} onPick={onPick} />
+      ))}
+    </>
+  );
+}
+
+function RollLine({ name, bonus, onPick }: { name: string; bonus: number; onPick: PickProps['onPick'] }) {
+  return (
+    <PressableScale
+      onPress={() => onPick({ title: name, bonus, damage: [] })}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${formatModifier(bonus)}`}
+      style={styles.line}
+    >
+      <Text variant="body" style={styles.flex}>
+        {name}
+      </Text>
+      <Text variant="bodyStrong" color="accent">
+        {formatModifier(bonus)}
+      </Text>
+    </PressableScale>
+  );
+}
+
+function Menu({ numbers, onPick }: PickProps) {
+  const { t } = useT();
   const className = useClassName();
   const pick = (title: string, bonus: number) => () => onPick({ title, bonus, damage: [] });
   const chip = (title: string, spoken: string, bonus: number) => (
@@ -311,25 +395,14 @@ function Menu({ numbers, onPick }: { numbers: SheetNumbers; onPick: (subject: Ro
       </Text>
     </PressableScale>
   );
-  const skills = numbers.skills
-    .map((s) => ({ id: s.skill, name: t(`skill.${s.skill}`), bonus: s.bonus.value }))
-    .sort((a, b) => a.name.localeCompare(b.name, locale));
-  const line = (key: string, name: string, bonus: number) => (
-    <PressableScale key={key} onPress={pick(name, bonus)} accessibilityRole="button" accessibilityLabel={`${name}, ${formatModifier(bonus)}`} style={styles.line}>
-      <Text variant="body" style={styles.flex}>
-        {name}
-      </Text>
-      <Text variant="bodyStrong" color="accent">
-        {formatModifier(bonus)}
-      </Text>
-    </PressableScale>
-  );
   return (
     <>
       {numbers.spellcasting.length > 0 ? (
         <>
           <Heading>{t('play.roll.spells')}</Heading>
-          {numbers.spellcasting.map((s) => line(s.classId, t('play.roll.spellAttack', { class: className(s.classId) }), s.attack.value))}
+          {numbers.spellcasting.map((s) => (
+            <RollLine key={s.classId} name={t('play.roll.spellAttack', { class: className(s.classId) })} bonus={s.attack.value} onPick={onPick} />
+          ))}
         </>
       ) : null}
       <Heading>{t('play.roll.abilities')}</Heading>
@@ -345,8 +418,7 @@ function Menu({ numbers, onPick }: { numbers: SheetNumbers; onPick: (subject: Ro
           </View>
         );
       })}
-      <Heading>{t('sheet.skills')}</Heading>
-      {skills.map((s) => line(s.id, s.name, s.bonus))}
+      <Skills numbers={numbers} onPick={onPick} />
     </>
   );
 }

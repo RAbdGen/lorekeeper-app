@@ -26,7 +26,7 @@ import { EN_PDF_51, FR_PDF_51 } from '../origins/sources.ts';
 import { buildVocabulary, type ParseNotes } from '../parseChapter.ts';
 import { fetchPinned, sha256Of } from '../sources.ts';
 import { foldKey, ucfirst } from '../textUtils.ts';
-import { CLASSES, FEATURE_OPTIONS, INVOCATIONS, METAMAGIC, NONE, SUBCLASS_CELLS, TABLE_ALIASES, TEXT_FIXES, type ClassDef, type Pair } from './names.ts';
+import { CLASSES, FEATURE_OPTIONS, FRENCH_NAMES, INVOCATIONS, METAMAGIC, NONE, SUBCLASS_CELLS, TABLE_ALIASES, TEXT_FIXES, type ClassDef, type Pair } from './names.ts';
 import { fixesMet, markup, readClass, sections, type Lang, type RawClass, type RawSection } from './read.ts';
 
 // `src/rules` imports its modules without extensions, as the bundler wants; plain Node needs them.
@@ -314,7 +314,9 @@ function buildClass(def: ClassDef, raw: Both, subclasses: Subclass[]): Srd51Clas
       optionLists.push({ id: optionList, name: both('Eldritch Invocations', 'Manifestations occultes'), featureId: id, text: both(markup(invEn.intro, 'en', ''), markup(invFr.intro, 'fr', '')), options: list });
     }
 
-    return { id, name: both(en.name, fr.name), level: at4[0], levels: at4, text, options, feat: null, optionList };
+    const renamed = FRENCH_NAMES[at];
+    if (renamed) report.check(fr.name === renamed.printed, `${at}: the French PDF prints "${renamed.printed}"`);
+    return { id, name: both(en.name, renamed?.shown ?? fr.name), level: at4[0], levels: at4, text, options, feat: null, optionList };
   });
 
   const spellFeature = features.find((f) => f.id === (progression === 'pact' ? 'pact-magic' : 'spellcasting'));

@@ -7,6 +7,7 @@ import {
   type Ability,
   type AbilityScores,
 } from '../rules/abilities';
+import { isAttackBuild, type AttackBuild } from '../rules/attacks';
 import { RESOURCE_IDS, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { fixedHitPointMax } from '../rules/hitPoints';
@@ -137,6 +138,8 @@ export interface CharacterAttack {
   damage: string;
   damageType: string;
   notes: string;
+  /** Set: the numbers are worked out from the sheet, and the typed ones above are empty. */
+  build: AttackBuild | null;
 }
 
 export interface CharacterAttackInput {
@@ -146,6 +149,17 @@ export interface CharacterAttackInput {
   damage?: string;
   damageType?: string;
   notes?: string;
+  build?: AttackBuild | null;
+}
+
+/** A stored `character_attacks.build`: null for an attack typed by hand, undefined when the text is neither. */
+export function parseAttackBuild(json: string): AttackBuild | null | undefined {
+  try {
+    const value: unknown = JSON.parse(json);
+    return value === null || isAttackBuild(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -500,6 +514,7 @@ function assertAttacks(attacks: readonly CharacterAttackInput[]): void {
   for (const a of attacks) {
     if (typeof a.name !== 'string' || a.name.trim() === '') throw invalid('Attack name is required');
     if (a.attackBonus != null) assertInt(a.attackBonus, 'attackBonus', -99, 99);
+    if (a.build != null && !isAttackBuild(a.build)) throw invalid('Invalid attack build');
   }
 }
 
@@ -789,17 +804,18 @@ async function writeAttacks(db: SqlDatabase, characterId: number, attacks: reado
     attacks,
     async (a, position, id) => {
       await db.runAsync(
-        `UPDATE character_attacks SET name = ?, attack_bonus = ?, damage = ?, damage_type = ?, notes = ?, position = ?
+        `UPDATE character_attacks SET name = ?, attack_bonus = ?, damage = ?, damage_type = ?, notes = ?, position = ?, build = ?
          WHERE id = ?`,
-        [...values(a, position), id],
+        [...values(a, position), JSON.stringify(a.build ?? null), id],
       );
     },
     async (a, position) => {
-      await db.runAsync(
+      const run = await db.runAsync(
         `INSERT INTO character_attacks (name, attack_bonus, damage, damage_type, notes, position, character_id)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [...values(a, position), characterId],
       );
+      if (a.build) await db.runAsync('UPDATE character_attacks SET build = ? WHERE id = ?', [JSON.stringify(a.build), run.lastInsertRowId]);
     },
   );
 }
@@ -1043,9 +1059,9 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
       damage: string;
       damage_type: string;
       notes: string;
+      build: string;
     }>(
-      `SELECT id, name, attack_bonus, damage, damage_type, notes
-       FROM character_attacks WHERE character_id = ? ORDER BY position, id`,
+      `SELECT * FROM character_attacks WHERE character_id = ? ORDER BY position, id`,
       [row.id],
     )
   ).map((a) => ({
@@ -1055,6 +1071,7 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     damage: a.damage,
     damageType: a.damage_type,
     notes: a.notes,
+    build: parseAttackBuild(a.build) ?? null,
   }));
 
   const slots: (number | null)[] = [...NO_SLOT_OVERRIDES.slots];
@@ -1323,12 +1340,13 @@ export function duplicateInput(source: Character, options: DuplicateOptions): Ne
       pinned,
       cost,
     })),
-    attacks: source.attacks.map(({ name, attackBonus, damage, damageType, notes }) => ({
+    attacks: source.attacks.map(({ name, attackBonus, damage, damageType, notes, build }) => ({
       name,
       attackBonus,
       damage,
       damageType,
       notes,
+      build,
     })),
     slotOverrides: levelsChanged ? NO_SLOT_OVERRIDES : source.slotOverrides,
   };

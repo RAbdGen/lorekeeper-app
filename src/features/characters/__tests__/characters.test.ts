@@ -1,3 +1,4 @@
+import { DEFAULT_ATTACK_BUILD } from '../../../rules/attacks';
 import { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
 import { createCharacter, getCharacter, updateCharacter, type Character, type SpellRuleset } from '../../../db/characters';
 import { migrateDatabase } from '../../../db/migrate';
@@ -205,7 +206,7 @@ describe('validateDraft', () => {
       savingThrows: { charisma: { proficient: true } },
       proficiencies: { armor: ['Light', 'Medium'] },
       features: [{ name: 'Lay on Hands', maxUses: 1, recovery: 'long_rest', source: 'class' }],
-      attacks: [{ name: 'Longsword', attackBonus: 5, damage: '1d8+3', damageType: 'slashing' }],
+      attacks: [{ name: 'Longsword', attackBonus: 5, damage: '1d8+3', damageType: 'slashing' }, { name: 'Bow', build: { ...DEFAULT_ATTACK_BUILD, ability: 'dexterity', attackBonus: 1 } }],
       coins: { gp: 3 },
       slotOverrides: { slots: [2, null, null, null, null, null, null, null, null], pact: { max: 1, slotLevel: 1 } },
     });
@@ -219,6 +220,18 @@ describe('validateDraft', () => {
       const comparable = (c: Character) => ({ ...c, updatedAt: '', features: c.features.map((f) => ({ ...f })) });
       expect(comparable(saved)).toEqual(comparable(created));
     }
+  });
+
+  it('reads a computed attack, and drops one left as it was added', () => {
+    const draft = validDraft();
+    const added = { ...emptyAttackDraft(), build: DEFAULT_ATTACK_BUILD };
+    draft.attacks = [added, { ...added, name: 'Axe', magicBonus: '+2' }, { ...added, build: { ...DEFAULT_ATTACK_BUILD, proficient: false } }];
+    expect(validateDraft(draft, 'ft')).toMatchObject({ ok: false, errors: { 'attacks.2.name': { code: 'required' } } });
+    draft.attacks.pop();
+    const result = validateDraft(draft, 'ft');
+    expect(result.ok && result.patch.attacks).toEqual([{ id: undefined, name: 'Axe', notes: '', build: { ...DEFAULT_ATTACK_BUILD, attackBonus: 2 } }]);
+    draft.attacks[1].magicBonus = 'x';
+    expect(validateDraft(draft, 'ft')).toMatchObject({ ok: false, errors: { 'attacks.1.magicBonus': { code: 'integer' } } });
   });
 
   it('suggests the fixed Hit Point maximum and totals the levels', () => {

@@ -123,6 +123,7 @@ const SPECS: readonly Spec[] = [
 /** SRD 5.1 names that differ from the 5.2.1 ones. */
 const NAMES_2014: Partial<Record<ResourceId, LocalizedText>> = {
   focus_points: { en: 'Ki Points', fr: 'Points de ki' },
+  arcane_recovery: { en: 'Arcane Recovery', fr: 'Restauration arcanique' },
 };
 
 function max2024(spec: Spec, level: number): number {
