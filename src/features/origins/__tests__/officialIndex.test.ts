@@ -17,6 +17,7 @@ import {
   describeSpecies,
   describeSpeciesOption,
   describeSubclass,
+  digestPoints,
   filterOriginEntries,
   findDigest,
   getOriginCatalog,
@@ -466,6 +467,22 @@ describe('the user\'s options under an index entry', () => {
     expect(group.options.map((o) => o.ref)).toEqual(['custom:1']);
     const fields = { species: 'Zorblate (Zorblate perso)', speciesRef: 'srd:2024:zorblat', speciesOptionRef: 'custom:1' };
     expect(resolveSpecies(withoutIndex, fields, 'fr')).toMatchObject({ source: 'text', label: 'Zorblate (Zorblate perso)', ref: null });
+  });
+});
+
+describe('digest card', () => {
+  const point = { en: 'Synthetic', fr: 'Synthétique' };
+  const shown = (kind: Parameters<typeof digestPoints>[0]['kind']) => {
+    const { pros, cons } = digestPoints({ kind, edition: '2024', id: 'zorb', idea: point, pros: [point], cons: [point] });
+    return [pros.length, cons.length];
+  };
+
+  it('shows both lists for a class or subclass, strengths only for a species, neither for a background', () => {
+    expect(shown('class')).toEqual([1, 1]);
+    expect(shown('subclass')).toEqual([1, 1]);
+    expect(shown('species')).toEqual([1, 0]);
+    expect(shown('species_option')).toEqual([1, 0]);
+    expect(shown('background')).toEqual([0, 0]);
   });
 });
 

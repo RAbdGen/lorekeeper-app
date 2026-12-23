@@ -220,6 +220,14 @@ export function findDigest(
   return parsed.optionId ? null : (catalog.digests.get(indexKey({ kind, edition: parsed.edition, id: parsed.id })) ?? null);
 }
 
+/**
+ * The strengths and drawbacks a digest card shows: both for a class or a subclass, the strengths only for a
+ * species, race or sub-option, none for a background.
+ */
+export function digestPoints({ kind, pros, cons }: OfficialDigest): Pick<OfficialDigest, 'pros' | 'cons'> {
+  return { pros: kind === 'background' ? [] : pros, cons: kind === 'class' || kind === 'subclass' ? cons : [] };
+}
+
 export const otherLocale = (locale: Locale): Locale => (locale === 'fr' ? 'en' : 'fr');
 
 /**
