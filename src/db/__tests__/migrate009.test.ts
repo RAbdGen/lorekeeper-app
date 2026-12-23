@@ -3,6 +3,7 @@ import type { NodeSqliteDatabase } from '../../test-utils/nodeSqlite';
 import { duplicateCharacter, getCharacter, listCharacters, setFeaturePinned, updateCharacter } from '../characters';
 import { createCustomOrigin, listCustomOrigins, updateCustomOrigin, type CustomFeature } from '../customOrigins';
 import { getSchemaVersion, migrateDatabase } from '../migrate';
+import { MIGRATIONS } from '../migrations';
 
 let db: NodeSqliteDatabase;
 afterEach(() => db.close());
@@ -17,9 +18,9 @@ describe('migration v9 (features)', () => {
     const triggers = await rows("SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' ORDER BY name");
     const before = { list: await listCharacters(db), hero: await getCharacter(db, hero), options: await listCustomOrigins(db) };
 
-    await migrateDatabase(db);
+    await migrateDatabase(db, MIGRATIONS.slice(0, 9));
 
-    expect(await getSchemaVersion(db)).toBeGreaterThanOrEqual(9);
+    expect(await getSchemaVersion(db)).toBe(9);
     expect(await listCharacters(db)).toEqual(before.list);
     expect(await getCharacter(db, hero)).toEqual(before.hero);
     expect(await listCustomOrigins(db)).toEqual(before.options);

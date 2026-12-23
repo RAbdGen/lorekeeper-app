@@ -17,10 +17,11 @@
 import type { Alignment } from '../db/characters';
 import type { Locale, SpellSchool } from '../db/spells';
 import type { Ability } from '../rules/abilities';
-import type { ClassId } from '../rules/classes';
+import type { SrdClassId } from '../rules/classes';
 import { enBackup, frBackup, type BackupCatalog } from './backupCatalogs';
 import { enCharacters, frCharacters, type CharacterCatalog } from './characterCatalogs';
 import { enCreation, frCreation, type CreationCatalog } from './creationCatalogs';
+import { enCustomClass, frCustomClass, type CustomClassCatalogText } from './customClassCatalogs';
 import { enImport, frImport, type ImportCatalog } from './importCatalogs';
 import { enOrigins, frOrigins, type OriginCatalogText } from './originCatalogs';
 import { enPlay, frPlay, type PlayCatalogText } from './playCatalogs';
@@ -32,6 +33,7 @@ export interface Catalog
   extends BackupCatalog,
     CharacterCatalog,
     CreationCatalog,
+    CustomClassCatalogText,
     ImportCatalog,
     OriginCatalogText,
     PlayCatalogText,
@@ -166,7 +168,7 @@ export interface Catalog
     en: string;
   };
   school: Record<SpellSchool, string>;
-  class: Record<ClassId, string>;
+  class: Record<SrdClassId, string>;
   alignment: Record<Alignment, string>;
   ability: Record<Ability, { name: string; abbr: string }>;
   spellLevel: {
@@ -184,6 +186,7 @@ export const en: Catalog = {
   ...enImport,
   ...enOrigins,
   ...enBackup,
+  ...enCustomClass,
   ...enPlay,
   ...enTheme,
   ...enUpdates,
@@ -358,6 +361,7 @@ export const fr: Catalog = {
   ...frImport,
   ...frOrigins,
   ...frBackup,
+  ...frCustomClass,
   ...frPlay,
   ...frTheme,
   ...frUpdates,

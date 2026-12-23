@@ -1,4 +1,4 @@
-import type { ClassId } from '../../src/rules/classes.ts';
+import type { SrdClassId } from '../../src/rules/classes.ts';
 import type { PdfItem, PdfLine } from './pdfLayout.ts';
 import {
   EN_CLASSES,
@@ -45,7 +45,7 @@ export interface Layout51 {
   /** Compounds whose hyphen is real but that the document's vocabulary cannot prove (found by reviewing the guesses of the build report). */
   keepHyphens: string[];
   /** Class named by a list heading ("Bard Spells", "Sorts de barde"), or null. */
-  classHeading(text: string): ClassId | null;
+  classHeading(text: string): SrdClassId | null;
   parseSubtitle(text: string): { level: number; school: SchoolCode; ritual: boolean } | null;
 }
 
@@ -152,9 +152,9 @@ export function spellChapterLines(all: readonly PdfLine[], layout: Layout51): Pd
  * Class lists of the "Spell Lists" chapter: folded spell name -> classes.
  * Names that wrap would show up as unknown names when the lists are matched to the spell titles.
  */
-export function parseSpellLists(all: readonly PdfLine[], layout: Layout51): Map<string, Set<ClassId>> {
-  const lists = new Map<string, Set<ClassId>>();
-  let current: ClassId | null = null;
+export function parseSpellLists(all: readonly PdfLine[], layout: Layout51): Map<string, Set<SrdClassId>> {
+  const lists = new Map<string, Set<SrdClassId>>();
+  let current: SrdClassId | null = null;
   for (const l of chapter(all, layout.listsTitle)) {
     if (l.font.size === 21) {
       current = layout.classHeading(l.text);
@@ -163,7 +163,7 @@ export function parseSpellLists(all: readonly PdfLine[], layout: Layout51): Map<
       // "1st Level", "Cantrips (0 Level)": the level is read from the spell itself.
     } else if (current !== null && /Cambria/.test(l.font.family)) {
       const key = foldKey(l.text);
-      const set = lists.get(key) ?? new Set<ClassId>();
+      const set = lists.get(key) ?? new Set<SrdClassId>();
       set.add(current);
       lists.set(key, set);
     }
@@ -364,7 +364,7 @@ export function parseChapter51(
   layout: Layout51,
   vocab: Vocabulary,
   notes: ParseNotes,
-  lists: ReadonlyMap<string, ReadonlySet<ClassId>>,
+  lists: ReadonlyMap<string, ReadonlySet<SrdClassId>>,
 ): ParsedSpell[] {
   const spells: ParsedSpell[] = [];
   for (const block of splitBlocks(spellChapterLines(all, layout))) {

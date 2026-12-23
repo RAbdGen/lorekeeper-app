@@ -1,6 +1,6 @@
 import { ABILITIES } from '../../rules/abilities';
-import { CLASS_IDS } from '../../rules/classes';
 import { RESOURCE_IDS } from '../../rules/classResources';
+import { HIT_DICE } from '../../rules/hitPoints';
 import { SKILL_IDS } from '../../rules/skills';
 import { CHARACTER_SPELL_STATUSES } from '../characterSpells';
 import {
@@ -12,6 +12,7 @@ import {
   PROFICIENCY_KINDS,
   SPELL_RULESETS,
 } from '../characters';
+import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities } from '../customClasses';
 import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
 import { parseFeatureKeys } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
@@ -28,12 +29,15 @@ import type { SqlValue } from '../types';
  * excluded below with a reason.
  */
 export type ColumnSpec =
-  | { type: 'int'; min: number; max: number; nullable?: boolean }
+  /** `among`: only these values. */
+  | { type: 'int'; min: number; max: number; nullable?: boolean; among?: readonly number[] }
   /** `filled`: as `trim(x) <> ''` in SQL, which trims spaces only. */
   | { type: 'text'; nullable?: boolean; filled?: boolean }
   | { type: 'enum'; values: readonly string[]; nullable?: boolean }
   /** `strftime('%Y-%m-%dT%H:%M:%fZ')`. */
   | { type: 'time'; nullable?: boolean }
+  /** An SRD class or `custom-<id>`; `empty`: or ''. */
+  | { type: 'class'; nullable?: boolean; empty?: boolean }
   | { type: 'ref'; slot: 'plain' | 'option'; nullable: true }
   | { type: 'json'; check: (json: string) => boolean }
   | { type: 'slug' }
@@ -67,6 +71,8 @@ const text: ColumnSpec = { type: 'text' };
 const textOrNull: ColumnSpec = { type: 'text', nullable: true };
 const filled: ColumnSpec = { type: 'text', filled: true };
 const time: ColumnSpec = { type: 'time' };
+const classId: ColumnSpec = { type: 'class' };
+const classIdOrNull: ColumnSpec = { type: 'class', nullable: true };
 
 /** COLLATE NOCASE only folds ASCII. */
 const noCase = (value: SqlValue) => String(value).replace(/[A-Z]/g, (c) => c.toLowerCase());
@@ -119,7 +125,7 @@ export const CHILDREN = {
     orderBy: 'position, id',
     key: keyOf('class'),
     columns: {
-      class: oneOf(CLASS_IDS),
+      class: classId,
       subclass: textOrNull,
       subclass_ref: ref('plain'),
       level: int(1, 20),
@@ -135,7 +141,7 @@ export const CHILDREN = {
     key: keyOf('spell', 'source_class'),
     columns: {
       status: oneOf(CHARACTER_SPELL_STATUSES),
-      source_class: oneOfOrNull(CLASS_IDS),
+      source_class: classIdOrNull,
       created_at: time,
     },
   },
@@ -207,7 +213,7 @@ export const CHILDREN = {
     links: ['character_id'],
     orderBy: 'field, class_id',
     key: keyOf('field', 'class_id'),
-    columns: { field: oneOf(['species', 'background', 'subclass']), class_id: oneOf(['', ...CLASS_IDS]), text: filled },
+    columns: { field: oneOf(['species', 'background', 'subclass']), class_id: { type: 'class', empty: true }, text: filled },
   },
 } as const satisfies Record<string, TableSpec>;
 
@@ -216,12 +222,37 @@ export const CHILD_TABLES = Object.keys(CHILDREN) as ChildTable[];
 /** `CHILDREN`, seen as plain table specs. */
 export const childSpec = (table: ChildTable): TableSpec => CHILDREN[table];
 
+export const CUSTOM_CLASSES: TableSpec = {
+  links: ['id'],
+  orderBy: 'id',
+  columns: {
+    name_fr: text,
+    name_en: text,
+    description_fr: text,
+    description_en: text,
+    hit_die: { type: 'int', min: 6, max: 12, among: HIT_DICE },
+    primary_abilities: json((v) => parseAbilities(v) !== null),
+    saving_throws: json((v) => (parseAbilities(v)?.length ?? Infinity) <= MAX_CLASS_SAVES),
+    skill_count: int(0, SKILL_IDS.length),
+    skills: json((v) => parseSkills(v) !== null),
+    weapons: text,
+    armor: text,
+    tools: text,
+    progression: oneOf(CASTER_PROGRESSIONS),
+    spell_ability: oneOfOrNull(ABILITIES),
+    subclass_level: int(1, 20),
+    features: json((v) => parseCustomFeatures(v) !== null),
+    created_at: time,
+    updated_at: time,
+  },
+};
+
 export const CUSTOM_ORIGINS: TableSpec = {
   links: ['id'],
   orderBy: 'id',
   columns: {
     kind: oneOf(CUSTOM_ORIGIN_KINDS),
-    class_id: oneOfOrNull(CLASS_IDS),
+    class_id: classIdOrNull,
     parent_ref: ref('plain'),
     edition: oneOfOrNull(ORIGIN_EDITIONS),
     name_fr: text,
@@ -261,7 +292,7 @@ export const SPELL_CLASSES: TableSpec = {
   links: ['spell_id'],
   orderBy: 'class',
   key: keyOf('class'),
-  columns: { class: oneOf(CLASS_IDS) },
+  columns: { class: classId },
 };
 
 export const SPELL_TRANSLATIONS: TableSpec = {
@@ -284,6 +315,7 @@ export const SPELL_TRANSLATIONS: TableSpec = {
 export const BACKUP_TABLES: Readonly<Record<string, TableSpec>> = {
   characters: CHARACTERS,
   ...CHILDREN,
+  custom_classes: CUSTOM_CLASSES,
   custom_origins: CUSTOM_ORIGINS,
   spells: SPELLS,
   spell_classes: SPELL_CLASSES,
@@ -311,6 +343,12 @@ export interface BackupCharacter {
   children: Record<ChildTable, Row[]>;
 }
 
+export interface BackupClass {
+  /** The `<id>` of the `custom-<id>` classes of the file. */
+  id: number;
+  row: Row;
+}
+
 export interface BackupOrigin {
   /** The `<id>` of the `custom:<id>` refs of the file. */
   id: number;
@@ -326,6 +364,7 @@ export interface BackupSpell {
 }
 
 export interface BackupData {
+  customClasses: BackupClass[];
   customOrigins: BackupOrigin[];
   spells: BackupSpell[];
   characters: BackupCharacter[];

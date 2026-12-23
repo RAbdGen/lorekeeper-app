@@ -32,6 +32,7 @@ import {
   type SpellListItem,
 } from '@/features/spells';
 import { useClassIds } from '@/hooks/useClassIds';
+import { useClassName } from '@/hooks/useClassName';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useGrimoireEdition } from '@/hooks/useGrimoireEdition';
 import { useSpellEntries } from '@/hooks/useSpellEntries';
@@ -47,6 +48,7 @@ type Picker = 'school' | 'class' | null;
 
 export default function GrimoireScreen() {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -94,8 +96,8 @@ export default function GrimoireScreen() {
   );
   const classIds = useClassIds();
   const classOptions = useMemo<SheetOption<ClassId>[]>(
-    () => classIds.map((value) => ({ value, label: t(`class.${value}`) })),
-    [t, classIds],
+    () => classIds.map((value) => ({ value, label: classLabel(value) })),
+    [classLabel, classIds],
   );
 
   const renderItem = useCallback(
@@ -164,7 +166,7 @@ export default function GrimoireScreen() {
         />
         <Chip
           dropdown
-          label={filters.classId ? t(`class.${filters.classId}`) : t('grimoire.filterClass')}
+          label={filters.classId ? classLabel(filters.classId) : t('grimoire.filterClass')}
           selected={filters.classId !== null}
           onPress={() => setPicker('class')}
         />

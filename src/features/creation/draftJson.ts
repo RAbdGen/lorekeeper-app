@@ -2,7 +2,7 @@ import { ALIGNMENTS } from '../../db/characters';
 import { isValidOriginRef, srdOptionParent } from '../../db/originRefs';
 import { ABILITIES, MAX_ABILITY_SCORE, MIN_ABILITY_SCORE } from '../../rules/abilities';
 import { ABILITY_METHODS, emptyScores } from '../../rules/abilityGeneration';
-import { isClassId } from '../../rules/classes';
+import { isSrdClassId } from '../../rules/classes';
 import { MAX_CHARACTER_LEVEL } from '../../rules/proficiency';
 import { isSkillId, type SkillId } from '../../rules/skills';
 import { newKey } from '../characters/form';
@@ -169,7 +169,7 @@ function species(value: unknown): SpeciesChoice | null {
 function classRow(value: unknown, path: string): GuidedClass {
   const o = object(value, path, ['classId', 'level', 'subclass']);
   const { classId, level } = o;
-  if (classId !== null && (typeof classId !== 'string' || !isClassId(classId))) throw bad(`${path}.classId`, 'unknown class');
+  if (classId !== null && (typeof classId !== 'string' || !isSrdClassId(classId))) throw bad(`${path}.classId`, 'unknown class');
   if (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > MAX_CHARACTER_LEVEL) {
     throw bad(`${path}.level`, 'not a level');
   }

@@ -23,6 +23,7 @@ import {
   type SheetNumbers,
 } from '@/features/characters';
 import { normalizeText } from '@/features/spells';
+import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
 import { formatModifier } from '@/rules';
 import { colors, radii, schoolColors, spacing } from '@/theme';
@@ -227,6 +228,7 @@ interface SpellsTabProps extends TabProps {
 
 export function SpellsTab({ character, numbers, spells, slots, onOpenSpell, onManageSpells }: SpellsTabProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const groups = useMemo(() => groupByLevel(spells), [spells]);
   const shownSlots = slots.slots.filter((s) => s.max > 0);
   return (
@@ -235,7 +237,7 @@ export function SpellsTab({ character, numbers, spells, slots, onOpenSpell, onMa
         <SheetSection title={t('sheet.spellcasting')}>
           {numbers.spellcasting.map((line, i) => (
             <View key={line.classId} style={[styles.casting, i < numbers.spellcasting.length - 1 && styles.rule]}>
-              <Text variant="bodyStrong">{t(`class.${line.classId}`)}</Text>
+              <Text variant="bodyStrong">{classLabel(line.classId)}</Text>
               <TileRow>
                 <StatTile label={t('sheet.spellcastingAbility')} value={t(`ability.${line.ability}.abbr`)} />
                 <StatTile label={t('sheet.spellSaveDc')} value={String(line.saveDc.value)} computed={line.saveDc} />
@@ -323,10 +325,11 @@ function SheetSpellRow({
   onOpen: (spell: CharacterSpell) => void;
 }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const editionBadges = useSpellBadges(spell.spell.source, spell.spell.edition, spellEditionBadgeMode(ruleset));
   const outYear = outOfMode(spell.spell, ruleset);
   const outLabel = outYear ? t('spellRuleset.outOfMode', { year: outYear }) : null;
-  const detail = [t(`spellStatus.${spell.status}`), spell.sourceClass ? t(`class.${spell.sourceClass}`) : t('sheet.viaOther')].join(' · ');
+  const detail = [t(`spellStatus.${spell.status}`), spell.sourceClass ? classLabel(spell.sourceClass) : t('sheet.viaOther')].join(' · ');
   // Read as one sentence: name, status and class, then every badge the row shows.
   const spoken = [spell.spell.name, detail, ...(outLabel ? [outLabel] : []), ...editionBadges.map((b) => b.label)].join(', ');
   return (

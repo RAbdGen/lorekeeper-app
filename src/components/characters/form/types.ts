@@ -2,9 +2,9 @@ import { parseInteger, totalDraftLevel, type CharacterDraft } from '@/features/c
 import type { OriginLookup, PickResult } from '@/features/origins';
 import {
   ABILITIES,
-  CLASS_SPELLCASTING,
   MAX_CHARACTER_LEVEL,
   proficiencyBonus,
+  spellcastingOf,
   type AbilityScores,
   type ClassId,
 } from '@/rules';
@@ -57,7 +57,7 @@ export function derive(draft: CharacterDraft): Derived {
   }
   const level = Math.min(MAX_CHARACTER_LEVEL, Math.max(1, totalDraftLevel(draft)));
   const casters = draft.classes.flatMap((c) =>
-    c.classId && CLASS_SPELLCASTING[c.classId].progression !== 'none' ? [c.classId] : [],
+    c.classId && spellcastingOf(c.classId).progression !== 'none' ? [c.classId] : [],
   );
   return { scores, pb: proficiencyBonus(level), casters };
 }

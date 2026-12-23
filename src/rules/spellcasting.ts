@@ -1,4 +1,5 @@
-import { CLASS_SPELLCASTING, type ClassId } from './classes';
+import type { ClassId } from './classes';
+import { spellcastingOf } from './customClasses';
 import { MAX_CHARACTER_LEVEL, assertCharacterLevel } from './proficiency';
 
 export const MAX_SPELL_LEVEL = 9;
@@ -126,7 +127,7 @@ export function spellcasterLevel(classes: readonly ClassLevel[], edition: RulesE
   let half = 0;
   let casterClasses = 0;
   for (const c of classes) {
-    const progression = CLASS_SPELLCASTING[c.classId].progression;
+    const progression = spellcastingOf(c.classId).progression;
     // 2014: a half caster has no Spellcasting feature before level 2 (no slots, not a caster class).
     if (edition === '2014' && progression === 'half' && c.level < 2) continue;
     if (progression === 'full') full += c.level;
@@ -148,7 +149,7 @@ export interface PactSlots {
 export interface MaxSpellSlots {
   /** Spellcasting feature slots, index 0 = level 1. */
   slots: SlotCounts;
-  /** Pact Magic slots, null without Warlock levels. */
+  /** Pact Magic slots, null without levels in a class that has it (Warlock). */
   pact: PactSlots | null;
 }
 
@@ -163,8 +164,9 @@ export interface MaxSpellSlots {
 export function maxSpellSlots(classes: readonly ClassLevel[], edition: RulesEdition): MaxSpellSlots {
   const casterLevel = spellcasterLevel(classes, edition);
   const slots = casterLevel === 0 ? NO_SLOTS : MULTICLASS_SPELLCASTER_TABLE[casterLevel - 1];
-  const warlock = classes.find((c) => CLASS_SPELLCASTING[c.classId].progression === 'pact');
-  const pactRow = warlock ? PACT_MAGIC_TABLE[warlock.level - 1] : null;
+  // One Pact Magic pool: a class of the user with Pact Magic and the Warlock add their levels (no SRD rule, only one SRD class has it).
+  const pactLevel = classes.reduce((sum, c) => sum + (spellcastingOf(c.classId).progression === 'pact' ? c.level : 0), 0);
+  const pactRow = pactLevel > 0 ? PACT_MAGIC_TABLE[pactLevel - 1] : null;
   return {
     slots,
     pact: pactRow ? { max: pactRow.slots, slotLevel: pactRow.slotLevel } : null,

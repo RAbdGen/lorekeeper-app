@@ -1,5 +1,5 @@
 import type { Ability } from '../../../src/rules/abilities.ts';
-import type { ClassId } from '../../../src/rules/classes.ts';
+import type { SrdClassId } from '../../../src/rules/classes.ts';
 import type { SkillId } from '../../../src/rules/skills.ts';
 
 /**
@@ -78,7 +78,7 @@ export const SKILL_FR: Record<string, SkillId> = {
 };
 
 /** French class names as used in the headings of the SRD 5.2.1 and 5.1. */
-export const CLASS_FR: Record<string, ClassId> = {
+export const CLASS_FR: Record<string, SrdClassId> = {
   barbare: 'barbarian',
   barde: 'bard',
   clerc: 'cleric',
@@ -92,7 +92,7 @@ export const CLASS_FR: Record<string, ClassId> = {
   rôdeur: 'ranger',
   roublard: 'rogue',
 };
-export const CLASS_EN: Record<string, ClassId> = {
+export const CLASS_EN: Record<string, SrdClassId> = {
   barbarian: 'barbarian',
   bard: 'bard',
   cleric: 'cleric',
@@ -412,7 +412,7 @@ export const MAGIC_INITIATE_VARIANTS: Record<string, { en: string; fr: string }>
 // ---------------------------------------------------------------------------
 
 export interface SubclassName {
-  classId: ClassId;
+  classId: SrdClassId;
   en: string;
   fr: string;
 }
@@ -458,7 +458,7 @@ export const SUBCLASSES_51: Subclass51Name[] = [
  * Class levels at which the SRD gives a subclass feature (the "Subclass feature" rows of each class table).
  * Used only as a check on the levels read from the text.
  */
-export const SUBCLASS_LEVELS_52: Record<ClassId, number[]> = {
+export const SUBCLASS_LEVELS_52: Record<SrdClassId, number[]> = {
   barbarian: [3, 6, 10, 14],
   bard: [3, 6, 14],
   cleric: [3, 6, 17],
@@ -472,7 +472,7 @@ export const SUBCLASS_LEVELS_52: Record<ClassId, number[]> = {
   warlock: [3, 6, 10, 14],
   wizard: [3, 6, 10, 14],
 };
-export const SUBCLASS_LEVELS_51: Record<ClassId, number[]> = {
+export const SUBCLASS_LEVELS_51: Record<SrdClassId, number[]> = {
   barbarian: [3, 6, 10, 14],
   bard: [3, 6, 14],
   cleric: [1, 2, 6, 8, 17],

@@ -1,6 +1,6 @@
 import type { CharacterSpellStatus } from '../../db/characterSpells';
 import type { NewCharacterInput } from '../../db/characters';
-import type { ClassId } from '../../rules/classes';
+import type { SrdClassId } from '../../rules/classes';
 
 /**
  * Common shape of every import (PDF sheet today, XML later): a source turns
@@ -53,7 +53,7 @@ export interface ImportedSpell {
   /** 0 = cantrip. */
   level: number;
   status: CharacterSpellStatus;
-  sourceClass: ClassId | null;
+  sourceClass: SrdClassId | null;
 }
 
 export interface ImportedCharacterDraft {

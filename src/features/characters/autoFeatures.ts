@@ -1,10 +1,12 @@
 import { loadSrdClass, type ClassFeature, type SrdClass } from '../../data/classes';
 import type { LocalizedText } from '../../data/origins';
 import type { Character } from '../../db/characters';
+import type { CustomFeature } from '../../db/customOrigins';
 import { featureKey } from '../../db/featureKeys';
 import type { Locale } from '../../db/spells';
-import type { ClassId } from '../../rules/classes';
+import { isSrdClassId, type ClassId } from '../../rules/classes';
 import type { ResourceId } from '../../rules/classResources';
+import { getCustomClasses } from '../../rules/customClasses';
 import type { RulesEdition } from '../../rules/spellcasting';
 import { findCustom, findSpecies, findSpeciesOption, findSubclass, localized, type OriginLookup } from '../origins/catalog';
 import { resolveSpecies, resolveSubclass } from '../origins/resolve';
@@ -29,9 +31,9 @@ export interface AutoFeatureGroup {
   features: AutoFeature[];
 }
 
-/** The classes of an edition; null when the app has no data for it. */
+/** The SRD classes of an edition; null when the app has no data for it. */
 function classData(edition: RulesEdition, id: ClassId): Pick<SrdClass, 'name' | 'features'> | null {
-  return edition === '2024' ? loadSrdClass(id) : null;
+  return edition === '2024' && isSrdClassId(id) ? loadSrdClass(id) : null;
 }
 
 /** 2014 race traits already on the sheet as numbers, or that every race has. */
@@ -60,10 +62,9 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
   const isOwn = (name: LocalizedText) => [name.fr, name.en].some((n) => n.trim() !== '' && own.has(normalizeText(n)));
   const make = (owner: string, f: { id: string; name: LocalizedText }, level: number | null, text: string, custom = false): AutoFeature[] =>
     isOwn(f.name) ? [] : [{ key: featureKey(owner, f.id), name: localized(f.name, locale), level, text, custom }];
-  const customFeatures = (ref: string | null, level: number): AutoFeature[] =>
-    (findCustom(lookup, ref)?.features ?? [])
-      .filter((f) => f.level <= level)
-      .flatMap((f) => make(ref!, f, f.level, localized(f.description, locale), true));
+  const userFeatures = (owner: string, features: readonly CustomFeature[], level: number): AutoFeature[] =>
+    features.filter((f) => f.level <= level).flatMap((f) => make(owner, f, f.level, localized(f.description, locale), true));
+  const customFeatures = (ref: string | null, level: number): AutoFeature[] => userFeatures(ref!, findCustom(lookup, ref)?.features ?? [], level);
 
   const groups: AutoFeatureGroup[] = [];
   const add = (key: string, title: string, features: AutoFeature[]) => {
@@ -73,6 +74,9 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
   for (const row of character.classes) {
     const data = classData(character.edition, row.classId);
     const owner = `class:${row.classId}`;
+    // Both editions: a class of the user has none.
+    const mine = getCustomClasses().get(row.classId);
+    if (mine) add(owner, localized(mine.name, locale), userFeatures(owner, mine.features, row.level));
     add(
       owner,
       data ? localized(data.name, locale) : '',

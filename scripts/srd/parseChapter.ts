@@ -1,4 +1,4 @@
-import type { ClassId } from '../../src/rules/classes.ts';
+import type { SrdClassId } from '../../src/rules/classes.ts';
 import type { PdfItem, PdfLine } from './pdfLayout.ts';
 import { joinItems } from './pdfLayout.ts';
 import { joinHyphenated, squash, ucfirst, Vocabulary } from './textUtils.ts';
@@ -35,10 +35,10 @@ export interface LangConfig {
   concentrationPrefix: RegExp;
   /** Word used for the saving throw column of stat blocks. */
   saveWord: string;
-  parseSubtitle(text: string): { level: number; school: SchoolCode; classes: ClassId[] } | null;
+  parseSubtitle(text: string): { level: number; school: SchoolCode; classes: SrdClassId[] } | null;
 }
 
-export const EN_CLASSES: Record<string, ClassId> = {
+export const EN_CLASSES: Record<string, SrdClassId> = {
   barbarian: 'barbarian',
   bard: 'bard',
   cleric: 'cleric',
@@ -53,7 +53,7 @@ export const EN_CLASSES: Record<string, ClassId> = {
   wizard: 'wizard',
 };
 
-export const FR_CLASSES: Record<string, ClassId> = {
+export const FR_CLASSES: Record<string, SrdClassId> = {
   barbare: 'barbarian',
   barde: 'bard',
   clerc: 'cleric',
@@ -91,8 +91,8 @@ export const FR_SCHOOLS: Record<string, SchoolCode> = {
   transmutation: 'transmutation',
 };
 
-export function mapClasses(list: string, table: Record<string, ClassId>): ClassId[] | null {
-  const out: ClassId[] = [];
+export function mapClasses(list: string, table: Record<string, SrdClassId>): SrdClassId[] | null {
+  const out: SrdClassId[] = [];
   for (const raw of list.split(',')) {
     const id = table[raw.trim().toLowerCase()];
     if (!id) return null;
@@ -159,7 +159,7 @@ export interface ParsedSpell {
   title: string;
   level: number;
   school: SchoolCode;
-  classes: ClassId[];
+  classes: SrdClassId[];
   ritual: boolean;
   concentration: boolean;
   components: { verbal: boolean; somatic: boolean; material: boolean };

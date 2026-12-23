@@ -125,7 +125,7 @@ function isCustomFeature(value: unknown): value is CustomFeature {
   );
 }
 
-function parseList<T>(json: string | undefined, isItem: (value: unknown) => value is T, keyOf: (item: T) => string): T[] | null {
+export function parseList<T>(json: string | undefined, isItem: (value: unknown) => value is T, keyOf: (item: T) => string): T[] | null {
   try {
     const list: unknown = JSON.parse(json ?? '[]');
     return Array.isArray(list) && list.every(isItem) && new Set(list.map(keyOf)).size === list.length ? list : null;
@@ -142,8 +142,7 @@ export const parseSkills = (json: string | undefined): SkillId[] | null =>
   parseList(json, (v): v is SkillId => (SKILL_IDS as readonly unknown[]).includes(v), (s) => s);
 
 /** Checked, trimmed and by level, as stored. */
-function featuresJson(kind: CustomOriginKind, features: readonly CustomFeature[]): string {
-  if (kind === 'background' && features.length > 0) throw invalid('A background has no features');
+export function featuresJson(features: readonly CustomFeature[]): string {
   const trim = (pair: LocalizedPair) => ({ fr: pair.fr.trim(), en: pair.en.trim() });
   const list = features
     .map(({ id, level, name, description }) => ({ id, level, name: trim(name), description: trim(description) }))
@@ -293,7 +292,8 @@ export async function createCustomOrigin(db: SqlDatabase, input: NewCustomOrigin
 
 /** The lists of an option, those given only. No transaction. */
 async function writeDetails(db: SqlDatabase, id: number, kind: CustomOriginKind, { features, skills }: Pick<CustomOriginPatch, 'features' | 'skills'>) {
-  if (features) await db.runAsync('UPDATE custom_origins SET features = ? WHERE id = ?', [featuresJson(kind, features), id]);
+  if (kind === 'background' && features && features.length > 0) throw invalid('A background has no features');
+  if (features) await db.runAsync('UPDATE custom_origins SET features = ? WHERE id = ?', [featuresJson(features), id]);
   if (skills) await db.runAsync('UPDATE custom_origins SET skills = ? WHERE id = ?', [skillsJson(kind, skills), id]);
 }
 

@@ -26,14 +26,14 @@ import { useGrimoireEdition } from '@/hooks/useGrimoireEdition';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useLocale, useT } from '@/i18n';
-import { isClassId } from '@/rules';
+import { isSrdClassId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
 
 /** Wiki: one SRD class (2024): key figures, subclasses, then its features level by level. */
 export default function WikiClassScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = stringParam(params.id);
-  if (!id || !isClassId(id)) return <OriginMissing loading={false} />;
+  if (!id || !isSrdClassId(id)) return <OriginMissing loading={false} />;
   return <ClassPage classId={id} />;
 }
 

@@ -1,3 +1,5 @@
+import { customClassId, customClassNumber } from '../../rules/classes';
+import { loadCustomClasses } from '../customClasses';
 import { DataError } from '../errors';
 import { remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
@@ -7,6 +9,7 @@ import { readBackupData, readSrdSlugs, type BackupCounts } from './read';
 import {
   CHARACTERS,
   CHILD_TABLES,
+  CUSTOM_CLASSES,
   CUSTOM_ORIGINS,
   SPELLS,
   SPELL_CLASSES,
@@ -61,14 +64,19 @@ export async function applyBackup(db: SqlDatabase, file: BackupData, mode: Impor
           : known.data.characters.filter((c) => mode.characterIds.has(c.id));
       const matches = matchUserData(
         known.data,
-        mode.kind === 'replace' ? { customOrigins: [], spells: [], characters: [] } : current,
+        mode.kind === 'replace' ? { customClasses: [], customOrigins: [], spells: [], characters: [] } : current,
       );
-      const originIds = await insertOrigins(db, known.data.customOrigins, matches.origins);
-      const spellIds = await insertSpells(db, known.data, matches.spells);
-      for (const character of chosen) await insertCharacter(db, character, originIds, spellIds);
+      const classIds = new Map(matches.classes);
+      for (const { id, row } of known.data.customClasses) {
+        if (!classIds.has(id)) classIds.set(id, await insert(db, 'custom_classes', CUSTOM_CLASSES, row));
+      }
+      const originIds = await insertOrigins(db, known.data.customOrigins, matches.origins, classIds);
+      const spellIds = await insertSpells(db, known.data, matches.spells, classIds);
+      for (const character of chosen) await insertCharacter(db, character, originIds, spellIds, classIds);
       result = {
         added: {
           characters: chosen.length,
+          customClasses: known.data.customClasses.length - matches.classes.size,
           customOrigins: known.data.customOrigins.length - matches.origins.size,
           spells: known.data.spells.length - matches.spells.size,
         },
@@ -76,6 +84,7 @@ export async function applyBackup(db: SqlDatabase, file: BackupData, mode: Impor
       };
     });
     if (!result) throw new DataError('invalid_input', 'Nothing was imported');
+    await loadCustomClasses(db);
     return result;
   } finally {
     running = false;
@@ -88,6 +97,7 @@ async function deleteUserData(db: SqlDatabase): Promise<void> {
   await db.runAsync("DELETE FROM custom_origins WHERE kind = 'species_option'", []);
   await db.runAsync('DELETE FROM custom_origins', []);
   await db.runAsync("DELETE FROM spells WHERE source <> 'srd'", []);
+  await db.runAsync('DELETE FROM custom_classes', []);
 }
 
 /** Table, columns and links come from the code; only the values come from the file, as bound parameters. */
@@ -111,6 +121,7 @@ async function insertOrigins(
   db: SqlDatabase,
   origins: readonly BackupOrigin[],
   reused: ReadonlyMap<number, number>,
+  classes: ReadonlyMap<number, number>,
 ): Promise<Map<number, number>> {
   const ids = new Map(reused);
   // A species before its options (trigger custom_origins_parent_insert).
@@ -118,7 +129,7 @@ async function insertOrigins(
   const others = origins.filter((o) => o.row.kind !== 'species_option');
   for (const origin of [...others, ...options]) {
     if (ids.has(origin.id)) continue;
-    const row = { ...origin.row, parent_ref: remap(origin.row.parent_ref, ids) };
+    const row = { ...origin.row, parent_ref: remap(origin.row.parent_ref, ids), class_id: remapClass(origin.row.class_id, classes) };
     ids.set(origin.id, await insert(db, 'custom_origins', CUSTOM_ORIGINS, row));
   }
   return ids;
@@ -131,6 +142,15 @@ function remap(ref: SqlValue, ids: ReadonlyMap<number, number>): SqlValue {
   const next = ids.get(id);
   if (next === undefined) throw new DataError('invalid_input', `Unknown custom option ${id}`);
   return customOriginRef(next);
+}
+
+/** `custom-<id of the file>` → `custom-<id of the database>`; any other value as it is. */
+function remapClass(value: SqlValue, ids: ReadonlyMap<number, number>): SqlValue {
+  const id = customClassNumber(String(value));
+  if (id === null) return value;
+  const next = ids.get(id);
+  if (next === undefined) throw new DataError('invalid_input', `Unknown custom class ${id}`);
+  return customClassId(next);
 }
 
 async function spellId(db: SqlDatabase, slug: string): Promise<number | null> {
@@ -149,6 +169,7 @@ async function insertSpells(
   db: SqlDatabase,
   data: BackupData,
   reused: ReadonlyMap<string, string>,
+  classIds: ReadonlyMap<number, number>,
 ): Promise<(slug: string) => Promise<number>> {
   const ids = new Map<string, number>();
   const find = async (slug: string): Promise<number> => {
@@ -168,7 +189,7 @@ async function insertSpells(
     }
     const id = await insert(db, 'spells', SPELLS, { ...row, slug: await freeSlug(db, slug) });
     ids.set(slug, id);
-    for (const r of classes) await insert(db, 'spell_classes', SPELL_CLASSES, r, { spell_id: id });
+    for (const r of classes) await insert(db, 'spell_classes', SPELL_CLASSES, { class: remapClass(r.class, classIds) }, { spell_id: id });
     for (const r of translations) await insert(db, 'spell_translations', SPELL_TRANSLATIONS, r, { spell_id: id });
   }
   // Last: a base may come after the spell in the file.
@@ -184,6 +205,7 @@ async function insertCharacter(
   character: BackupData['characters'][number],
   origins: ReadonlyMap<number, number>,
   findSpell: (slug: string) => Promise<number>,
+  classes: ReadonlyMap<number, number>,
 ): Promise<void> {
   const { row, children } = character;
   const id = await insert(db, 'characters', CHARACTERS, {
@@ -191,14 +213,28 @@ async function insertCharacter(
     species_ref: remap(row.species_ref, origins),
     species_option_ref: remap(row.species_option_ref, origins),
     background_ref: remap(row.background_ref, origins),
-    pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id)),
+    pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id), (classId) => {
+      const next = classes.get(customClassNumber(classId)!);
+      return next === undefined ? undefined : customClassId(next);
+    }),
   });
   for (const table of CHILD_TABLES) {
     for (const child of children[table]) {
       const links: Record<string, SqlValue> = { character_id: id };
       let values: Row = child;
-      if (table === 'character_classes') values = { ...child, subclass_ref: remap(child.subclass_ref, origins) };
-      if (table === 'character_spells') links.spell_id = await findSpell(String(child.spell));
+      if (table === 'character_classes') {
+        values = { ...child, class: remapClass(child.class, classes), subclass_ref: remap(child.subclass_ref, origins) };
+      }
+      if (table === 'character_spells') {
+        links.spell_id = await findSpell(String(child.spell));
+        values = { ...child, source_class: remapClass(child.source_class, classes) };
+      }
+      if (table === 'character_original_texts') {
+        // The text of a class deleted since: nothing can show it again, and its id would name another class here.
+        const lost = customClassNumber(String(child.class_id));
+        if (lost !== null && !classes.has(lost)) continue;
+        values = { ...child, class_id: remapClass(child.class_id, classes) };
+      }
       await insert(db, table, childSpec(table), values, links);
     }
   }

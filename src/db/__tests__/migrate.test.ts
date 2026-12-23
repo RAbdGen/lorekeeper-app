@@ -44,7 +44,7 @@ describe('migrateDatabase', () => {
   it('creates the latest schema on an empty database', async () => {
     expect(await getSchemaVersion(db)).toBe(0);
     expect(await migrateDatabase(db)).toBe(latestSchemaVersion());
-    expect(await getSchemaVersion(db)).toBe(9);
+    expect(await getSchemaVersion(db)).toBe(10);
     expect(await tableNames()).toEqual([
       'app_meta',
       'character_attacks',
@@ -60,6 +60,7 @@ describe('migrateDatabase', () => {
       'character_spell_slots',
       'character_spells',
       'characters',
+      'custom_classes',
       'custom_origins',
       'spell_classes',
       'spell_translations',

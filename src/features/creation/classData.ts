@@ -5,7 +5,7 @@ import { loadSrdSpells } from '../../data/srdSpells';
 import type { CharacterEdition } from '../../db/characters';
 import type { Locale, SrdSpellInput } from '../../db/spells';
 import { ABILITIES, abilityModifier, type Ability } from '../../rules/abilities';
-import type { ClassId } from '../../rules/classes';
+import type { SrdClassId } from '../../rules/classes';
 import { SKILL_IDS, type SkillId } from '../../rules/skills';
 import { findBackground, findCustom, findOriginFeat } from '../origins/catalog';
 import type { GuidedChoices } from './choices';
@@ -52,7 +52,7 @@ const WEAPON_PROPERTY: Record<'finesse' | 'light', LocalizedText> = {
  * The weapons and armor a 2024 class trains, one entry each for the sheet's lists (no comma: the form splits on them).
  * The wording is the SRD 5.2.1 one, as on the class page.
  */
-export function classTraining(classId: ClassId, locale: Locale): { weapon: string[]; armor: string[] } {
+export function classTraining(classId: SrdClassId, locale: Locale): { weapon: string[]; armor: string[] } {
   const { weapons, armor } = srdClass(classId);
   const pick = (text: LocalizedText) => text[locale];
   const props = weapons.martialProperties.map((p) => pick(WEAPON_PROPERTY[p]));
@@ -71,9 +71,9 @@ export function classTraining(classId: ClassId, locale: Locale): { weapon: strin
   };
 }
 
-const classes = new Map<ClassId, SrdClass>();
+const classes = new Map<SrdClassId, SrdClass>();
 /** The SRD class, read once. */
-export function srdClass(id: ClassId): SrdClass {
+export function srdClass(id: SrdClassId): SrdClass {
   let found = classes.get(id);
   if (!found) classes.set(id, (found = loadSrdClass(id)));
   return found;
@@ -85,21 +85,21 @@ export function srdClass(id: ClassId): SrdClass {
  * are the same in both editions for all 12 classes; only these three lists differ (2024 Fighter adds Persuasion,
  * 2024 Rogue drops Performance, 2024 Wizard adds Nature).
  */
-const SKILLS_2014: Partial<Record<ClassId, SkillId[]>> = {
+const SKILLS_2014: Partial<Record<SrdClassId, SkillId[]>> = {
   fighter: ['acrobatics', 'animal-handling', 'athletics', 'history', 'insight', 'intimidation', 'perception', 'survival'],
   rogue: ['acrobatics', 'athletics', 'deception', 'insight', 'intimidation', 'investigation', 'perception', 'performance', 'persuasion', 'sleight-of-hand', 'stealth'],
   wizard: ['arcana', 'history', 'insight', 'investigation', 'medicine', 'religion'],
 };
 
 /** The skills a class gives to pick, in the rules of the edition. */
-export function classSkillChoice(edition: CharacterEdition, classId: ClassId): SkillChoice {
+export function classSkillChoice(edition: CharacterEdition, classId: SrdClassId): SkillChoice {
   const { skills } = srdClass(classId);
   const from = edition === '2014' ? SKILLS_2014[classId] : undefined;
   return from ? { count: skills.count, from } : skills;
 }
 
 /** The class the guided creation walks through: the first row. */
-export function primaryClass({ classes: rows }: GuidedChoices): { classId: ClassId; level: number } | null {
+export function primaryClass({ classes: rows }: GuidedChoices): { classId: SrdClassId; level: number } | null {
   const row = rows[0];
   return row?.classId ? { classId: row.classId, level: row.level } : null;
 }
@@ -121,7 +121,7 @@ const fromOption = (o: FeatureOption) => ({ id: o.id, name: o.name, text: o.text
  * (Divine Order, Primal Order), the Fighting Style feat, and the lists whose count is a column of the class
  * table (Eldritch Invocations). Metamagic, Weapon Mastery, Expertise and the like are not here.
  */
-export function classChoiceSpecs(classId: ClassId, level: number, edition: CharacterEdition = '2024'): ClassChoiceSpec[] {
+export function classChoiceSpecs(classId: SrdClassId, level: number, edition: CharacterEdition = '2024'): ClassChoiceSpec[] {
   // No 2014 class features in the data: they are noted on the sheet.
   if (edition === '2014') return [];
   const cls = srdClass(classId);
@@ -163,7 +163,7 @@ export interface SpellCounts {
 }
 
 /** What the class table gives at `level`, and the extra cantrip of the order the character chose. */
-export function spellCounts(classId: ClassId, level: number, options: Readonly<Record<string, readonly string[]>>): SpellCounts {
+export function spellCounts(classId: SrdClassId, level: number, options: Readonly<Record<string, readonly string[]>>): SpellCounts {
   const row = srdClass(classId).levels.find((l) => l.level === level);
   if (!row) return { cantrips: 0, spells: 0, maxLevel: 0 };
   const extra = Object.entries(EXTRA_CANTRIP_OPTIONS).some(([feature, option]) => options[feature]?.includes(option) && srdClass(classId).features.some((f) => f.id === feature));
@@ -179,7 +179,7 @@ export function spellCounts(classId: ClassId, level: number, options: Readonly<R
  * whole list, the ability whose modifier + level (at least one) is the number prepared each day. Paladin and
  * Ranger have no spells at level 1.
  */
-const SPELLS_2014_LEVEL_1: Partial<Record<ClassId, { cantrips: number } & ({ known: number } | { book: number } | { prepare: Ability })>> = {
+const SPELLS_2014_LEVEL_1: Partial<Record<SrdClassId, { cantrips: number } & ({ known: number } | { book: number } | { prepare: Ability })>> = {
   bard: { cantrips: 2, known: 4 },
   cleric: { cantrips: 3, prepare: 'wisdom' },
   druid: { cantrips: 2, prepare: 'wisdom' },
@@ -205,7 +205,7 @@ export function spellCountsFor(ctx: StepContext): SpellCounts {
 }
 
 /** How a 2014 spell is kept on the sheet: prepared by a class that prepares from its list, known otherwise (the spellbook included). */
-export const spellStatus2014 = (classId: ClassId): 'known' | 'prepared' => {
+export const spellStatus2014 = (classId: SrdClassId): 'known' | 'prepared' => {
   const rule = SPELLS_2014_LEVEL_1[classId];
   return rule && 'prepare' in rule ? 'prepared' : 'known';
 };
@@ -213,7 +213,7 @@ export const spellStatus2014 = (classId: ClassId): 'known' | 'prepared' => {
 let spellList: SrdSpellInput[] | null = null;
 let spellList2014: SrdSpellInput[] | null = null;
 /** The SRD spells of a class in the rules of the edition (`srd51-` slugs for 2014), in no useful order: see `stepSpells` for a list on screen. */
-export function classSpells(classId: ClassId, edition: CharacterEdition = '2024'): SrdSpellInput[] {
+export function classSpells(classId: SrdClassId, edition: CharacterEdition = '2024'): SrdSpellInput[] {
   const all = edition === '2014' ? (spellList2014 ??= loadSrd51Spells()) : (spellList ??= loadSrdSpells());
   return all.filter((s) => s.classes.includes(classId) && (s.edition ?? '2024') === edition);
 }

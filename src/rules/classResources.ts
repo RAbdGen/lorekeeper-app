@@ -1,6 +1,6 @@
 import { loadSrdClass } from '../data/classes';
 import { loadSrdOrigins, type LocalizedText } from '../data/origins';
-import type { ClassId } from './classes';
+import type { ClassId, SrdClassId } from './classes';
 import { MAX_CHARACTER_LEVEL } from './proficiency';
 import type { RulesEdition } from './spellcasting';
 
@@ -37,7 +37,7 @@ export interface ClassResource {
 /** Where the SRD 5.2.1 gives the maximum: a column of the class table, or a rule of the feature. */
 interface Spec {
   id: ResourceId;
-  classId: ClassId;
+  classId: SrdClassId;
   column?: string;
   feature?: string;
   kind: ClassResource['kind'];

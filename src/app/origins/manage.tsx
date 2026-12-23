@@ -18,6 +18,7 @@ import {
 import { customOriginGroups, excerpt, otherLocale, speciesEntries } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useClassIds } from '@/hooks/useClassIds';
+import { useClassName } from '@/hooks/useClassName';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
@@ -35,6 +36,7 @@ type CreateStep = 'kind' | 'class' | 'species' | null;
  */
 export default function ManageCustomOriginsScreen() {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -78,7 +80,7 @@ export default function ManageCustomOriginsScreen() {
     value,
     label: t(`origins.customForm.kind.${value}`),
   }));
-  const classOptions: SheetOption<ClassId>[] = classIds.map((value) => ({ value, label: t(`class.${value}`) }));
+  const classOptions: SheetOption<ClassId>[] = classIds.map((value) => ({ value, label: classLabel(value) }));
   const speciesOptions: SheetOption<string>[] = speciesEntries(lookup, locale).map((e) => ({
     value: e.ref,
     label:
@@ -157,7 +159,7 @@ export default function ManageCustomOriginsScreen() {
                 <Section title={t('origins.manage.subclasses')}>
                   {groups.subclasses.map((group) => (
                     <View key={group.classId} style={styles.group}>
-                      <Text variant="bodyStrong">{t(`class.${group.classId}`)}</Text>
+                      <Text variant="bodyStrong">{classLabel(group.classId)}</Text>
                       {group.items.map(card)}
                     </View>
                   ))}

@@ -21,6 +21,7 @@ import {
   type OriginEdition,
 } from '@/db';
 import { createOrigin, deleteOrigin, findCustom, findSpecies, localized, updateOrigin, type PickResult } from '@/features/origins';
+import { useClassName } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useScreenExit } from '@/hooks/useScreenExit';
@@ -142,6 +143,7 @@ interface FormProps {
 
 function CustomOriginForm({ kind, existing, classId, parentRef, initial, requestId, depth }: FormProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -167,7 +169,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
   // "Wizard subclass", "Lineage: Elf", or the kind.
   const context =
     kind === 'subclass' && classId
-      ? t('origins.customForm.subclassOf', { class: t(`class.${classId}`) })
+      ? t('origins.customForm.subclassOf', { class: classLabel(classId) })
       : kind === 'species_option'
         ? t('origins.customForm.optionOf', {
             kind: parentKind ? t(`origins.optionKind.${parentKind}`) : t('origins.customForm.kind.species_option'),

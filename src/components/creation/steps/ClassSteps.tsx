@@ -26,7 +26,7 @@ import { localized, subclassEntries } from '@/features/origins';
 import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
-import { SKILL_IDS } from '@/rules';
+import { SKILL_IDS, isSrdClassId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
 import { OriginChoices } from './OriginChoices';
 import { Heading, Intro } from './parts';
@@ -41,7 +41,8 @@ export function ClassStep({ ctx, update }: StepProps) {
   const cardLine = useClassCardLine();
   const chosen = primaryClass(ctx.choices);
   const level = ctx.choices.classes[0].level;
-  const ordered = useClassIds();
+  // The steps rely on the data of the SRD classes: the user's own are for the free form.
+  const ordered = useClassIds().filter(isSrdClassId);
   const levels = Array.from({ length: GUIDED_MAX_LEVEL }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
   // 2014: level 1, and the wiki and the digests are the 2024 ones (there is no 2014 class text in the data).
   const is2014 = ctx.edition === '2014';

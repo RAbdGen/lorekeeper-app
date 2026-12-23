@@ -1,7 +1,9 @@
-import type { ClassId } from './classes';
+import { isSrdClassId, type ClassId, type SrdClassId } from './classes';
+import { getCustomClasses } from './customClasses';
 import type { ClassLevel } from './spellcasting';
 
-export type HitDie = 6 | 8 | 10 | 12;
+export const HIT_DICE = [6, 8, 10, 12] as const;
+export type HitDie = (typeof HIT_DICE)[number];
 
 /**
  * Hit Point Die per class: "Hit Point Die: D… per … level" line of each class
@@ -9,7 +11,7 @@ export type HitDie = 6 | 8 | 10 | 12;
  * Cleric, Druid, Monk, Rogue, Warlock d8; Sorcerer, Wizard d6). Same dice in
  * the 2014 rules.
  */
-export const CLASS_HIT_DIE: Record<ClassId, HitDie> = {
+export const CLASS_HIT_DIE: Record<SrdClassId, HitDie> = {
   barbarian: 12,
   bard: 8,
   cleric: 8,
@@ -24,8 +26,9 @@ export const CLASS_HIT_DIE: Record<ClassId, HitDie> = {
   wizard: 6,
 };
 
+/** d8 for one of the user's own classes that no longer exists. */
 export function hitDie(classId: ClassId): HitDie {
-  return CLASS_HIT_DIE[classId];
+  return isSrdClassId(classId) ? CLASS_HIT_DIE[classId] : (getCustomClasses().get(classId)?.hitDie ?? 8);
 }
 
 export interface HitDicePool {

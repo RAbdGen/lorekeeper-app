@@ -1,7 +1,7 @@
 import type { CharacterEdition } from '../../db/characters';
 import type { SpellSummary } from '../../db/spells';
 import { effectiveSpellSlots } from '../../rules/spellcasting';
-import type { ClassId } from '../../rules/classes';
+import type { SrdClassId } from '../../rules/classes';
 import { findBackground, findSpecies, findSpeciesOption, type OriginLookup } from '../origins/catalog';
 import type { GuidedChoices } from './choices';
 
@@ -44,7 +44,7 @@ export interface PlannedStep {
 }
 
 /** The classes already chosen, with their level. */
-const chosenClasses = ({ choices }: StepContext): { classId: ClassId; level: number }[] =>
+const chosenClasses = ({ choices }: StepContext): { classId: SrdClassId; level: number }[] =>
   choices.classes.flatMap(({ classId, level }) => (classId ? [{ classId, level }] : []));
 
 const hasClass = (ctx: StepContext) => chosenClasses(ctx).length > 0;

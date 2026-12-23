@@ -5,6 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BackupCard, formatDate } from '@/components/backup';
 import { BottomSheet, Button, Icon, PressableScale, Segmented, Text } from '@/components/ui';
+import { customOriginName } from '@/db';
 import { applyBackup, type ImportResult } from '@/db/backup';
 import { notifyDataImported } from '@/features/backup/events';
 import { backupMeta, rescueStore } from '@/features/backup/files';
@@ -15,6 +16,7 @@ import { applySettings } from '@/features/backup/settings';
 import { takePendingImport } from '@/features/import/pendingImport';
 import { FileReadError, readFileBytes } from '@/features/import/pickFile';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useClassName } from '@/hooks/useClassName';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
 import { colors, hitTarget, radii, screenGutter, spacing } from '@/theme';
@@ -295,8 +297,12 @@ function CharacterRow({
   onToggle: (() => void) | null;
 }) {
   const { t } = useT();
+  const { locale } = useLocale();
+  const classLabel = useClassName();
   const classes = character.classes
-    .map((c) => t('backup.review.classLevel', { class: t(`class.${c.classId}`), level: c.level }))
+    .map(({ classId, customName, level }) =>
+      t('backup.review.classLevel', { class: customName ? customOriginName({ name: customName }, locale) : classLabel(classId), level }),
+    )
     .join(', ');
   const status =
     character.status === 'identical'

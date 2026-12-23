@@ -12,6 +12,7 @@ import {
   type OriginLookup,
   type ResolvedLabel,
 } from '@/features/origins';
+import { useClassName } from '@/hooks/useClassName';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
 import { colors, radii, spacing } from '@/theme';
@@ -34,6 +35,7 @@ interface Pill {
  */
 export function SheetOrigins({ character, lookup }: { character: Character; lookup: OriginLookup }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const router = useRouter();
   const guard = useNavigationGuard();
@@ -61,7 +63,7 @@ export function SheetOrigins({ character, lookup }: { character: Character; look
       key: `subclass-${c.classId}`,
       kind: 'subclass',
       field: t('origins.field.subclass'),
-      label: `${t(`class.${c.classId}`)} · ${subclass.label}`,
+      label: `${classLabel(c.classId)} · ${subclass.label}`,
       resolved: subclass,
       level: c.level,
     });

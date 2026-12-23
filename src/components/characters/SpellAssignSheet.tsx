@@ -6,6 +6,7 @@ import { BottomSheet, Button, Text } from '@/components/ui';
 import { CHARACTER_SPELL_STATUSES, type CharacterSpell, type CharacterSpellStatus, type Locale } from '@/db';
 import { defaultSourceClass, defaultStatus } from '@/features/characters';
 import type { SpellEntry } from '@/features/spells';
+import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
 import type { ClassId } from '@/rules';
 import { schoolColors, spacing } from '@/theme';
@@ -45,6 +46,7 @@ function AssignBody({
   onViewSpell,
 }: SpellAssignSheetProps & { entry: SpellEntry }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const [sourceClass, setSourceClass] = useState<ClassId | null>(() =>
     defaultSourceClass(entry, characterClasses, existing),
   );
@@ -93,7 +95,7 @@ function AssignBody({
           {characterClasses.map((classId) => (
             <Chip
               key={classId}
-              label={t(`class.${classId}`)}
+              label={classLabel(classId)}
               selected={sourceClass === classId}
               onPress={() => pickSource(classId)}
             />

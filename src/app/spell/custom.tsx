@@ -19,6 +19,7 @@ import {
 } from '@/features/spells';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useClassIds } from '@/hooks/useClassIds';
+import { useClassName } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
@@ -84,6 +85,7 @@ function Waiting({ missing }: { missing: boolean }) {
 
 function SpellForm({ initial, target, back }: { initial: SpellDraft; target: SpellFormTarget; back: boolean }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const db = useSQLiteContext();
   const router = useRouter();
@@ -183,7 +185,7 @@ function SpellForm({ initial, target, back }: { initial: SpellDraft; target: Spe
             {classIds.map((id) => (
               <Chip
                 key={id}
-                label={t(`class.${id}`)}
+                label={classLabel(id)}
                 selected={draft.classes.includes(id)}
                 onPress={() => set('classes', draft.classes.includes(id) ? draft.classes.filter((c) => c !== id) : [...draft.classes, id])}
               />

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { BottomSheet, Button, Icon, PressableScale, Text, TextField } from '@/components/ui';
 import { defaultCopyName, type Character, type Locale } from '@/db';
 import { parseInteger } from '@/features/characters';
+import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
 import { MAX_CHARACTER_LEVEL, type ClassId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
@@ -30,6 +31,7 @@ export function DuplicateSheet(props: DuplicateSheetProps) {
 
 function DuplicateBody({ character, locale, onClose, onConfirm }: DuplicateSheetProps) {
   const { t } = useT();
+  const classLabel = useClassName();
   const [name, setName] = useState(() => defaultCopyName(character.name, locale));
   const [changeLevel, setChangeLevel] = useState(false);
   const [levels, setLevels] = useState<Record<string, string>>(() =>
@@ -92,13 +94,13 @@ function DuplicateBody({ character, locale, onClose, onConfirm }: DuplicateSheet
         ? character.classes.map((c) => (
             <View key={c.classId} style={styles.levelRow}>
               <Text variant="body" style={styles.flex}>
-                {character.classes.length === 1 ? t('duplicate.newLevel') : t(`class.${c.classId}`)}
+                {character.classes.length === 1 ? t('duplicate.newLevel') : classLabel(c.classId)}
               </Text>
               <Stepper
                 value={levels[c.classId] ?? ''}
                 onChange={(value) => setLevels((current) => ({ ...current, [c.classId]: value }))}
                 onStep={(delta) => step(c.classId, delta)}
-                label={t(`class.${c.classId}`)}
+                label={classLabel(c.classId)}
               />
             </View>
           ))

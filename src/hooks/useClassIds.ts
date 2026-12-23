@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
 
-import { useLocale, useT } from '@/i18n';
-import { classIdsByName, type ClassId } from '@/rules';
+import { useLocale } from '@/i18n';
+import { CLASS_IDS, classIdsByName, type ClassId } from '@/rules';
 
-/** The classes in the order of their names in the current language: what every list of classes shows. */
+import { useClassName, useCustomClasses } from './useClassName';
+
+/** The classes, the user's own included, in the order of their names in the current language: what every list of classes shows. */
 export function useClassIds(): ClassId[] {
-  const { t } = useT();
   const { locale } = useLocale();
-  return useMemo(() => classIdsByName((id) => t(`class.${id}`), locale), [t, locale]);
+  const nameOf = useClassName();
+  const custom = useCustomClasses();
+  return useMemo(() => classIdsByName(nameOf, locale, [...CLASS_IDS, ...custom.keys()]), [nameOf, locale, custom]);
 }

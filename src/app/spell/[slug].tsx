@@ -10,6 +10,7 @@ import { DataError, deleteUserSpell, findSrdCounterpart, getSpellBySlug, type Lo
 import { notifyDataImported } from '@/features/backup/events';
 import { otherEdition, parseDescription, preferredSpellSlug } from '@/features/spells';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useClassName } from '@/hooks/useClassName';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
 import { colors, radii, schoolColors, screenGutter, spacing } from '@/theme';
@@ -104,6 +105,7 @@ function SpellSheet({
   requestedLocale: Locale;
 }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const router = useRouter();
   const bottomInset = useBottomInset(spacing.xxl);
   // Both editions of an SRD spell exist side by side: say which one this is.
@@ -187,7 +189,7 @@ function SpellSheet({
               {spell.classes.map((classId) => (
                 <View key={classId} style={styles.classPill}>
                   <Text variant="label" color="text">
-                    {t(`class.${classId}`)}
+                    {classLabel(classId)}
                   </Text>
                 </View>
               ))}

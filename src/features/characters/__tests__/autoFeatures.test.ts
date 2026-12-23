@@ -1,6 +1,9 @@
 import type { Character, CharacterFeature } from '../../../db/characters';
 import type { CustomOrigin } from '../../../db/customOrigins';
 import { getOriginCatalog, makeLookup } from '../../origins';
+import { setCustomClasses } from '../../../rules/customClasses';
+import type { CustomClass } from '../../../db/customClasses';
+import { customClassInput } from '../../../test-utils/backupFixture';
 import { autoFeatures, resourcePowers } from '../autoFeatures';
 
 const custom = (id: number, kind: CustomOrigin['kind'], extra: Partial<CustomOrigin> = {}): CustomOrigin => ({
@@ -39,6 +42,28 @@ it('gives the subclass features at the level of the class, SRD and custom', () =
   const mine = sheet([{ classId: 'monk', level: 5, subclassRef: 'custom:1' }, { classId: 'bard', level: 5 }]);
   expect(keys(mine).filter((k) => k.startsWith('custom:'))).toEqual(['custom:1#f3']);
   expect(autoFeatures(mine, lookup, 'fr').find((g) => g.key === 'class:monk/subclass')?.title).toBe('Option 1');
+});
+
+describe('a class of the user', () => {
+  const cls: CustomClass = { ...customClassInput(), id: 3, classId: 'custom-3', createdAt: '', updatedAt: '' };
+  beforeEach(() => setCustomClasses([cls]));
+  afterEach(() => setCustomClasses([]));
+
+  it.each(['2024', '2014'] as const)('gives its features at its level, with its subclass and an SRD class (%s)', (edition) => {
+    const path = makeLookup(getOriginCatalog(), [custom(4, 'subclass', { classId: 'custom-3' })]);
+    const character = sheet([{ classId: 'custom-3', level: 4, subclassRef: 'custom:4' }, { classId: 'monk', level: 1 }], { edition });
+    const groups = autoFeatures(character, path, 'en');
+    expect(groups.slice(0, 2).map((g) => [g.key, g.title, g.features.map((f) => f.key)])).toEqual([
+      ['class:custom-3', 'Classe test', ['class:custom-3#f1']],
+      ['class:custom-3/subclass', 'Option 4', ['custom:4#f3']],
+    ]);
+    expect(groups[0].features[0]).toMatchObject({ name: 'Capacité 1', level: 1, text: 'Texte.', custom: true });
+    expect(keys(sheet([{ classId: 'custom-3', level: 5 }]))).toEqual(['class:custom-3#f1', 'class:custom-3#f5']);
+  });
+
+  it('that no longer exists gives nothing', () => {
+    expect(keys(sheet([{ classId: 'custom-9', level: 5 }]))).toEqual([]);
+  });
 });
 
 it('gives the traits of the species, custom ones at the level of the character', () => {

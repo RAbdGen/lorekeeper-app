@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import { OriginMissing, OriginPicker, editionParam, intParam, openCustomForm, openOriginDetail, stringParam } from '@/components/origins';
 import { getOriginCatalog, subclassCategory, subclassEntries, suggestOrigin } from '@/features/origins';
+import { useClassName } from '@/hooks/useClassName';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useLocale, useT } from '@/i18n';
 import { isClassId } from '@/rules';
@@ -18,6 +19,7 @@ export default function SubclassPickerScreen() {
     level?: string;
   }>();
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const router = useRouter();
   const { lookup, status, reload } = useOriginLookup();
@@ -34,7 +36,7 @@ export default function SubclassPickerScreen() {
   if (!classId) return <OriginMissing loading={false} />;
   return (
     <OriginPicker
-      title={t('origins.title.subclass', { class: t(`class.${classId}`) })}
+      title={t('origins.title.subclass', { class: classLabel(classId) })}
       intro={t('origins.intro.subclass')}
       entries={entries}
       edition={edition}

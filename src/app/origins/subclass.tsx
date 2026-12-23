@@ -36,6 +36,7 @@ import {
   type OriginLookup,
 } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useClassName } from '@/hooks/useClassName';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useLocale, useT } from '@/i18n';
 import { isClassId } from '@/rules';
@@ -167,6 +168,7 @@ function SrdSubclass({ subclass, lookup, params }: { subclass: Subclass; lookup:
 
 function IndexSubclass({ entry, lookup, params }: { entry: OfficialIndexEntry; lookup: OriginLookup; params: Params }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const { pickMode, choose } = usePickFlow(stringParam(params.requestId), intParam(params.depth, 1));
   const ref = `srd:${entry.edition}:${entry.id}`;
@@ -177,7 +179,7 @@ function IndexSubclass({ entry, lookup, params }: { entry: OfficialIndexEntry; l
     <IndexEntryDetail
       entry={entry}
       digest={findDigest(lookup.catalog, 'subclass', ref)}
-      subtitle={category ?? (entry.classId && isClassId(entry.classId) ? t(`class.${entry.classId}`) : null)}
+      subtitle={category ?? (entry.classId && isClassId(entry.classId) ? classLabel(entry.classId) : null)}
       chooseLabel={pickMode ? t('origins.detail.chooseNamed', { name }) : null}
       onChoose={pickMode ? () => choose({ kind: 'subclass', ref, label: name }) : undefined}
     />
@@ -186,13 +188,14 @@ function IndexSubclass({ entry, lookup, params }: { entry: OfficialIndexEntry; l
 
 function CustomSubclass({ origin, params }: { origin: CustomOrigin; params: Params }) {
   const { t } = useT();
+  const classLabel = useClassName();
   const { locale } = useLocale();
   const { pickMode, choose } = usePickFlow(stringParam(params.requestId), intParam(params.depth, 1));
   const name = customOriginName(origin, locale);
   return (
     <CustomOriginDetail
       origin={origin}
-      subtitle={origin.classId ? t('origins.customForm.subclassOf', { class: t(`class.${origin.classId}`) }) : null}
+      subtitle={origin.classId ? t('origins.customForm.subclassOf', { class: classLabel(origin.classId) }) : null}
       chooseLabel={pickMode ? t('origins.detail.chooseNamed', { name }) : null}
       onChoose={pickMode ? () => choose({ kind: 'subclass', ref: origin.ref, label: name }) : undefined}
     />

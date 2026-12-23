@@ -4,14 +4,16 @@ import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/spells';
 import { Icon, PressableScale, Text } from '@/components/ui';
 import type { CharacterClass, CharacterSummary } from '@/db';
+import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
 import { colors, radii, spacing } from '@/theme';
 
 /** "Wizard 3 · Fighter 1", or the "no class" label. */
 export function useClassLine(): (classes: readonly CharacterClass[]) => string {
   const { t } = useT();
+  const classLabel = useClassName();
   return (classes) =>
-    classes.length === 0 ? t('characters.noClass') : classes.map((c) => `${t(`class.${c.classId}`)} ${c.level}`).join(' · ');
+    classes.length === 0 ? t('characters.noClass') : classes.map((c) => `${classLabel(c.classId)} ${c.level}`).join(' · ');
 }
 
 interface CharacterCardProps {

@@ -1,6 +1,8 @@
+import { customClassId, customClassNumber, isCustomClassId } from '../../rules/classes';
 import { remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
-import { isUserSlug, type BackupCharacter, type BackupData, type BackupOrigin, type BackupSpell, type Row } from './schema';
+import type { SqlValue } from '../types';
+import { isUserSlug, type BackupCharacter, type BackupClass, type BackupData, type BackupOrigin, type BackupSpell, type Row } from './schema';
 
 /** Ids, slugs and dates do not make two things different: the same option on two phones has others. */
 function content(row: Row, without: readonly string[] = []): [string, unknown][] {
@@ -11,38 +13,51 @@ function content(row: Row, without: readonly string[] = []): [string, unknown][]
 
 const sortedRows = (rows: readonly Row[]) => rows.map((row) => JSON.stringify(content(row))).sort();
 
-const originKey = (origin: BackupOrigin, parent: string | null) => JSON.stringify([content(origin.row, ['parent_ref']), parent]);
+const classKey = (cls: BackupClass) => JSON.stringify(content(cls.row));
 
-const spellKey = (spell: BackupSpell, base: string | null) =>
-  JSON.stringify([content(spell.row, ['slug', 'imported_at']), sortedRows(spell.classes), sortedRows(spell.translations), base]);
+/** Stands for a class, whose `custom-<id>` means nothing outside its file or database; any other value as it is. */
+type ClassOf = (value: SqlValue) => SqlValue;
+
+const originKey = (origin: BackupOrigin, parent: string | null, classOf: ClassOf) =>
+  JSON.stringify([content({ ...origin.row, class_id: classOf(origin.row.class_id) }, ['parent_ref']), parent]);
+
+const spellKey = (spell: BackupSpell, base: string | null, classOf: ClassOf) =>
+  JSON.stringify([
+    content(spell.row, ['slug', 'imported_at']),
+    sortedRows(spell.classes.map((r) => ({ class: classOf(r.class) }))),
+    sortedRows(spell.translations),
+    base,
+  ]);
 
 /** Content of every option, by id of its file or database. */
-function originKeys(data: BackupData): Map<number, string> {
+function originKeys(data: BackupData, classOf: ClassOf): Map<number, string> {
   const byId = new Map(data.customOrigins.map((o) => [o.id, o]));
   return new Map(
     data.customOrigins.map((origin) => {
       const ref = origin.row.parent_ref as string | null;
       const parent = byId.get(customRefId(ref) ?? -1);
-      return [origin.id, originKey(origin, parent ? originKey(parent, null) : ref)];
+      return [origin.id, originKey(origin, parent ? originKey(parent, null, classOf) : ref, classOf)];
     }),
   );
 }
 
 /** Content of every user spell, by slug. The base counts by its content, one level deep (a file could loop). */
-function spellKeys(data: BackupData): Map<string, string> {
+function spellKeys(data: BackupData, classOf: ClassOf): Map<string, string> {
   const bySlug = new Map(data.spells.map((s) => [String(s.row.slug), s]));
   return new Map(
     data.spells.map((spell) => {
       const base = spell.base === null ? undefined : bySlug.get(spell.base);
-      return [String(spell.row.slug), spellKey(spell, base ? spellKey(base, null) : spell.base)];
+      return [String(spell.row.slug), spellKey(spell, base ? spellKey(base, null, classOf) : spell.base, classOf)];
     }),
   );
 }
 
 /** What a character is, whatever the ids: two characters with the same fingerprint are the same sheet. */
 function fingerprints(data: BackupData): Map<BackupCharacter, string> {
-  const origins = originKeys(data);
-  const spells = spellKeys(data);
+  const classKeys = new Map(data.customClasses.map((c) => [customClassId(c.id) as SqlValue, classKey(c)]));
+  const classOf: ClassOf = (value) => classKeys.get(value) ?? value;
+  const origins = originKeys(data, classOf);
+  const spells = spellKeys(data, classOf);
   const ref = (value: Row[string]) => origins.get(customRefId(value as string | null) ?? -1) ?? value;
   return new Map(
     data.characters.map((character) => {
@@ -53,14 +68,19 @@ function fingerprints(data: BackupData): Map<BackupCharacter, string> {
           species_ref: ref(row.species_ref),
           species_option_ref: ref(row.species_option_ref),
           background_ref: ref(row.background_ref),
-          pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id)),
+          pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id), (id) => classKeys.get(id)),
         }),
         children: content(
           Object.fromEntries(
             Object.entries(children).map(([table, rows]) => {
-              const plain = rows.map((r) => {
-                if (table === 'character_classes') return { ...r, subclass_ref: ref(r.subclass_ref) };
-                if (table === 'character_spells') return { ...r, spell: spells.get(String(r.spell)) ?? r.spell };
+              // As the import does: the text of a class deleted since is not copied.
+              const lost = (r: Row) => table === 'character_original_texts' && isCustomClassId(String(r.class_id)) && !classKeys.has(r.class_id);
+              const plain = rows.filter((r) => !lost(r)).map((r) => {
+                if (table === 'character_classes') return { ...r, class: classOf(r.class), subclass_ref: ref(r.subclass_ref) };
+                if (table === 'character_spells') {
+                  return { ...r, spell: spells.get(String(r.spell)) ?? r.spell, source_class: classOf(r.source_class) };
+                }
+                if (table === 'character_original_texts') return { ...r, class_id: classOf(r.class_id) };
                 return r;
               });
               return [table, JSON.stringify(sortedRows(plain))];
@@ -91,6 +111,7 @@ export function withoutUnknownSpells(
   return {
     missing,
     data: {
+      customClasses: data.customClasses,
       customOrigins: data.customOrigins,
       spells: data.spells.map((s) => (s.base === null || known(s.base) ? s : { ...s, base: null })),
       characters: data.characters.map((character) => {
@@ -111,6 +132,8 @@ export function withoutUnknownSpells(
 }
 
 export interface Matches {
+  /** Id in the file → id of the identical class of the database. */
+  classes: Map<number, number>;
   /** Id in the file → id of the identical option of the database. */
   origins: Map<number, number>;
   /** Slug in the file → slug of the identical spell of the database. */
@@ -135,9 +158,24 @@ function pool<T>(entries: Iterable<readonly [T, string]>): Map<string, T[]> {
 
 /** What of the file is already in the database, by content. */
 export function matchUserData(file: BackupData, current: BackupData): Matches {
+  const classes = new Map<number, number>();
+  const freeClasses = pool(current.customClasses.map((c) => [c.id, classKey(c)] as const));
+  for (const cls of file.customClasses) {
+    const id = take(freeClasses, classKey(cls), cls.id);
+    if (id !== undefined) classes.set(cls.id, id);
+  }
+  // The class it is in the database: what belongs to a class that is not there yet is not there either.
+  const fileClass: ClassOf = (value) => {
+    const id = customClassNumber(String(value));
+    if (id === null) return value;
+    const reused = classes.get(id);
+    return reused === undefined ? 'new' : customClassId(reused);
+  };
+  const same: ClassOf = (value) => value;
+
   const origins = new Map<number, number>();
   // An option of a reused species is the same one only under that species, hence the real refs here.
-  const free = pool(current.customOrigins.map((o) => [o.id, originKey(o, o.row.parent_ref as string | null)] as const));
+  const free = pool(current.customOrigins.map((o) => [o.id, originKey(o, o.row.parent_ref as string | null, same)] as const));
   const parentsFirst = [...file.customOrigins].sort(
     (a, b) => Number(a.row.parent_ref !== null) - Number(b.row.parent_ref !== null),
   );
@@ -149,19 +187,19 @@ export function matchUserData(file: BackupData, current: BackupData): Matches {
       if (reused === undefined) continue;
       parent = customOriginRef(reused);
     }
-    const id = take(free, originKey(origin, parent));
+    const id = take(free, originKey(origin, parent, fileClass));
     if (id !== undefined) origins.set(origin.id, id);
   }
 
   const spells = new Map<string, string>();
-  const freeSpells = pool(spellKeys(current));
-  for (const [slug, key] of spellKeys(file)) {
-    const same = take(freeSpells, key, slug);
-    if (same !== undefined) spells.set(slug, same);
+  const freeSpells = pool(spellKeys(current, same));
+  for (const [slug, key] of spellKeys(file, fileClass)) {
+    const found = take(freeSpells, key, slug);
+    if (found !== undefined) spells.set(slug, found);
   }
 
   const here = new Set(fingerprints(current).values());
   const identical = new Set<number>();
   for (const [character, print] of fingerprints(file)) if (here.has(print)) identical.add(character.id);
-  return { origins, spells, identical };
+  return { classes, origins, spells, identical };
 }

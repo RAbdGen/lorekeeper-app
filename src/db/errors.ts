@@ -5,6 +5,8 @@ export type DataErrorCode =
   | 'spell_in_use'
   /** A custom origin still used by a character (or the parent of another custom origin). */
   | 'origin_in_use'
+  /** A custom class still used by a character, a spell or a subclass. */
+  | 'class_in_use'
   | 'no_slot_available'
   /** A class resource (Ki, Rage, Lay on Hands…) has less left than asked. */
   | 'no_resource_available'
