@@ -354,7 +354,7 @@ export const enCreation: CreationCatalog = {
         /** `{{list}}`. */
         saves: 'Saving throws: {{list}}',
         card2014: 'Hit die: d{{die}} · Saving throws: {{list}}',
-        note2014: 'A 2014 character is created at level 1 here: the app has no 2014 class tables yet. The features of your class are noted on the sheet once it is created.',
+        note2014: 'A 2014 character is created at level 1 here for now. You can raise the level on the sheet afterwards: the features of your class follow.',
       },
       classChoices: {
         intro: 'Your class gives you a few skills to choose from its list, and sometimes a choice that shapes how it plays.',
@@ -612,7 +612,7 @@ export const frCreation: CreationCatalog = {
         levelHelp: 'Commencez au niveau 1 pour un nouveau héros. La création guidée va jusqu’au niveau 3, celui où chaque classe choisit sa sous-classe.',
         saves: 'Jets de sauvegarde : {{list}}',
         card2014: 'Dé de vie : d{{die}} · Jets de sauvegarde : {{list}}',
-        note2014: 'Un personnage 2014 se crée ici au niveau 1 : l’application n’a pas encore les tables de classe 2014. Les capacités de votre classe se notent sur la fiche une fois le personnage créé.',
+        note2014: 'Un personnage 2014 se crée ici au niveau 1 pour l’instant. Vous pourrez monter son niveau sur la fiche : les capacités de sa classe suivront.',
       },
       classChoices: {
         intro: 'Votre classe vous donne quelques compétences à choisir dans sa liste, et parfois un choix qui change sa façon de jouer.',

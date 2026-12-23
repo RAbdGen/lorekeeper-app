@@ -34,7 +34,7 @@ export function reconcileChoices(ctx: StepContext): GuidedChoices {
   const chosen = primaryClass(choices);
   const next: GuidedChoices = { ...choices };
 
-  // 2014: level 1 only (no 2014 class tables in the data).
+  // 2014: level 1 only, the steps above it are not written yet.
   const top = maxGuidedLevel(edition);
   if (choices.classes[0].level > top) next.classes = choices.classes.map((row, i) => (i === 0 ? { ...row, level: top } : row));
   // Before the spells: their number follows the ability scores, racial increases included.
