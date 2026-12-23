@@ -152,6 +152,15 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       }),
     };
   },
+  // Schema 12 adds a column to the characters: no Metamagic option known before.
+  11: (data) => {
+    const characters = (data as { characters?: unknown } | null)?.characters;
+    if (!Array.isArray(characters)) return data;
+    return {
+      ...(data as object),
+      characters: characters.map((c: { row?: object }) => (c?.row ? { ...c, row: { metamagic: '[]', ...c.row } } : c)),
+    };
+  },
 };
 
 export function upgradeData(

@@ -1,7 +1,7 @@
-import { loadSrdClass, type ClassFeature, type SrdClass } from '../../data/classes';
+import { loadSrdClass, type ClassFeature, type ListedOption, type SrdClass } from '../../data/classes';
 import { loadSrd51Class } from '../../data/classes51';
 import type { LocalizedText } from '../../data/origins';
-import type { Character } from '../../db/characters';
+import type { Character, CharacterFeature } from '../../db/characters';
 import type { CustomFeature } from '../../db/customOrigins';
 import { featureKey } from '../../db/featureKeys';
 import type { Locale } from '../../db/spells';
@@ -32,7 +32,7 @@ export interface AutoFeatureGroup {
   features: AutoFeature[];
 }
 
-const classData = (edition: RulesEdition, id: SrdClassId): Pick<SrdClass, 'name' | 'features'> =>
+const classData = (edition: RulesEdition, id: SrdClassId): Pick<SrdClass, 'name' | 'features' | 'optionLists'> =>
   edition === '2024' ? loadSrdClass(id) : loadSrd51Class(id);
 
 /** 2014 race traits already on the sheet as numbers, or that every race has. */
@@ -136,9 +136,12 @@ export interface ResourcePower {
   key: string;
   resource: ResourceId;
   name: string;
-  cost: number;
+  /** Null: the level of the spell it is added to (Twinned Spell, 2014). */
+  cost: number | null;
   text: string;
   custom: boolean;
+  /** Added to a spell as it is cast; `combines`: on top of another option. */
+  metamagic?: { combines: boolean };
 }
 
 interface PowerSpec {
@@ -175,9 +178,14 @@ const FOCUS_POWERS: Record<RulesEdition, readonly PowerSpec[]> = {
   ],
 };
 
-/** The powers of the character: those of the Monk it has at its level, then its own features with a cost. */
+const ownPower = (f: CharacterFeature): ResourcePower | null =>
+  f.cost && { key: `own:${f.id}`, resource: f.cost.resource, name: f.name, cost: f.cost.amount, text: f.description, custom: true };
+
+type PowerSheet = Omit<Sheet, 'features'> & Pick<Character, 'features' | 'metamagic'>;
+
+/** The powers of the character: those of the Monk it has at its level, its Metamagic options, then its own features with a cost. */
 export function resourcePowers(
-  character: Omit<Sheet, 'features'> & Pick<Character, 'features'>,
+  character: PowerSheet,
   lookup: OriginLookup,
   locale: Locale,
 ): ResourcePower[] {
@@ -205,8 +213,68 @@ export function resourcePowers(
     if (versions.length === 0) return [];
     return [{ ...base, key: `${key}/${optionId}`, name: localized(versions[0].name, locale), text: versions.map((v) => localized(v.text, locale)).join('\n') }];
   });
-  const own = character.features.flatMap<ResourcePower>((f) =>
-    f.cost ? [{ key: `own:${f.id}`, resource: f.cost.resource, name: f.name, cost: f.cost.amount, text: f.description, custom: true }] : [],
-  );
-  return [...powers, ...own];
+  const own = character.features.flatMap((f) => ownPower(f) ?? []);
+  const metamagic = metamagicOf(character, locale);
+  if (!metamagic) return [...powers, ...own];
+  return [...powers, ...own.filter((p) => p.resource !== 'sorcery_points'), ...metamagic.known];
 }
+
+/** SRD 5.2.1 and 5.1, Sorcerer, "Metamagic": options known from each level on, the highest first. */
+const METAMAGIC_KNOWN: Record<RulesEdition, readonly [level: number, count: number][]> = {
+  2024: [[17, 6], [10, 4], [2, 2]],
+  2014: [[17, 4], [10, 3], [3, 2]],
+};
+/** Both editions: usable "even if you have already used a different Metamagic option". */
+const COMBINING_METAMAGIC = new Set(['empowered-spell', 'seeking-spell']);
+
+export interface Metamagic {
+  /** Every option of the edition. */
+  options: { id: string; power: ResourcePower }[];
+  /** Ids of those the character knows. */
+  chosen: string[];
+  /** Those it knows, then its own features that cost Sorcery Points. */
+  known: ResourcePower[];
+  /** How many options its level gives. */
+  allowed: number;
+  /** Options on one spell, those that combine left out. */
+  perSpell: number;
+}
+
+/** The Metamagic of a Sorcerer that has the feature, null for anyone else. */
+export function metamagicOf(character: PowerSheet, locale: Locale): Metamagic | null {
+  const { edition } = character;
+  const level = character.classes.find((c) => c.classId === 'sorcerer')?.level ?? 0;
+  const allowed = METAMAGIC_KNOWN[edition].find(([from]) => level >= from)?.[1];
+  if (allowed === undefined) return null;
+  const list: ListedOption[] = classData(edition, 'sorcerer').optionLists.find((l) => l.id === 'metamagic-options')!.options;
+  const options = list.map((o) => ({
+    id: o.id,
+    power: {
+      key: `metamagic/${o.id}`,
+      resource: 'sorcery_points' as const,
+      name: localized(o.name, locale),
+      cost: o.cost,
+      text: localized(o.text, locale),
+      custom: false,
+      metamagic: { combines: COMBINING_METAMAGIC.has(o.id) },
+    },
+  }));
+  const named = (name: string) => list.find((o) => [o.name.fr, o.name.en].some((n) => normalizeText(n) === normalizeText(name)))?.id;
+  const own = character.features.filter((f) => f.cost?.resource === 'sorcery_points');
+  const typed = new Set(own.map((f) => named(f.name)));
+  return {
+    options,
+    chosen: options.filter((o) => character.metamagic.includes(o.id)).map((o) => o.id),
+    known: [
+      // An option also typed on the sheet is there once, with the user's own text.
+      ...options.filter((o) => character.metamagic.includes(o.id) && !typed.has(o.id)).map((o) => o.power),
+      ...own.map((f) => ({ ...ownPower(f)!, metamagic: { combines: COMBINING_METAMAGIC.has(named(f.name) ?? '') } })),
+    ],
+    allowed,
+    // SRD 5.2.1, "Sorcery Incarnate" (level 7): two while Innate Sorcery is active.
+    perSpell: edition === '2024' && level >= 7 ? 2 : 1,
+  };
+}
+
+/** Points an option costs on a spell cast at `spellLevel` (0 for a cantrip, which costs as level 1). */
+export const metamagicCost = (power: ResourcePower, spellLevel: number): number => power.cost ?? Math.max(1, spellLevel);

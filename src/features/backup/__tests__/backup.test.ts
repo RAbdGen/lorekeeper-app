@@ -664,7 +664,7 @@ describe('versions', () => {
     for (let v = FIRST_BACKUP_SCHEMA; v < latestSchemaVersion(); v += 1) expect(BACKUP_STEPS[v]).toBeDefined();
   });
 
-  /** The data without the user's own classes, nor anything that names one, nor computed attacks (schema 11). */
+  /** The data without the user's own classes, nor anything that names one, nor computed attacks (schema 11) nor Metamagic (schema 12). */
   function withoutClasses(data: any) {
     const isOwn = (value: unknown) => String(value).startsWith('custom-');
     data.customClasses = [];
@@ -676,6 +676,7 @@ describe('versions', () => {
       c.children.character_original_texts = c.children.character_original_texts.filter((r: any) => !isOwn(r.class_id));
       c.row.pinned_features = remapFeatureKeys(c.row.pinned_features, (id) => id, () => undefined);
       for (const a of c.children.character_attacks) a.build = 'null';
+      c.row.metamagic = '[]';
     }
     return data;
   }
@@ -695,13 +696,18 @@ describe('versions', () => {
     sameUpToIds(await readBackupData(target), expected);
   });
 
-  it('restores the attacks of schema 10 as typed by hand, and refuses a broken build', async () => {
+  it('restores schema 10, with attacks typed by hand and no Metamagic, and refuses a broken build', async () => {
     const attacks = (data: BackupData) => data.characters.flatMap((c) => c.children.character_attacks);
     expect(attacks(backup.data).some((a) => a.build !== 'null')).toBe(true);
     const read = parseBackup(tamper((b) => {
       b.schemaVersion = 10;
-      for (const c of b.data.characters) for (const a of c.children.character_attacks) delete a.build;
+      for (const c of b.data.characters) {
+        for (const a of c.children.character_attacks) delete a.build;
+        delete c.row.metamagic;
+      }
     }));
+    expect(backup.data.characters.some((c) => c.row.metamagic !== '[]')).toBe(true);
+    expect(read.data.characters.every((c) => c.row.metamagic === '[]')).toBe(true);
     expect(attacks(read.data).every((a) => a.build === 'null')).toBe(true);
     await applyBackup(target, read.data, all(read.data));
     sameUpToIds(await readBackupData(target), read.data);

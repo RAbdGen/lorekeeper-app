@@ -1,6 +1,6 @@
 import { DEFAULT_ATTACK_BUILD } from '../rules/attacks';
 import { addCharacterSpell } from '../db/characterSpells';
-import { createCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
+import { createCharacter, setFeaturePinned, setMetamagic, updateCharacter } from '../db/characters';
 import { createCustomClass, type CustomClassInput } from '../db/customClasses';
 import { createCustomOrigin, updateCustomOrigin } from '../db/customOrigins';
 import { migrateDatabase } from '../db/migrate';
@@ -146,6 +146,7 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
     const fire = { kind: 'dice', count: 2, sides: 6, type: 'fire' } as const;
     await updateCharacter(db, other.id, { attacks: [{ name: 'Flaming sword', build: { ...DEFAULT_ATTACK_BUILD, attackBonus: 1, damageBonus: fire } }] });
   }
+  if (version!.user_version >= 12) await setMetamagic(db, hero.id, ['quickened-spell', 'subtle-spell']);
   return { hero: hero.id, other: other.id };
 }
 

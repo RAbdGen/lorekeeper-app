@@ -10,15 +10,20 @@ const KEY_RE = /^(class:(?:[a-z]+|custom-[1-9][0-9]*)|srd:20(?:14|24):[a-z0-9/-]
 
 export const featureKey = (owner: string, featureId: string): string => `${owner}#${featureId}`;
 
-/** The keys of a stored list, null when the text is not one. */
-export function parseFeatureKeys(json: string): string[] | null {
+function parseStrings(json: string, item: RegExp): string[] | null {
   try {
     const list: unknown = JSON.parse(json);
-    return Array.isArray(list) && list.every((k) => typeof k === 'string' && KEY_RE.test(k)) ? (list as string[]) : null;
+    return Array.isArray(list) && list.every((k) => typeof k === 'string' && item.test(k)) ? (list as string[]) : null;
   } catch {
     return null;
   }
 }
+
+/** The keys of a stored list, null when the text is not one. */
+export const parseFeatureKeys = (json: string): string[] | null => parseStrings(json, KEY_RE);
+
+/** The ids of a stored list of Metamagic options, null when the text is not one. */
+export const parseMetamagic = (json: string): string[] | null => parseStrings(json, /^[a-z]+(?:-[a-z]+)*$/);
 
 /**
  * The stored list with the ids of its custom options (`next`) and classes (`nextClass`) replaced; a key whose option

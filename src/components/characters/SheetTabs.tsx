@@ -7,6 +7,7 @@ import {
   COINS,
   PROFICIENCY_KINDS,
   type Character,
+  type CharacterFeature,
   type CharacterSpell,
   type Locale,
   type SpellRuleset,
@@ -373,6 +374,10 @@ interface FeaturesTabProps extends TabProps {
 export function FeaturesTab({ character, numbers, locale, resources, groups, onPin }: FeaturesTabProps) {
   const { t } = useT();
   const attackLine = useAttackLine();
+  const costText = (cost: CharacterFeature['cost']) => {
+    const resource = cost && resources.find((r) => r.id === cost.resource)?.name[locale];
+    return cost && t(resource ? 'play.power.costOf' : 'play.power.cost', { cost: cost.amount, resource });
+  };
   return (
     <View style={styles.tab}>
       {resources.length > 0 ? (
@@ -427,7 +432,7 @@ export function FeaturesTab({ character, numbers, locale, resources, groups, onP
                 t(`featureSource.${f.source}`),
                 f.maxUses !== null ? t('sheet.uses', { spent: f.usesSpent, max: f.maxUses }) : null,
                 f.maxUses !== null && f.recovery ? t(`recovery.${f.recovery}`) : null,
-                f.cost ? t('play.power.cost', { cost: f.cost.amount }) : null,
+                costText(f.cost),
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -15,7 +15,7 @@ import { MAX_CHARACTER_LEVEL, proficiencyBonus, xpForLevel } from '../rules/prof
 import { SKILL_IDS, isProficiencyRank, isSkillId, type ProficiencyRank, type SkillId } from '../rules/skills';
 import { MAX_SPELL_LEVEL, NO_SLOT_OVERRIDES, isSlotLevel, type SlotOverrides } from '../rules/spellcasting';
 import { DataError, invalid, notFound } from './errors';
-import { parseFeatureKeys } from './featureKeys';
+import { parseFeatureKeys, parseMetamagic } from './featureKeys';
 import { addMissingOriginal, type OriginalField } from './originalTexts';
 import { customRefId, isValidOriginRef, srdOptionParent } from './originRefs';
 import type { Locale } from './spells';
@@ -225,6 +225,8 @@ export interface Character extends CharacterSummary {
   slotOverrides: SlotOverrides;
   /** Keys of the features of the rules shown on the play screen (`featureKeys.ts`). */
   pinnedFeatures: string[];
+  /** Metamagic options it knows, by SRD id. */
+  metamagic: string[];
 }
 
 /** Scalar fields of a sheet, all optional in a patch. */
@@ -333,6 +335,8 @@ interface CharacterRow {
   portrait_uri: string | null;
   /** Missing before schema 9 (tests of the older migrations). */
   pinned_features?: string;
+  /** Missing before schema 12. */
+  metamagic?: string;
   created_at: string;
   updated_at: string;
 }
@@ -1119,6 +1123,7 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     attacks,
     slotOverrides: { slots, pact },
     pinnedFeatures: parseFeatureKeys(row.pinned_features ?? '[]') ?? [],
+    metamagic: parseMetamagic(row.metamagic ?? '[]') ?? [],
   };
 }
 
@@ -1137,6 +1142,14 @@ export async function setFeaturePinned(db: SqlDatabase, characterId: number, fea
     if (!parseFeatureKeys(json)) throw invalid(`Invalid feature key: ${feature}`);
     await db.runAsync('UPDATE characters SET pinned_features = ? WHERE id = ?', [json, characterId]);
   });
+}
+
+/** Replaces the Metamagic options the character knows. */
+export async function setMetamagic(db: SqlDatabase, characterId: number, ids: readonly string[]): Promise<void> {
+  const json = JSON.stringify(ids);
+  if (!parseMetamagic(json)) throw invalid('Invalid Metamagic options');
+  const run = await db.runAsync('UPDATE characters SET metamagic = ? WHERE id = ?', [json, characterId]);
+  if (run.changes === 0) throw notFound('Character', characterId);
 }
 
 /** All characters (summary only), most recently updated first. */
@@ -1368,7 +1381,11 @@ export async function duplicateCharacter(
     const input = duplicateInput(source, options);
     assertPatch(input);
     id = await insertCharacter(db, input);
-    await db.runAsync('UPDATE characters SET pinned_features = ? WHERE id = ?', [JSON.stringify(source.pinnedFeatures), id]);
+    await db.runAsync('UPDATE characters SET pinned_features = ?, metamagic = ? WHERE id = ?', [
+      JSON.stringify(source.pinnedFeatures),
+      JSON.stringify(source.metamagic),
+      id,
+    ]);
     await db.runAsync(
       `INSERT INTO character_spells (character_id, spell_id, status, source_class)
        SELECT ?, spell_id, status, source_class FROM character_spells WHERE character_id = ? ORDER BY id`,

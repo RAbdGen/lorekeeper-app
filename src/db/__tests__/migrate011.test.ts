@@ -13,6 +13,7 @@ it('keeps the attacks typed by hand, then stores, copies and clears a build', as
     expect(await getSchemaVersion(db)).toBe(11);
     expect(await getCharacter(db, hero)).toEqual(before);
 
+    await migrateDatabase(db);
     const [attack] = before!.attacks;
     expect(attack).toMatchObject({ name: 'Staff', attackBonus: 2, damage: '1d6', build: null });
     const computed = await updateCharacter(db, hero, { attacks: [{ id: attack.id, name: 'Staff', build: DEFAULT_ATTACK_BUILD }] });

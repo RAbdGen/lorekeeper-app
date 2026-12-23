@@ -145,24 +145,31 @@ export function ConvertSheet({ character, points, slots, onClose, onCreate, onCo
 }
 
 /** A way to spend points: its text, and the button that spends them. Mounted only while open. */
-export function PowerSheet({ power, available, onClose, onUse }: { power: ResourcePower; available: number; onClose: () => void; onUse: () => void }) {
+export function PowerSheet({ power, available, onClose, onUse }: { power: ResourcePower; available: number; onClose: () => void; onUse: (cost: number) => void }) {
   const { t } = useT();
+  const { cost } = power;
   const sent = useRef(false);
   return (
     <BottomSheet visible title={power.name} closeLabel={t('grimoire.close')} onClose={onClose}>
       <ScrollView contentContainerStyle={styles.sheet}>
         {power.text.trim() === '' ? null : power.custom ? <UserText text={power.text} /> : <Markup text={power.text} />}
-        <Button
-          label={t(power.cost > 1 ? 'play.power.useMany' : 'play.power.useOne', { cost: power.cost })}
-          variant="primary"
-          disabled={available < power.cost}
-          onPress={() => {
-            if (sent.current) return;
-            sent.current = true;
-            onUse();
-          }}
-          block
-        />
+        {cost === null ? (
+          <Text variant="small" color="textMuted">
+            {t('play.metamagic.withSpell')}
+          </Text>
+        ) : (
+          <Button
+            label={t(cost > 1 ? 'play.power.useMany' : 'play.power.useOne', { cost })}
+            variant="primary"
+            disabled={available < cost}
+            onPress={() => {
+              if (sent.current) return;
+              sent.current = true;
+              onUse(cost);
+            }}
+            block
+          />
+        )}
       </ScrollView>
     </BottomSheet>
   );

@@ -84,7 +84,12 @@ export interface PlayCatalogText {
       converted: string;
     };
     /** A feature that costs points: `{{cost}}`; `used`: `{{name}}`. */
-    power: { cost: string; useOne: string; useMany: string; used: string };
+    /** `{{count}}`, `{{available}}`, `{{chosen}}`, `{{max}}`, `{{cost}}`, `{{text}}`, `{{names}}`. */
+    metamagic: Record<
+      'title' | 'choose' | 'count' | 'save' | 'saved' | 'rule_one' | 'rule_other' | 'without' | 'cast' | 'spellLevel' | 'withSpell' | 'done',
+      string
+    >;
+    power: { cost: string; costOf: string; useOne: string; useMany: string; used: string };
     uses: { spend: string; regain: string; label: string; spent: string; regained: string };
     /** `{{amount}}`, `{{level}}`. */
     xp: { label: string; title: string; hint: string; add: string; remove: string; ready: string; added: string; removed: string };
@@ -226,7 +231,21 @@ export const enPlay: PlayCatalogText = {
       created: 'Level {{level}} slot created: −{{cost}} points',
       converted: 'Level {{level}} slot converted into points',
     },
-    power: { cost: 'Cost: {{cost}}', useOne: 'Spend {{cost}} point', useMany: 'Spend {{cost}} points', used: '{{name}}: −{{cost}}' },
+    metamagic: {
+      title: 'Metamagic',
+      choose: 'Choose my options',
+      count: 'Chosen: {{chosen}}. Your level gives {{max}}.',
+      save: 'Save',
+      saved: 'Metamagic options saved',
+      rule_one: 'One option per spell, unless its text says otherwise. Sorcery Points left: {{available}}.',
+      rule_other: 'Two options per spell while Innate Sorcery is active, otherwise one, unless the text says otherwise. Sorcery Points left: {{available}}.',
+      without: 'Cast without Metamagic',
+      cast: 'Cast · Sorcery Points: {{cost}}',
+      spellLevel: 'level of the spell',
+      withSpell: 'Choose it when you cast the spell: its cost depends on the level.',
+      done: '{{text}} · {{names}}: −{{cost}}',
+    },
+    power: { cost: 'Cost: {{cost}}', costOf: 'Cost: {{cost}} ({{resource}})', useOne: 'Spend {{cost}} point', useMany: 'Spend {{cost}} points', used: '{{name}}: −{{cost}}' },
     uses: {
       spend: '{{name}}: spend a use',
       regain: '{{name}}: get a use back',
@@ -385,7 +404,21 @@ export const frPlay: PlayCatalogText = {
       created: 'Emplacement niv. {{level}} créé : −{{cost}} points',
       converted: 'Emplacement niv. {{level}} converti en points',
     },
-    power: { cost: 'Coût : {{cost}}', useOne: 'Dépenser {{cost}} point', useMany: 'Dépenser {{cost}} points', used: '{{name}} : −{{cost}}' },
+    metamagic: {
+      title: 'Métamagie',
+      choose: 'Choisir mes options',
+      count: 'Choisies : {{chosen}}. Votre niveau en donne {{max}}.',
+      save: 'Enregistrer',
+      saved: 'Options de Métamagie enregistrées',
+      rule_one: 'Une option par sort, sauf si son texte dit le contraire. Points de Sorcellerie restants : {{available}}.',
+      rule_other: 'Deux options par sort tant que Sorcellerie innée est active, sinon une seule, sauf si le texte dit le contraire. Points de Sorcellerie restants : {{available}}.',
+      without: 'Lancer sans Métamagie',
+      cast: 'Lancer · Points de Sorcellerie : {{cost}}',
+      spellLevel: 'niveau du sort',
+      withSpell: 'À choisir en lançant le sort : son coût dépend du niveau.',
+      done: '{{text}} · {{names}} : −{{cost}}',
+    },
+    power: { cost: 'Coût : {{cost}}', costOf: 'Coût : {{cost}} ({{resource}})', useOne: 'Dépenser {{cost}} point', useMany: 'Dépenser {{cost}} points', used: '{{name}} : −{{cost}}' },
     uses: {
       spend: '{{name}} : dépenser une utilisation',
       regain: '{{name}} : rendre une utilisation',
