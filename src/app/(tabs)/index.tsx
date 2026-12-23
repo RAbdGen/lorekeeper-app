@@ -14,7 +14,7 @@ import {
   SpellRow,
   type SheetOption,
 } from '@/components/spells';
-import { ChipRow, PressableScale, Segmented, Text, type SegmentOption } from '@/components/ui';
+import { Button, ChipRow, PressableScale, Segmented, Text, type SegmentOption } from '@/components/ui';
 import { SPELL_SCHOOLS, type SpellSchool } from '@/db';
 import {
   buildSpellList,
@@ -127,6 +127,7 @@ export default function GrimoireScreen() {
           </Text>
           <View style={styles.titleEnd}>
             <ImportSpellButton />
+            <Button label={t('grimoire.createSpell')} icon="plus" compact onPress={() => router.push('/spell/custom')} />
             <Text variant="small" color="textMuted" accessibilityLiveRegion="polite">
               {resultLabel}
             </Text>
@@ -259,7 +260,7 @@ export default function GrimoireScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { paddingHorizontal: screenGutter, paddingTop: spacing.md, gap: spacing.md },
-  titleLine: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
   title: { flexShrink: 1 },
   titleEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingBottom: spacing.xs },
   reset: {

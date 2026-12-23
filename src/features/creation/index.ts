@@ -10,3 +10,4 @@ export * from './classData';
 export * from './reconcile';
 export * from './startingEquipment';
 export * from './raceBonuses';
+export * from './spellStep';

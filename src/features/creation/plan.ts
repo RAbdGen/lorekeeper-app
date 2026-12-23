@@ -1,4 +1,5 @@
 import type { CharacterEdition } from '../../db/characters';
+import type { SpellSummary } from '../../db/spells';
 import { effectiveSpellSlots } from '../../rules/spellcasting';
 import type { ClassId } from '../../rules/classes';
 import { findBackground, findSpecies, findSpeciesOption, type OriginLookup } from '../origins/catalog';
@@ -30,7 +31,11 @@ export interface StepContext {
   edition: CharacterEdition;
   choices: GuidedChoices;
   lookup: OriginLookup;
+  /** The user's own spells, of every class. Absent: not read (yet), so those already chosen are left alone. */
+  customSpells?: readonly CustomSpell[];
 }
+
+export type CustomSpell = Pick<SpellSummary, 'slug' | 'name' | 'level' | 'school' | 'classes'>;
 
 export interface PlannedStep {
   id: StepId;
