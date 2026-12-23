@@ -8,7 +8,7 @@ import { emptyFeatureDraft, metamagicChoices, parseInteger, type CharacterDraft 
 import { useLocale, useT } from '@/i18n';
 import { classResources } from '@/rules/classResources';
 
-import { ItemDrawer, Row, RemoveButton } from './parts';
+import { ItemDrawer, RemoveButton } from './parts';
 import { styles } from './styles';
 import type { SectionProps } from './types';
 
@@ -90,32 +90,30 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
               ))}
             </ChipRow>
           </View>
-          <Row>
-            <TextField
-              label={t('characterForm.maxUses')}
-              value={f.maxUses}
-              onChangeText={(maxUses) => patch(f.key, { maxUses })}
-              keyboardType="number-pad"
-              numeric
-              maxLength={2}
-              placeholder="—"
-              error={errorText(`features.${i}.maxUses`)}
-              style={styles.usesField}
-            />
-            {f.maxUses.trim() !== '' ? (
-              <View style={[styles.field, styles.flex]}>
-                <Text variant="label" color="textMuted">
-                  {t('characterForm.recovery')}
-                </Text>
-                <Segmented<(typeof RECOVERY_CHOICES)[number]>
-                  options={RECOVERY_CHOICES.map((value) => ({ value, label: t(`recovery.${value}`) }))}
-                  value={f.recovery ?? 'none'}
-                  onChange={(value) => patch(f.key, { recovery: value === 'none' ? null : (value as FeatureRecovery) })}
-                  accessibilityLabel={t('characterForm.recovery')}
-                />
-              </View>
-            ) : null}
-          </Row>
+          <TextField
+            label={t('characterForm.maxUses')}
+            value={f.maxUses}
+            onChangeText={(maxUses) => patch(f.key, { maxUses })}
+            keyboardType="number-pad"
+            numeric
+            maxLength={2}
+            placeholder="—"
+            error={errorText(`features.${i}.maxUses`)}
+            style={styles.usesField}
+          />
+          {f.maxUses.trim() !== '' ? (
+            <View style={styles.field}>
+              <Text variant="label" color="textMuted">
+                {t('characterForm.recovery')}
+              </Text>
+              <Segmented<(typeof RECOVERY_CHOICES)[number]>
+                options={RECOVERY_CHOICES.map((value) => ({ value, label: t(`recovery.${value}`) }))}
+                value={f.recovery ?? 'none'}
+                onChange={(value) => patch(f.key, { recovery: value === 'none' ? null : (value as FeatureRecovery) })}
+                accessibilityLabel={t('characterForm.recovery')}
+              />
+            </View>
+          ) : null}
           {payable.length > 0 || f.cost ? (
             <View style={styles.field}>
               <Text variant="label" color="textMuted">

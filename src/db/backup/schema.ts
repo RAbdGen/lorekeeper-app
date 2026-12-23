@@ -15,7 +15,7 @@ import {
 } from '../characters';
 import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities } from '../customClasses';
 import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
-import { parseFeatureKeys, parseMetamagic } from '../featureKeys';
+import { isFeatureKey, parseFeatureKeys, parseMetamagic } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
 import type { SqlValue } from '../types';
 
@@ -40,6 +40,7 @@ export type ColumnSpec =
   /** An SRD class or `custom-<id>`; `empty`: or ''. */
   | { type: 'class'; nullable?: boolean; empty?: boolean }
   | { type: 'ref'; slot: 'plain' | 'option'; nullable: true }
+  /** Any text the check accepts, most often JSON. */
   | { type: 'json'; check: (json: string) => boolean }
   | { type: 'slug' }
   | { type: 'url'; nullable: true };
@@ -163,7 +164,8 @@ export const CHILDREN = {
     links: ['character_id'],
     orderBy: 'resource_id',
     key: keyOf('resource_id'),
-    columns: { resource_id: oneOf(RESOURCE_IDS), used: count },
+    // A class resource, or the key of a feature of the user's own options.
+    columns: { resource_id: json((v) => (RESOURCE_IDS as readonly string[]).includes(v) || isFeatureKey(v)), used: count },
   },
   character_skills: {
     links: ['character_id'],

@@ -10,6 +10,8 @@ const KEY_RE = /^(class:(?:[a-z]+|custom-[1-9][0-9]*)|srd:20(?:14|24):[a-z0-9/-]
 
 export const featureKey = (owner: string, featureId: string): string => `${owner}#${featureId}`;
 
+export const isFeatureKey = (value: string): boolean => KEY_RE.test(value);
+
 function parseStrings(json: string, item: RegExp): string[] | null {
   try {
     const list: unknown = JSON.parse(json);
@@ -25,27 +27,25 @@ export const parseFeatureKeys = (json: string): string[] | null => parseStrings(
 /** The ids of a stored list of Metamagic options, null when the text is not one. */
 export const parseMetamagic = (json: string): string[] | null => parseStrings(json, /^[a-z]+(?:-[a-z]+)*$/);
 
-/**
- * The stored list with the ids of its custom options (`next`) and classes (`nextClass`) replaced; a key whose option
- * or class is unknown is dropped.
- */
-export function remapFeatureKeys(
-  json: string,
-  next: (id: number) => number | string | undefined,
-  nextClass: (classId: string) => string | undefined,
-): string {
-  const keys = (parseFeatureKeys(json) ?? []).flatMap((key) => {
-    const [owner, feature] = key.split('#');
-    const classId = owner.startsWith('class:') ? owner.slice(6) : '';
-    if (isCustomClassId(classId)) {
-      const to = nextClass(classId);
-      return to === undefined ? [] : [featureKey(`class:${to}`, feature)];
-    }
-    const id = customRefId(owner);
-    if (id === null) return [key];
-    const to = next(id);
-    if (to === undefined) return [];
-    return [featureKey(typeof to === 'number' ? customOriginRef(to) : to, feature)];
-  });
-  return JSON.stringify(keys);
+type NextId = (id: number) => number | string | undefined;
+type NextClass = (classId: string) => string | undefined;
+
+/** The key with the id of its custom option (`next`) or class (`nextClass`) replaced, null when that one is unknown. */
+export function remapFeatureKey(key: string, next: NextId, nextClass: NextClass): string | null {
+  const [owner, feature] = key.split('#');
+  const classId = owner.startsWith('class:') ? owner.slice(6) : '';
+  if (isCustomClassId(classId)) {
+    const to = nextClass(classId);
+    return to === undefined ? null : featureKey(`class:${to}`, feature);
+  }
+  const id = customRefId(owner);
+  if (id === null) return key;
+  const to = next(id);
+  if (to === undefined) return null;
+  return featureKey(typeof to === 'number' ? customOriginRef(to) : to, feature);
+}
+
+/** The stored list, each key remapped, without those whose option or class is unknown. */
+export function remapFeatureKeys(json: string, next: NextId, nextClass: NextClass): string {
+  return JSON.stringify((parseFeatureKeys(json) ?? []).flatMap((key) => remapFeatureKey(key, next, nextClass) ?? []));
 }

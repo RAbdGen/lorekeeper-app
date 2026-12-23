@@ -1,4 +1,4 @@
-import { remapFeatureKeys } from '../../../db/featureKeys';
+import { isFeatureKey, remapFeatureKey, remapFeatureKeys } from '../../../db/featureKeys';
 import { applyBackup, readBackupData, type BackupData } from '../../../db/backup';
 import { createCharacterDraft, listCharacterDrafts } from '../../../db/characterDrafts';
 import { listCharacterSpells } from '../../../db/characterSpells';
@@ -54,6 +54,7 @@ function canonical(data: BackupData): BackupData {
   ]);
   const copy = JSON.parse(JSON.stringify(data), (key, value) => {
     if (key === 'pinned_features') return remapFeatureKeys(value, (id) => ids.get(`custom:${id}`), (id) => ids.get(id));
+    if (key === 'resource_id' && isFeatureKey(String(value))) return remapFeatureKey(value, (id) => ids.get(`custom:${id}`), (id) => ids.get(id));
     return typeof value === 'string' ? (ids.get(value) ?? value) : value;
   });
   copy.customClasses.forEach((c: { id: number }, i: number) => (c.id = i + 1));
@@ -748,7 +749,9 @@ describe('versions', () => {
   });
 
   it('carries the class resources through a backup, and refuses an unknown one', async () => {
-    const rows = (data: BackupData) => data.characters.flatMap((c) => c.children.character_resources);
+    // The uses of custom features change key with the ids: see the round trip.
+    const rows = (data: BackupData) =>
+      data.characters.flatMap((c) => c.children.character_resources).filter((r) => !isFeatureKey(String(r.resource_id)));
     expect(rows(backup.data)).toEqual([
       { resource_id: 'lay_on_hands', used: 15 },
       { resource_id: 'rage', used: 2 },

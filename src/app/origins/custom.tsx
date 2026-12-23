@@ -186,7 +186,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
   const save = async () => {
     // A feature left completely empty is dropped, a started one needs a name.
     const texts = (f: CustomFeature) => [f.name.fr, f.name.en, f.description.fr, f.description.en].map((s) => s.trim());
-    const features = draft.features.filter((f) => texts(f).some((s) => s !== ''));
+    const features = draft.features.filter((f) => f.maxUses || f.cost || texts(f).some((s) => s !== ''));
     const nameless = features.some((f) => f.name.fr.trim() === '' && f.name.en.trim() === '');
     const noName = draft.name.fr.trim() === '' && draft.name.en.trim() === '';
     setNameError(noName);
@@ -297,6 +297,8 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
             <CustomFeatureFields
               features={draft.features}
               showErrors={featureErrors}
+              classId={classId}
+              edition={draft.edition === 'both' ? null : draft.edition}
               onChange={(change) => setDraft((d) => ({ ...d, features: change(d.features) }))}
             />
           )}

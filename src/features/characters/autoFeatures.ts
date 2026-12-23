@@ -23,6 +23,8 @@ export interface AutoFeature {
   text: string;
   /** Text typed by the user: no tables. */
   custom: boolean;
+  /** Of a feature of the user's own options: its uses and the points it costs. */
+  limits?: Pick<CustomFeature, 'maxUses' | 'recovery' | 'cost'>;
 }
 
 export interface AutoFeatureGroup {
@@ -76,10 +78,14 @@ type Sheet = Pick<Character, 'edition' | 'level' | 'classes' | 'species' | 'spec
 export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Locale): AutoFeatureGroup[] {
   const own = new Set(character.features.map((f) => normalizeText(f.name)));
   const isOwn = (name: LocalizedText) => [name.fr, name.en].some((n) => n.trim() !== '' && own.has(normalizeText(n)));
-  const make = (owner: string, f: { id: string; name: LocalizedText }, level: number | null, text: string, custom = false): AutoFeature[] =>
-    isOwn(f.name) ? [] : [{ key: featureKey(owner, f.id), name: localized(f.name, locale), level, text, custom }];
+  const make = (owner: string, f: { id: string; name: LocalizedText }, level: number | null, text: string, limits?: AutoFeature['limits']): AutoFeature[] =>
+    isOwn(f.name)
+      ? []
+      : [{ key: featureKey(owner, f.id), name: localized(f.name, locale), level, text, custom: limits !== undefined, ...(limits && { limits }) }];
   const userFeatures = (owner: string, features: readonly CustomFeature[], level: number): AutoFeature[] =>
-    features.filter((f) => f.level <= level).flatMap((f) => make(owner, f, f.level, localized(f.description, locale), true));
+    features.filter((f) => f.level <= level).flatMap((f) =>
+      make(owner, f, f.level, localized(f.description, locale), { maxUses: f.maxUses, recovery: f.recovery, cost: f.cost }),
+    );
   const customFeatures = (ref: string | null, level: number): AutoFeature[] => userFeatures(ref!, findCustom(lookup, ref)?.features ?? [], level);
 
   const groups: AutoFeatureGroup[] = [];
@@ -183,7 +189,10 @@ const ownPower = (f: CharacterFeature): ResourcePower | null =>
 
 type PowerSheet = Omit<Sheet, 'features'> & Pick<Character, 'features' | 'metamagic'>;
 
-/** The powers of the character: those of the Monk it has at its level, its Metamagic options, then its own features with a cost. */
+/**
+ * The powers of the character: those of the Monk it has at its level, the features of the user's own options with a
+ * cost, its Metamagic options, then its own features with a cost.
+ */
 export function resourcePowers(
   character: PowerSheet,
   lookup: OriginLookup,
@@ -213,6 +222,11 @@ export function resourcePowers(
     if (versions.length === 0) return [];
     return [{ ...base, key: `${key}/${optionId}`, name: localized(versions[0].name, locale), text: versions.map((v) => localized(v.text, locale)).join('\n') }];
   });
+  // A feature typed on the sheet with a cost replaces the one of the same name; a plain note does not.
+  const paid = autoFeatures({ ...character, features: character.features.filter((f) => f.cost) }, lookup, locale);
+  for (const { key, name, text, limits } of paid.flatMap((g) => g.features)) {
+    if (limits?.cost) powers.push({ key, name, text, resource: limits.cost.resource, cost: limits.cost.amount, custom: true });
+  }
   const own = character.features.flatMap((f) => ownPower(f) ?? []);
   const metamagic = metamagicOf(character, locale);
   if (!metamagic) return [...powers, ...own];

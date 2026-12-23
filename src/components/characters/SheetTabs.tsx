@@ -365,16 +365,17 @@ function SheetSpellRow({
 
 interface FeaturesTabProps extends TabProps {
   resources: ResourceState[];
+  featureUses: Record<string, number>;
   /** The features of the rules and of the user's options, see `autoFeatures`. */
   groups: AutoFeatureGroup[];
   /** A row of the sheet (its id) or a feature of the rules (its key). */
   onPin: (feature: number | string, pinned: boolean) => void;
 }
 
-export function FeaturesTab({ character, numbers, locale, resources, groups, onPin }: FeaturesTabProps) {
+export function FeaturesTab({ character, numbers, locale, resources, featureUses, groups, onPin }: FeaturesTabProps) {
   const { t } = useT();
   const attackLine = useAttackLine();
-  const costText = (cost: CharacterFeature['cost']) => {
+  const costText = (cost: CharacterFeature['cost'] | undefined) => {
     const resource = cost && resources.find((r) => r.id === cost.resource)?.name[locale];
     return cost && t(resource ? 'play.power.costOf' : 'play.power.cost', { cost: cost.amount, resource });
   };
@@ -408,7 +409,14 @@ export function FeaturesTab({ character, numbers, locale, resources, groups, onP
               <FeatureItem
                 key={f.key}
                 name={f.name}
-                detail={f.level === null ? undefined : t('origins.detail.levelHeader', { level: f.level })}
+                detail={[
+                  f.level === null ? null : t('origins.detail.levelHeader', { level: f.level }),
+                  f.limits?.maxUses && t('sheet.uses', { spent: Math.min(featureUses[f.key] ?? 0, f.limits.maxUses), max: f.limits.maxUses }),
+                  f.limits?.recovery && t(`recovery.${f.limits.recovery}`),
+                  costText(f.limits?.cost),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 text={f.text}
                 custom={f.custom}
                 pinned={pinned}

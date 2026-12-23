@@ -24,6 +24,7 @@ import {
 import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
+  changeCustomFeatureUses,
   changeFeatureUses,
   changeVitals,
   changeXp,
@@ -102,7 +103,7 @@ function vibrate(feel: Feel) {
 }
 
 function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () => void; onLeave: () => void }) {
-  const { character, spells, slots, resources } = data;
+  const { character, spells, slots, resources, featureUses } = data;
   const { t } = useT();
   const { locale } = useLocale();
   const db = useSQLiteContext();
@@ -259,6 +260,20 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
     );
   };
 
+  const usesTrack = (name: string, max: number, used: number, change: (delta: 1 | -1) => Promise<boolean>) => (
+    <ResourceTrack
+      name={name}
+      max={max}
+      used={used}
+      pool={false}
+      a11yLabel={t('play.uses.label', { name, available: max - used, max })}
+      spendLabel={t('play.uses.spend', { name })}
+      regainLabel={t('play.uses.regain', { name })}
+      onSpend={() => act(t('play.uses.spent', { name }), () => change(1))}
+      onRegain={() => act(t('play.uses.regained', { name }), () => change(-1))}
+    />
+  );
+
   const powerLine = (p: ResourcePower) => (
     <PressableScale key={p.key} onPress={() => setPower(p)} pressedScale={0.985} accessibilityRole="button" style={styles.line}>
       <View style={styles.flex}>
@@ -382,24 +397,26 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 pinned
                 onTogglePin={() => unpin(f.id)}
               >
-                {f.maxUses === null ? null : (
-                  <ResourceTrack
-                    name={f.name}
-                    max={f.maxUses}
-                    used={f.usesSpent}
-                    pool={false}
-                    a11yLabel={t('play.uses.label', { name: f.name, available: f.maxUses - f.usesSpent, max: f.maxUses })}
-                    spendLabel={t('play.uses.spend', { name: f.name })}
-                    regainLabel={t('play.uses.regain', { name: f.name })}
-                    onSpend={() => act(t('play.uses.spent', { name: f.name }), () => changeFeatureUses(db, character.id, f.id, 1))}
-                    onRegain={() => act(t('play.uses.regained', { name: f.name }), () => changeFeatureUses(db, character.id, f.id, -1))}
-                  />
-                )}
+                {f.maxUses === null ? null : usesTrack(f.name, f.maxUses, f.usesSpent, (delta) => changeFeatureUses(db, character.id, f.id, delta))}
               </FeatureItem>
             ))}
-            {pinnedRules.map((f) => (
-              <FeatureItem key={f.key} name={f.name} detail={costOf(f.key)} text={f.text} custom={f.custom} pinned onTogglePin={() => unpin(f.key)} />
-            ))}
+            {pinnedRules.map((f) => {
+              const max = f.limits?.maxUses;
+              const used = Math.min(featureUses[f.key] ?? 0, max ?? 0);
+              return (
+                <FeatureItem
+                  key={f.key}
+                  name={f.name}
+                  detail={[max && t('sheet.uses', { spent: used, max }), costOf(f.key)].filter(Boolean).join(' · ')}
+                  text={f.text}
+                  custom={f.custom}
+                  pinned
+                  onTogglePin={() => unpin(f.key)}
+                >
+                  {max ? usesTrack(f.name, max, used, (delta) => changeCustomFeatureUses(db, character.id, f.key, delta)) : null}
+                </FeatureItem>
+              );
+            })}
           </SheetSection>
         ) : null}
 

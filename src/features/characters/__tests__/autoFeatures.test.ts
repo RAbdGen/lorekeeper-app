@@ -108,6 +108,25 @@ describe('powers', () => {
     expect(ki(20)).toHaveLength(8);
   });
 
+  it('adds the features of a custom subclass that cost points, unless the sheet has its own with a cost', () => {
+    const strike = {
+      id: 'f1', level: 3, name: { fr: 'Frappe test', en: '' }, description: { fr: 'Texte.', en: '' }, maxUses: 2, recovery: 'short_rest' as const,
+      cost: { resource: 'sorcery_points' as const, amount: 2 },
+    };
+    const mine = makeLookup(getOriginCatalog(), [custom(5, 'subclass', { classId: 'sorcerer', features: [strike] })]);
+    const at = (level: number, features: CharacterFeature[] = []) => sheet([{ classId: 'sorcerer', level, subclassRef: 'custom:5' }], { features });
+    // Not a Metamagic option: it stands on its own.
+    expect(resourcePowers(at(3), mine, 'fr')).toEqual([
+      { key: 'custom:5#f1', resource: 'sorcery_points', name: 'Frappe test', cost: 2, text: 'Texte.', custom: true },
+    ]);
+    expect(resourcePowers(at(2), mine, 'fr')).toEqual([]);
+    expect(resourcePowers(at(3, [own('Frappe test')]), mine, 'fr')).toHaveLength(1);
+    const typed = own('Frappe test', { cost: { resource: 'sorcery_points', amount: 1 } });
+    expect(resourcePowers(at(3, [typed]), mine, 'fr').map((p) => p.key)).toEqual(['own:7']);
+    const [group] = autoFeatures(at(3), mine, 'fr').slice(-1);
+    expect(group.features[0].limits).toEqual({ maxUses: 2, recovery: 'short_rest', cost: strike.cost });
+  });
+
   it('adds the features of the sheet that cost points', () => {
     const character = sheet([{ classId: 'sorcerer', level: 3 }], { features: [own('Sort jumeau', { cost: { resource: 'sorcery_points', amount: 1 } }), own('Note')] });
     expect(resourcePowers(character, lookup, 'fr')).toEqual([

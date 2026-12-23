@@ -1,7 +1,7 @@
 import { customClassId, customClassNumber } from '../../rules/classes';
 import { loadCustomClasses } from '../customClasses';
 import { DataError } from '../errors';
-import { remapFeatureKeys } from '../featureKeys';
+import { isFeatureKey, remapFeatureKey, remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
 import { transaction, type SqlDatabase, type SqlValue } from '../types';
 import { matchUserData, withoutUnknownSpells, type MissingSpell } from './compare';
@@ -208,15 +208,16 @@ async function insertCharacter(
   classes: ReadonlyMap<number, number>,
 ): Promise<void> {
   const { row, children } = character;
+  const nextClass = (classId: string) => {
+    const next = classes.get(customClassNumber(classId)!);
+    return next === undefined ? undefined : customClassId(next);
+  };
   const id = await insert(db, 'characters', CHARACTERS, {
     ...row,
     species_ref: remap(row.species_ref, origins),
     species_option_ref: remap(row.species_option_ref, origins),
     background_ref: remap(row.background_ref, origins),
-    pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id), (classId) => {
-      const next = classes.get(customClassNumber(classId)!);
-      return next === undefined ? undefined : customClassId(next);
-    }),
+    pinned_features: remapFeatureKeys(String(row.pinned_features), (id) => origins.get(id), nextClass),
   });
   for (const table of CHILD_TABLES) {
     for (const child of children[table]) {
@@ -228,6 +229,12 @@ async function insertCharacter(
       if (table === 'character_spells') {
         links.spell_id = await findSpell(String(child.spell));
         values = { ...child, source_class: remapClass(child.source_class, classes) };
+      }
+      if (table === 'character_resources' && isFeatureKey(String(child.resource_id))) {
+        const key = remapFeatureKey(String(child.resource_id), (id) => origins.get(id), nextClass);
+        // Its option was deleted since.
+        if (key === null) continue;
+        values = { ...child, resource_id: key };
       }
       if (table === 'character_original_texts') {
         // The text of a class deleted since: nothing can show it again, and its id would name another class here.

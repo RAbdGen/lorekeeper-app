@@ -181,6 +181,7 @@ export async function startNewSession(db: SqlDatabase, characterId: number): Pro
     await recoverAll(db, characterId);
     await db.runAsync('UPDATE character_classes SET hit_dice_used = 0 WHERE character_id = ?', [characterId]);
     await db.runAsync('UPDATE character_features SET uses_spent = 0 WHERE character_id = ?', [characterId]);
+    await db.runAsync('DELETE FROM character_resources WHERE character_id = ?', [characterId]);
   });
 }
 

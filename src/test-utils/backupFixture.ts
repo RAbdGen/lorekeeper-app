@@ -121,8 +121,9 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
     await db.runAsync("INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, 'rage', 2), (?, 'lay_on_hands', 15)", [hero.id, hero.id]);
   }
   if (version!.user_version >= 9) {
-    const feature = { id: 'f1', level: 2, name: { fr: 'Don « test »', en: '' }, description: { fr: 'Texte.', en: '' } };
+    const feature = { id: 'f1', level: 2, name: { fr: 'Don « test »', en: '' }, description: { fr: 'Texte.', en: '' }, maxUses: 2, recovery: 'long_rest' as const };
     await updateCustomOrigin(db, subclass.id, { features: [feature] });
+    await db.runAsync('INSERT INTO character_resources (character_id, resource_id, used) VALUES (?, ?, 1)', [hero.id, `${subclass.ref}#f1`]);
     await updateCustomOrigin(db, background.id, { skills: ['arcana', 'history'] });
     await setFeaturePinned(db, hero.id, `${subclass.ref}#f1`, true);
     await setFeaturePinned(db, hero.id, 'class:wizard#arcane-recovery', true);
