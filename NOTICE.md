@@ -52,6 +52,15 @@ The twelve classes and the feats embedded in the app come from the "Classes" and
 
 Changes made to the material: the text was extracted from the PDFs by `scripts/srd/classes/` and reformatted for display (hyphenation at line ends removed, paragraphs, tables and lists marked up as plain text, run-in headings of the options of a feature stored as their names, sidebars stored apart; wording, units and typos as printed). Structured fields (levels, proficiencies, equipment, costs, prerequisites) are derived from the text. Subclasses, Origin feats and class spell lists are linked to the data above rather than repeated. No other attribution to Wizards of the Coast is given, as the SRD asks.
 
+## 2014 classes (`src/data/srd51-classes/`)
+
+The twelve classes of the 2014 rules embedded in the app come from the class chapters of the English and French PDFs of the SRD 5.1 (attribution above):
+
+- `SRD_CC_v5.1.pdf`, SHA-256 `2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0`
+- `SRD_CC_v5.1_FR.pdf`, SHA-256 `f5cdd4d34c8e61f9c2db5cbaeaf7c75f245a3de001136b7e9037a653c7aa1ccc`
+
+Changes made to the material: the text was extracted from the PDFs by `scripts/srd/classes51/` and reformatted for display (hyphenation at line ends and stray characters after hyphens removed, paragraphs, tables and lists marked up as plain text, sub-headings put at the start of their paragraph, sidebars and starting equipment left out, two French table headers put back in their cells; wording, units and typos as printed). The French PDF prints no weapon proficiencies for the sorcerer: its line for the wizard, whose list is the same in the English PDF, is used. Structured fields (levels, proficiencies, costs, prerequisites) are derived from the text. No other attribution to Wizards of the Coast is given, as the SRD asks.
+
 ## Equipment (`src/data/srd-equipment.json`)
 
 The armor, weapons (with their properties and mastery properties), tools, adventuring gear, packs and coins embedded in the app come from the "Equipment" chapter of the English and French PDFs of the SRD 5.2.1 (2024 rules, attribution above):
