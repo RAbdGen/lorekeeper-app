@@ -60,7 +60,7 @@ Avancer par petites tranches testables sur le téléphone.
 
 ## Dépôt
 
-- GitHub : `RAbdGen/lorekeeper-app`, destiné au public, historique repris à la v0.1. L'ancien dépôt `RAbdGen/lorekeeper` reste **privé**.
+- GitHub : `RAbdGen/lorekeeper-app`, **public** depuis le 2026-12-23, historique repris à la v0.1 : rien de personnel dans les commits, issues et PR. L'ancien dépôt `RAbdGen/lorekeeper` est archivé et reste **privé** (son historique contient des données personnelles).
 - Commits avec l'adresse `noreply` de GitHub, jamais un e-mail personnel.
 - Branche principale `main`, qui doit toujours rester stable.
 
@@ -68,7 +68,7 @@ Avancer par petites tranches testables sur le téléphone.
 
 - **Une branche par feature** (`feat/…`, `fix/…`, `chore/…`), créée depuis `main` à jour. Jamais de commit direct sur `main`.
 - Avant de fusionner : `npm run typecheck`, `npm run lint`, `npm test`, `npx expo-doctor` et `npx expo export --platform android` (hors du dépôt) passent, et la tranche a été testée sur le téléphone quand elle touche l'UI ou SQLite.
-- **Fusion par pull request uniquement** : push de la branche, PR vers `main`, la CI GitHub Actions (`.github/workflows/ci.yml`, job `check`) doit être verte. La protection de branche n'est pas disponible en dépôt privé gratuit : cette règle est tenue par discipline, jamais de push direct sur `main`.
+- **Fusion par pull request uniquement** : push de la branche, PR vers `main`, la CI GitHub Actions (`.github/workflows/ci.yml`, job `check`) doit être verte. La branche `main` est protégée : PR obligatoire, job `check` vert, ni push forcé ni suppression.
 - Une fois la CI verte et le test téléphone fait si nécessaire : fusion de la PR, puis suppression de la branche (locale et distante).
 
 ## Déploiement
