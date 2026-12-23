@@ -1,3 +1,4 @@
+import type { CustomOrigin } from '../../../db/customOrigins';
 import { getOriginCatalog, findSpecies, makeLookup } from '../../origins/catalog';
 import { chooseBackground, chooseClass, chooseSpecies, chooseSpeciesOption, emptyChoices, type GuidedChoices } from '../choices';
 import { acquiredSkills, originSkills, raceSkillSpec } from '../classData';
@@ -38,6 +39,18 @@ describe('the skills of a 2014 race', () => {
     expect(raceSkillSpec(ctx(chooseSpecies(emptyChoices(), 'custom:3', 'Autre')))).toEqual({ fixed: [], pick: 0 });
     // Not for a 2024 character, whose Elf has its own rule (`speciesSkillChoice`).
     expect(raceSkillSpec(ctx(elf(emptyChoices()), '2024'))).toEqual({ fixed: [], pick: 0 });
+  });
+
+  it('a custom background gives its skills like an SRD one', () => {
+    const own: CustomOrigin = {
+      id: 4, ref: 'custom:4', kind: 'background', classId: null, parentRef: null, edition: null, name: { fr: 'Passé', en: '' },
+      description: { fr: '', en: '' }, features: [], skills: ['arcana', 'history'], createdAt: '', updatedAt: '',
+    };
+    const choices = make((c) => chooseBackground(c, 'custom:4', 'Passé'), wizard);
+    const with4 = { ...ctx(choices), lookup: makeLookup(getOriginCatalog(), [own]) };
+    expect(acquiredSkills(with4)).toEqual([{ source: 'background', skills: ['arcana', 'history'] }]);
+    const { skills } = deriveCharacter(with4, 'ft');
+    expect([skills.arcana.rank, skills.history.rank, skills.medicine.rank]).toEqual([1, 1, 0]);
   });
 
   it('are still the traits of the SRD 5.1 data', () => {

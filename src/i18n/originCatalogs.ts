@@ -214,6 +214,13 @@ export interface OriginCatalogText {
       descriptionEn: string;
       namesHint: string;
       descriptionHint: string;
+      features: string;
+      featuresHint: string;
+      addFeature: string;
+      removeFeature: string;
+      otherLanguage: string;
+      skills: string;
+      skillsHint: string;
       edition: string;
       editionBoth: string;
       editionHint: string;
@@ -407,6 +414,13 @@ export const enOrigins: OriginCatalogText = {
       descriptionEn: 'Description in English',
       namesHint: 'At least one name. A missing language shows the other one.',
       descriptionHint: 'One paragraph per line. Start a line with “• ” for a list item.',
+      features: 'Features',
+      featuresHint: 'They appear on the sheet when the character reaches their level.',
+      addFeature: 'Add a feature',
+      removeFeature: 'Remove this feature',
+      otherLanguage: 'Other language',
+      skills: 'Skills given',
+      skillsHint: 'Optional. Guided creation gives them to the character.',
       edition: 'Rules',
       editionBoth: 'Both',
       editionHint: 'Which characters see it in the list: 2024, 2014 or both.',
@@ -606,6 +620,13 @@ export const frOrigins: OriginCatalogText = {
       descriptionEn: 'Description en anglais',
       namesHint: 'Au moins un nom. Si une langue manque, l’autre s’affiche.',
       descriptionHint: 'Un paragraphe par ligne. Commencez une ligne par « • » pour une liste.',
+      features: 'Capacités',
+      featuresHint: 'Elles apparaissent sur la fiche quand le personnage atteint leur niveau.',
+      addFeature: 'Ajouter une capacité',
+      removeFeature: 'Retirer cette capacité',
+      otherLanguage: 'Autre langue',
+      skills: 'Compétences données',
+      skillsHint: 'Facultatif. La création guidée les donne au personnage.',
       edition: 'Règles',
       editionBoth: 'Les deux',
       editionHint: 'Les personnages qui la voient dans la liste : 2024, 2014 ou les deux.',

@@ -7,7 +7,7 @@ import type { Locale, SrdSpellInput } from '../../db/spells';
 import { ABILITIES, abilityModifier, type Ability } from '../../rules/abilities';
 import type { ClassId } from '../../rules/classes';
 import { SKILL_IDS, type SkillId } from '../../rules/skills';
-import { findBackground, findOriginFeat } from '../origins/catalog';
+import { findBackground, findCustom, findOriginFeat } from '../origins/catalog';
 import type { GuidedChoices } from './choices';
 import type { StepContext } from './plan';
 import { raceBonuses } from './raceBonuses';
@@ -243,7 +243,7 @@ export function boostOptions({ choices, lookup }: StepContext): readonly Ability
 }
 
 export const backgroundSkills = ({ choices, lookup }: StepContext): SkillId[] =>
-  findBackground(lookup.catalog, choices.background?.ref)?.skills ?? [];
+  findBackground(lookup.catalog, choices.background?.ref)?.skills ?? findCustom(lookup, choices.background?.ref)?.skills ?? [];
 
 /**
  * The species of the SRD 5.2.1 that let pick a skill, by their ref: Elf (Keen Senses: Insight, Perception or Survival) and

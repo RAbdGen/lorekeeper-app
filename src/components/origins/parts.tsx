@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Badge, DescriptionView } from '@/components/spells';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
-import { digestPoints, otherLocale, type GrantedSpellRef, type OriginTier } from '@/features/origins';
+import { FeatureDrawer } from '@/components/wiki/FeatureDrawer';
+import { digestPoints, localized, otherLocale, type GrantedSpellRef, type OriginTier } from '@/features/origins';
 import { parseDescription, parsePlainText } from '@/features/spells';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
@@ -94,7 +95,30 @@ export function UserText({ text, selectable }: { text: string; selectable?: bool
 export function CustomText({ origin }: { origin: CustomOrigin }) {
   const { locale } = useLocale();
   const text = origin.description[locale].trim() || origin.description[otherLocale(locale)].trim();
-  return text ? <UserText text={text} selectable={false} /> : null;
+  return (
+    <>
+      {text ? <UserText text={text} selectable={false} /> : null}
+      <CustomFeatures origin={origin} />
+    </>
+  );
+}
+
+/** What an option of the user gives: the skills of a background, the features of the others in drawers, by level. */
+export function CustomFeatures({ origin }: { origin: CustomOrigin }) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  return (
+    <>
+      {origin.skills.length > 0 ? (
+        <Text variant="body">{`${t('origins.customForm.skills')} · ${origin.skills.map((s) => t(`skill.${s}`)).join(', ')}`}</Text>
+      ) : null}
+      {origin.features.map((f) => (
+        <FeatureDrawer key={f.id} title={localized(f.name, locale)} detail={t('origins.detail.levelHeader', { level: f.level })}>
+          <UserText text={localized(f.description, locale)} selectable={false} />
+        </FeatureDrawer>
+      ))}
+    </>
+  );
 }
 
 /** A trait or a feature: its name, then its text. */
