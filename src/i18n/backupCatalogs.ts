@@ -42,6 +42,7 @@ export interface BackupCatalog {
       /** `{{class}}` and `{{level}}`. */
       classLevel: string;
       missing: CountText;
+      classes: string;
       options: string;
       spells: string;
       /** `{{total}}` in the file, `{{known}}` already on this phone. */
@@ -69,6 +70,7 @@ export interface BackupCatalog {
     done: {
       title: string;
       characters: string;
+      classes: string;
       options: string;
       spells: string;
       missing: string;
@@ -124,6 +126,7 @@ export const enBackup: BackupCatalog = {
       sameName: 'You have another character with this name',
       classLevel: '{{class}} {{level}}',
       missing: { one: '1 spell unknown to this app will not be restored', many: '{{count}} spells unknown to this app will not be restored' },
+      classes: 'Custom classes',
       options: 'Custom options',
       spells: 'Custom spells',
       counts: '{{total}} in the file, {{known}} already on this phone',
@@ -152,6 +155,7 @@ export const enBackup: BackupCatalog = {
     done: {
       title: 'Backup restored',
       characters: 'Characters added',
+      classes: 'Classes added',
       options: 'Options added',
       spells: 'Spells added',
       missing: 'Spells unknown to this app, not restored',
@@ -225,6 +229,7 @@ export const frBackup: BackupCatalog = {
         one: '1 sort inconnu de cette application ne sera pas restauré',
         many: '{{count}} sorts inconnus de cette application ne seront pas restaurés',
       },
+      classes: 'Classes personnalisées',
       options: 'Options personnalisées',
       spells: 'Sorts personnalisés',
       counts: '{{total}} dans le fichier, {{known}} déjà sur ce téléphone',
@@ -253,6 +258,7 @@ export const frBackup: BackupCatalog = {
     done: {
       title: 'Sauvegarde restaurée',
       characters: 'Personnages ajoutés',
+      classes: 'Classes ajoutées',
       options: 'Options ajoutées',
       spells: 'Sorts ajoutés',
       missing: 'Sorts inconnus de cette application, non restaurés',

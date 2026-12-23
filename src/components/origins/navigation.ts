@@ -11,7 +11,8 @@ import type { ClassId } from '@/rules';
  * - `/origins/pick/{species,background,subclass}`: the list of a picker;
  * - `/origins/{species,background,subclass}?ref=…`: the detail of one entry, read-only, or with a
  *   "Choose" button when `requestId` names a waiting request (see `pickChannel.ts`);
- * - `/origins/custom`: create or edit a custom option.
+ * - `/origins/custom`: create or edit a custom option;
+ * - `/origins/class`: create or edit one of the user's own classes (their page is `/wiki/class/custom-<id>`).
  *
  * `depth` is how many screens of the picker flow sit above the form: choosing dismisses that many, so
  * the form is shown again whatever the path (list → detail, list → create, detail → create…).
@@ -82,6 +83,11 @@ export function openOriginDetail(router: Router, kind: OriginListKind, params: D
 
 export function openCustomForm(router: Router, params: CustomFormParams): void {
   router.push({ pathname: '/origins/custom', params: routeParams({ ...params }) });
+}
+
+/** `id`: edit this class (`depth`: the screens to close if it is deleted); without, create one. */
+export function openClassForm(router: Router, params: { id?: number; depth?: number } = {}): void {
+  router.push({ pathname: '/origins/class', params: routeParams(params) });
 }
 
 /** Detail kind of a custom option kind (a species option opens with its species). */

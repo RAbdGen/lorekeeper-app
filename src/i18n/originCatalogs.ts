@@ -386,7 +386,7 @@ export const enOrigins: OriginCatalogText = {
     manage: {
       title: 'My options',
       settingsSection: 'Content',
-      settingsHint: 'Species, backgrounds and subclasses you created',
+      settingsHint: 'Species, backgrounds, classes and subclasses you created',
       intro: 'The options you created, for all your characters. Tap one to edit or delete it.',
       create: 'Create an option',
       chooseKind: 'What do you want to create?',
@@ -399,7 +399,7 @@ export const enOrigins: OriginCatalogText = {
       unused: 'Not used by any character',
       used: { one: 'Used by 1 character', many: 'Used by {{count}} characters' },
       emptyTitle: 'No option yet',
-      emptyBody: 'Create what the SRD does not include: a species, a background, a subclass. You can then choose it for any character.',
+      emptyBody: 'Create what the SRD does not include: a species, a background, a class, a subclass. You can then choose it for any character.',
       noResultBody: 'Try another name.',
     },
     customForm: {
@@ -591,7 +591,7 @@ export const frOrigins: OriginCatalogText = {
     manage: {
       title: 'Mes options perso',
       settingsSection: 'Contenu',
-      settingsHint: 'Les espèces, historiques et sous-classes que vous avez créés',
+      settingsHint: 'Les espèces, historiques, classes et sous-classes que vous avez créés',
       intro: 'Les options que vous avez créées, pour tous vos personnages. Touchez-en une pour la modifier ou la supprimer.',
       create: 'Créer une option',
       chooseKind: 'Que voulez-vous créer ?',
@@ -605,7 +605,7 @@ export const frOrigins: OriginCatalogText = {
       used: { one: 'Utilisée par 1 personnage', many: 'Utilisée par {{count}} personnages' },
       emptyTitle: 'Aucune option pour l’instant',
       emptyBody:
-        'Créez ce que le SRD ne contient pas : une espèce, un historique, une sous-classe. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
+        'Créez ce que le SRD ne contient pas : une espèce, un historique, une classe, une sous-classe. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
       noResultBody: 'Essayez un autre nom.',
     },
     customForm: {

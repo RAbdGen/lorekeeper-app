@@ -92,6 +92,7 @@ export default function RootLayout() {
             <Stack.Screen name="origins/background" options={{ title: '' }} />
             <Stack.Screen name="origins/subclass" options={{ title: '' }} />
             <Stack.Screen name="origins/custom" options={{ title: '' }} />
+            <Stack.Screen name="origins/class" options={{ title: '' }} />
             <Stack.Screen name="origins/manage" options={{ title: '' }} />
             <Stack.Screen name="wiki/classes" options={{ title: '' }} />
             <Stack.Screen name="wiki/class/[id]" options={{ title: '' }} />

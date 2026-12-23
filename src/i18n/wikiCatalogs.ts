@@ -74,7 +74,7 @@ export const enWiki: WikiCatalogText = {
       spells: { title: 'Spells', body: 'The grimoire, with its filters.' },
     },
     intros: {
-      classes: 'The 12 classes of the SRD 5.2.1. Their subclasses are on each class page.',
+      classes: 'The 12 classes of the SRD 5.2.1, and your own. Their subclasses are on each class page.',
       species: 'Every species with its lineages and legacies. Tap a card to read it.',
       race: 'Every race with its subraces. Tap a card to read it.',
       background: 'Every background. Tap a card to read it.',
@@ -131,7 +131,7 @@ export const frWiki: WikiCatalogText = {
       spells: { title: 'Sorts', body: 'Le grimoire, avec ses filtres.' },
     },
     intros: {
-      classes: 'Les 12 classes du SRD 5.2.1. Leurs sous-classes sont sur la page de chaque classe.',
+      classes: 'Les 12 classes du SRD 5.2.1, et les vôtres. Leurs sous-classes sont sur la page de chaque classe.',
       species: 'Toutes les espèces avec leurs lignées et héritages. Touchez une carte pour la lire.',
       race: 'Toutes les races avec leurs sous-races. Touchez une carte pour la lire.',
       background: 'Tous les historiques. Touchez une carte pour le lire.',

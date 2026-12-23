@@ -144,6 +144,7 @@ export default function BackupImportScreen() {
         <Stack.Screen options={{ title: t('backup.done.title') }} />
         <BackupCard title={t('backup.done.title')}>
           <Line label={t('backup.done.characters')} value={String(added.characters)} />
+          <Line label={t('backup.done.classes')} value={String(added.customClasses)} />
           <Line label={t('backup.done.options')} value={String(added.customOrigins)} />
           <Line label={t('backup.done.spells')} value={String(added.spells)} />
         </BackupCard>
@@ -164,7 +165,7 @@ export default function BackupImportScreen() {
   const { backup, plan, failed } = state;
   const { current } = plan;
   const canAdd = addsSomething(plan, selected);
-  const empty = current.characters + current.customOrigins + current.spells === 0;
+  const empty = current.characters + current.customClasses + current.customOrigins + current.spells === 0;
   return (
     <>
       <Stack.Screen options={{ title: t('backup.review.title') }} />
@@ -215,6 +216,9 @@ export default function BackupImportScreen() {
           ))}
         </BackupCard>
 
+        <BackupCard title={t('backup.review.classes')}>
+          <Text variant="body">{t('backup.review.counts', plan.customClasses)}</Text>
+        </BackupCard>
         <BackupCard title={t('backup.review.options')}>
           <Text variant="body">{t('backup.review.counts', plan.customOrigins)}</Text>
         </BackupCard>

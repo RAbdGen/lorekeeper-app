@@ -10,7 +10,6 @@ export interface CustomClassCatalogText {
     create: string;
     newTitle: string;
     editTitle: string;
-    /** `{{max}}` saving throws at most. */
     savesHint: string;
     skillCount: string;
     skillsHint: string;
@@ -21,6 +20,7 @@ export interface CustomClassCatalogText {
     spellAbilityRequired: string;
     subclassLevel: string;
     noSubclass: string;
+    createSubclass: string;
     delete: string;
     inUse: string;
     /** `{{list}}`: names. */
@@ -56,6 +56,7 @@ export const enCustomClass: CustomClassCatalogText = {
     spellAbilityRequired: 'Choose the spellcasting ability.',
     subclassLevel: 'Subclass level',
     noSubclass: 'No subclass yet.',
+    createSubclass: 'Create a subclass',
     delete: 'Delete this class',
     inUse: 'This class is used, so it cannot be deleted.',
     usedByCharacters: 'Characters: {{list}}',
@@ -90,6 +91,7 @@ export const frCustomClass: CustomClassCatalogText = {
     spellAbilityRequired: 'Choisissez la caractéristique d’incantation.',
     subclassLevel: 'Niveau de la sous-classe',
     noSubclass: 'Aucune sous-classe pour l’instant.',
+    createSubclass: 'Créer une sous-classe',
     delete: 'Supprimer cette classe',
     inUse: 'Cette classe est utilisée : vous ne pouvez pas la supprimer.',
     usedByCharacters: 'Personnages : {{list}}',
