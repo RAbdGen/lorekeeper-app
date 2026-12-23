@@ -12,7 +12,7 @@ import {
   toggled,
   type GuidedChoices,
 } from '../choices';
-import { speciesSkillChoice, boostBonuses, classChoiceSpecs, classTraining, classSpells, classSpellsByName, finalScores, spellCounts, spellName } from '../classData';
+import { acquiredSkills, speciesSkillChoice, boostBonuses, classChoiceSpecs, classTraining, classSpells, classSpellsByName, finalScores, spellCounts, spellName } from '../classData';
 import { deriveCharacter, deriveSpells } from '../derive';
 import { visibleSteps, type StepContext, type StepId } from '../plan';
 import { reconcileChoices } from '../reconcile';
@@ -272,6 +272,11 @@ describe('the skill of the species', () => {
       Object.entries(deriveCharacter(ctx(c), 'ft').skills).flatMap(([skill, s]) => (s.rank > 0 ? [skill] : [])).sort();
     expect(skills(elf('survival'))).toEqual(['survival']);
     expect(skills({ ...wizard(), speciesSkill: 'perception' })).toEqual(['arcana', 'history', 'investigation', 'medicine', 'perception']);
+    expect(acquiredSkills(ctx({ ...wizard(), speciesSkill: 'perception' }))).toEqual([
+      { source: 'background', skills: ['arcana', 'history'] },
+      { source: 'species', skills: ['perception'] },
+    ]);
+    expect(acquiredSkills(ctx(emptyChoices()))).toEqual([]);
   });
 
   it('is forgotten when the species changes, or when the background gives the same skill; the class never takes it away', () => {
