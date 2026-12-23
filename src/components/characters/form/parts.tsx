@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Switch, View } from 'react-native';
 
 import { Icon, PressableScale, Text, TextField } from '@/components/ui';
@@ -40,6 +40,48 @@ export function FormSection({
         </View>
       </PressableScale>
       {expanded ? <View style={styles.sectionBody}>{children}</View> : null}
+    </View>
+  );
+}
+
+/**
+ * One item of a list, folded to its name and a summary. An item without a name is new, so it starts open; an error
+ * opens it, and replaces the summary if it is folded again.
+ */
+export function ItemDrawer({ title, detail, error, children }: { title: string; detail: string; error: string | null; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(title.trim() === '');
+  const [hadError, setHadError] = useState(false);
+  if ((error !== null) !== hadError) {
+    setHadError(error !== null);
+    if (error !== null) setExpanded(true);
+  }
+  const { t } = useT();
+  // Open, the field itself shows the error.
+  const summary = expanded ? detail : (error ?? detail);
+  return (
+    <View style={styles.itemDrawer}>
+      <PressableScale
+        onPress={() => setExpanded((open) => !open)}
+        pressedScale={0.99}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        style={styles.itemDrawerHead}
+      >
+        <View style={styles.flex}>
+          <Text variant="bodyStrong" color={expanded ? 'accent' : 'text'}>
+            {title.trim() || t('characterForm.unnamed')}
+          </Text>
+          {summary === '' ? null : (
+            <Text variant="caption" color={summary === error ? 'danger' : 'textMuted'}>
+              {summary}
+            </Text>
+          )}
+        </View>
+        <View style={expanded ? styles.chevronOpen : undefined}>
+          <Icon name="chevron-down" color={colors.textMuted} size={20} />
+        </View>
+      </PressableScale>
+      {expanded ? <View style={styles.itemDrawerBody}>{children}</View> : null}
     </View>
   );
 }

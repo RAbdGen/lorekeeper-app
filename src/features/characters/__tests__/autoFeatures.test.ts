@@ -5,7 +5,7 @@ import { setCustomClasses } from '../../../rules/customClasses';
 import type { CustomClass } from '../../../db/customClasses';
 import { customClassInput } from '../../../test-utils/backupFixture';
 import { toggleMetamagic } from '../../play/logic';
-import { autoFeatures, metamagicCost, metamagicOf, resourcePowers } from '../autoFeatures';
+import { autoFeatures, metamagicChoices, metamagicCost, metamagicOf, resourcePowers } from '../autoFeatures';
 
 const custom = (id: number, kind: CustomOrigin['kind'], extra: Partial<CustomOrigin> = {}): CustomOrigin => ({
   id, ref: `custom:${id}`, kind, classId: null, parentRef: null, edition: null,
@@ -134,7 +134,7 @@ describe('powers', () => {
   });
 
   it('allows one option per spell, and the ones that combine', () => {
-    const { options } = metamagicOf(sheet([{ classId: 'sorcerer', level: 3 }]), 'en')!;
+    const { options } = metamagicChoices('2024', 3, 'en')!;
     const [subtle, quickened, empowered] = ['subtle-spell', 'quickened-spell', 'empowered-spell'].map((id) => options.find((o) => o.id === id)!.power);
     expect(toggleMetamagic([subtle], quickened, 1)).toEqual([quickened]);
     expect(toggleMetamagic([subtle], quickened, 2)).toEqual([subtle, quickened]);

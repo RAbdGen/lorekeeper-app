@@ -271,6 +271,8 @@ export interface CharacterCollections {
   features: CharacterFeatureInput[];
   attacks: CharacterAttackInput[];
   slotOverrides: SlotOverrides;
+  /** Metamagic options it knows, by SRD id. */
+  metamagic: readonly string[];
 }
 
 export type CharacterPatch = Partial<CharacterFields> & Partial<CharacterCollections>;
@@ -545,6 +547,7 @@ function assertPatch(patch: CharacterPatch): void {
   if (patch.features) assertFeatures(patch.features);
   if (patch.attacks) assertAttacks(patch.attacks);
   if (patch.slotOverrides) assertSlotOverrides(patch.slotOverrides);
+  if (patch.metamagic && !parseMetamagic(JSON.stringify(patch.metamagic))) throw invalid('Invalid Metamagic options');
 }
 
 // ---------------------------------------------------------------------------
@@ -860,6 +863,10 @@ async function writeScalars(db: SqlDatabase, characterId: number, patch: Charact
     sets.push(`${coin} = ?`);
     params.push(amount);
   }
+  if (patch.metamagic) {
+    sets.push('metamagic = ?');
+    params.push(JSON.stringify(patch.metamagic));
+  }
   sets.push(`updated_at = ${NOW_SQL}`);
   await db.runAsync(`UPDATE characters SET ${sets.join(', ')} WHERE id = ?`, [...params, characterId]);
 }
@@ -1142,14 +1149,6 @@ export async function setFeaturePinned(db: SqlDatabase, characterId: number, fea
     if (!parseFeatureKeys(json)) throw invalid(`Invalid feature key: ${feature}`);
     await db.runAsync('UPDATE characters SET pinned_features = ? WHERE id = ?', [json, characterId]);
   });
-}
-
-/** Replaces the Metamagic options the character knows. */
-export async function setMetamagic(db: SqlDatabase, characterId: number, ids: readonly string[]): Promise<void> {
-  const json = JSON.stringify(ids);
-  if (!parseMetamagic(json)) throw invalid('Invalid Metamagic options');
-  const run = await db.runAsync('UPDATE characters SET metamagic = ? WHERE id = ?', [json, characterId]);
-  if (run.changes === 0) throw notFound('Character', characterId);
 }
 
 /** All characters (summary only), most recently updated first. */

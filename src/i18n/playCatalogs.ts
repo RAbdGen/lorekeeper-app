@@ -86,7 +86,7 @@ export interface PlayCatalogText {
     /** A feature that costs points: `{{cost}}`; `used`: `{{name}}`. */
     /** `{{count}}`, `{{available}}`, `{{chosen}}`, `{{max}}`, `{{cost}}`, `{{text}}`, `{{names}}`. */
     metamagic: Record<
-      'title' | 'choose' | 'count' | 'save' | 'saved' | 'rule_one' | 'rule_other' | 'without' | 'cast' | 'spellLevel' | 'withSpell' | 'done',
+      'title' | 'where' | 'count' | 'rule_one' | 'rule_other' | 'without' | 'cast' | 'spellLevel' | 'withSpell' | 'done',
       string
     >;
     power: { cost: string; costOf: string; useOne: string; useMany: string; used: string };
@@ -233,10 +233,8 @@ export const enPlay: PlayCatalogText = {
     },
     metamagic: {
       title: 'Metamagic',
-      choose: 'Choose my options',
+      where: 'To choose your options, open the sheet: Edit, then Features and traits.',
       count: 'Chosen: {{chosen}}. Your level gives {{max}}.',
-      save: 'Save',
-      saved: 'Metamagic options saved',
       rule_one: 'One option per spell, unless its text says otherwise. Sorcery Points left: {{available}}.',
       rule_other: 'Two options per spell while Innate Sorcery is active, otherwise one, unless the text says otherwise. Sorcery Points left: {{available}}.',
       without: 'Cast without Metamagic',
@@ -406,10 +404,8 @@ export const frPlay: PlayCatalogText = {
     },
     metamagic: {
       title: 'Métamagie',
-      choose: 'Choisir mes options',
+      where: 'Pour choisir vos options, ouvrez la fiche : Modifier, puis Capacités et traits.',
       count: 'Choisies : {{chosen}}. Votre niveau en donne {{max}}.',
-      save: 'Enregistrer',
-      saved: 'Options de Métamagie enregistrées',
       rule_one: 'Une option par sort, sauf si son texte dit le contraire. Points de Sorcellerie restants : {{available}}.',
       rule_other: 'Deux options par sort tant que Sorcellerie innée est active, sinon une seule, sauf si le texte dit le contraire. Points de Sorcellerie restants : {{available}}.',
       without: 'Lancer sans Métamagie',

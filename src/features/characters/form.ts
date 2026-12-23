@@ -112,6 +112,8 @@ export interface CharacterDraft {
   proficiencies: Record<ProficiencyKind, string>;
   features: FeatureDraft[];
   attacks: AttackDraft[];
+  /** Metamagic options it knows, by SRD id. */
+  metamagic: string[];
   coins: Record<Coin, string>;
   /** Index 0 = level 1 slots. */
   slotOverrides: string[];
@@ -196,6 +198,7 @@ export function emptyDraft(unit: SpeedUnit): CharacterDraft {
     proficiencies: { language: '', weapon: '', armor: '', tool: '' },
     features: [],
     attacks: [],
+    metamagic: [],
     coins: { cp: '', sp: '', ep: '', gp: '', pp: '' },
     slotOverrides: Array.from({ length: MAX_SPELL_LEVEL }, () => ''),
     pactSlotsMax: '',
@@ -462,6 +465,7 @@ export function draftFromCharacter(c: Character, unit: SpeedUnit): CharacterDraf
       build: a.build,
       magicBonus: a.build && a.build.attackBonus !== 0 ? String(a.build.attackBonus) : '',
     })),
+    metamagic: c.metamagic,
     coins: Object.fromEntries(COINS.map((coin) => [coin, c.coins[coin] === 0 ? '' : String(c.coins[coin])])) as Record<
       Coin,
       string
@@ -714,6 +718,7 @@ export function validateDraft(draft: CharacterDraft, unit: SpeedUnit): DraftResu
       proficiencies,
       features,
       attacks,
+      metamagic: draft.metamagic,
       coins,
       slotOverrides: {
         slots,
