@@ -13,6 +13,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'custom-options-indent',
+    date: '2026-12-31',
+    changes: {
+      fr: ['Mes options perso : les options d’une espèce sont alignées avec le reste de la page.'],
+      en: ['My custom options: the options of a species now line up with the rest of the page.'],
+    },
+  },
+  {
     id: 'custom-feature-uses',
     date: '2026-12-23',
     changes: {

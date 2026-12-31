@@ -155,7 +155,10 @@ export default function ManageCustomOriginsScreen() {
                           <OriginBadges tier={null} edition={group.edition} mode="always" />
                         </View>
                       )}
-                      {group.options.length > 0 ? <View style={styles.nested}>{group.options.map(card)}</View> : null}
+                      {/* Set back only under a parent card: under a plain title, cards line up with the rest of the page. */}
+                      {group.options.length > 0 ? (
+                        <View style={group.origin ? styles.nested : styles.group}>{group.options.map(card)}</View>
+                      ) : null}
                     </View>
                   ))}
                 </Section>
