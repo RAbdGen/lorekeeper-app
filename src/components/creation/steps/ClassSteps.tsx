@@ -101,9 +101,11 @@ export function ClassStep({ ctx, update }: StepProps) {
                 footer={detailsLink(id)}
               >
                 <Text variant="small" color="textMuted">
-                  {cardLine(id)}
+                  {is2014 && own.savingThrows.length > 0
+                    ? t('creation.guide.class.card2014', { die: own.hitDie, list: own.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') })
+                    : `${t('wiki.class.hitDie')} · ${cardLine(id)}`}
                 </Text>
-                {own.savingThrows.length > 0 ? (
+                {!is2014 && own.savingThrows.length > 0 ? (
                   <Text variant="small" color="textFaint">
                     {t('creation.guide.class.saves', { list: own.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') })}
                   </Text>

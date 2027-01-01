@@ -64,7 +64,7 @@ export const enCustomClass: CustomClassCatalogText = {
     savesHint: 'Two at most.',
     skillCount: 'Skills to choose',
     skillsHint: 'The skills to choose from. None selected: any skill.',
-    freeTextHint: 'For your reference: nothing is filled in on the sheet.',
+    freeTextHint: 'Guided creation copies them onto the sheet. Otherwise, they are for your reference.',
     progression: { none: 'None', half: 'Half', full: 'Full', pact: 'Pact' },
     progressionHint: {
       none: 'No spell slots.',
@@ -119,7 +119,7 @@ export const frCustomClass: CustomClassCatalogText = {
     savesHint: 'Deux au maximum.',
     skillCount: 'Compétences à choisir',
     skillsHint: 'Les compétences parmi lesquelles choisir. Aucune sélection : toutes au choix.',
-    freeTextHint: 'Pour mémoire : rien n’est rempli sur la fiche.',
+    freeTextHint: 'La création guidée les recopie sur la fiche. Sinon, ils sont là pour mémoire.',
     progression: { none: 'Aucune', half: 'Demie', full: 'Complète', pact: 'Pacte' },
     progressionHint: {
       none: 'Pas d’emplacements de sort.',
