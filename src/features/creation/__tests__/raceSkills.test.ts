@@ -44,7 +44,7 @@ describe('the skills of a 2014 race', () => {
   it('a custom background gives its skills like an SRD one', () => {
     const own: CustomOrigin = {
       id: 4, ref: 'custom:4', kind: 'background', classId: null, parentRef: null, edition: null, name: { fr: 'Passé', en: '' },
-      description: { fr: '', en: '' }, features: [], skills: ['arcana', 'history'], createdAt: '', updatedAt: '',
+      description: { fr: '', en: '' }, features: [], skills: ['arcana', 'history'], spells: [], spellcasting: null, createdAt: '', updatedAt: '',
     };
     const choices = make((c) => chooseBackground(c, 'custom:4', 'Passé'), wizard);
     const with4 = { ...ctx(choices), lookup: makeLookup(getOriginCatalog(), [own]) };

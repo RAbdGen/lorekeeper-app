@@ -6,7 +6,7 @@ import type { CharacterEdition } from '../../db/characters';
 import type { Locale, SrdSpellInput } from '../../db/spells';
 import { ABILITIES, abilityModifier, type Ability } from '../../rules/abilities';
 import { isSrdClassId, type ClassId, type SrdClassId } from '../../rules/classes';
-import { getCustomClasses } from '../../rules/customClasses';
+import { getCustomClasses, spellcastingOf } from '../../rules/customClasses';
 import { SKILL_IDS, type SkillId } from '../../rules/skills';
 import { effectiveSpellSlots } from '../../rules/spellcasting';
 import { findBackground, findCustom, findOriginFeat } from '../origins/catalog';
@@ -117,6 +117,10 @@ export function primaryClass({ classes: rows }: GuidedChoices): { classId: Class
   return { classId: row.classId, level: row.level };
 }
 
+/** The class whose spells are picked: the chosen one, or the one that a subclass of the user names. */
+export const spellListClass = ({ classes: [{ subclass }] }: GuidedChoices, classId: ClassId): ClassId =>
+  spellcastingOf(classId, subclass?.ref).list ?? classId;
+
 /** A class choice the SRD data structures: one option of a feature, a feat, or some options of a list. */
 export interface ClassChoiceSpec {
   /** Key of `GuidedChoices.classOptions`: the feature id (`divine-order`, `fighting-style`, `eldritch-invocations`). */
@@ -173,7 +177,7 @@ export interface SpellCounts {
   spells: number;
   /** Highest spell level of the slots; 0 when there are none. */
   maxLevel: number;
-  /** One of the user's own classes: the app does not know its numbers, so any pick is right, none included. */
+  /** One of the user's own classes, or a subclass that gives spellcasting: the app does not know its numbers, so any pick is right, none included. */
   open?: boolean;
 }
 
@@ -214,8 +218,9 @@ const SPELLS_2014_LEVEL_1: Partial<Record<ClassId, { cantrips: number } & ({ kno
 export function spellCountsFor(ctx: StepContext): SpellCounts {
   const chosen = primaryClass(ctx.choices);
   if (!chosen) return { cantrips: 0, spells: 0, maxLevel: 0 };
-  if (!isSrdClassId(chosen.classId)) {
-    const { slots, pact } = effectiveSpellSlots([chosen], ctx.edition);
+  const subclassRef = ctx.choices.classes[0].subclass?.ref;
+  if (!isSrdClassId(chosen.classId) || spellcastingOf(chosen.classId, subclassRef).progression === 'third') {
+    const { slots, pact } = effectiveSpellSlots([{ ...chosen, subclassRef }], ctx.edition);
     const maxLevel = pact ? pact.slotLevel : slots.reduce((top, n, i) => (n > 0 ? i + 1 : top), 0);
     return maxLevel > 0 ? { cantrips: MAX_SPELL_PICKS, spells: MAX_SPELL_PICKS, maxLevel, open: true } : { cantrips: 0, spells: 0, maxLevel: 0 };
   }

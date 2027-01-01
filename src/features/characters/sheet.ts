@@ -84,7 +84,7 @@ export function sheetNumbers(character: Character): SheetNumbers {
 
   const spellcasting: SpellcastingLine[] = [];
   for (const c of character.classes) {
-    const ability = spellcastingOf(c.classId).ability;
+    const ability = spellcastingOf(c.classId, c.subclassRef).ability;
     if (!ability) continue;
     const mod = abilityModifier(scores[ability]);
     spellcasting.push({

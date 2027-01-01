@@ -181,6 +181,7 @@ export interface CreationCatalog {
         intro2014: string;
         /** One of the user's own classes: the app does not know its numbers. */
         introCustom: string;
+        introSubclass: string;
         noneCustom: string;
         /** `{{picked}}`. */
         cantripsOpen: string;
@@ -457,6 +458,7 @@ export const enCreation: CreationCatalog = {
       spells: {
         intro2014: 'Your class tells how many cantrips (spells you can cast at will) and 1st-level spells you start with. Pick them from the list of your class. You can change them later on the sheet.',
         introCustom: 'The app does not know how many cantrips and spells your own class gives: choose yours among the spells attached to it, or none. You can change them later on the sheet.',
+        introSubclass: 'Your subclass casts spells. The app does not know how many it gives: choose yours in its spell list, or none. You can change them later on the sheet.',
         noneCustom: 'No spell of this class can be chosen here yet. Create one, or go on without.',
         cantripsOpen: 'Cantrips: {{picked}} chosen',
         spellsOpen: 'Spells: {{picked}} chosen (up to level {{level}})',
@@ -722,6 +724,7 @@ export const frCreation: CreationCatalog = {
       },
       spells: {
         introCustom: 'L’application ne sait pas combien de sorts mineurs et de sorts donne votre classe perso : choisissez les vôtres parmi les sorts qui lui sont rattachés, ou aucun. Vous pourrez les changer plus tard sur la fiche.',
+        introSubclass: 'Votre sous-classe lance des sorts. L’application ne sait pas combien elle en donne : choisissez les vôtres dans sa liste de sorts, ou aucun. Vous pourrez les changer plus tard sur la fiche.',
         noneCustom: 'Aucun sort de cette classe ne peut encore être choisi ici. Créez-en un, ou continuez sans.',
         cantripsOpen: 'Sorts mineurs choisis : {{picked}}',
         spellsOpen: 'Sorts choisis : {{picked}} (jusqu’au niveau {{level}})',

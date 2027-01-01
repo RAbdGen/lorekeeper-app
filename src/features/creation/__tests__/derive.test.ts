@@ -16,6 +16,8 @@ const origin = (id: number, over: Partial<CustomOrigin>): CustomOrigin => ({
   description: { fr: '', en: '' },
   features: [],
   skills: [],
+  spells: [],
+  spellcasting: null,
   createdAt: '',
   updatedAt: '',
   ...over,

@@ -326,8 +326,8 @@ function SheetSpellRow({
   const editionBadges = useSpellBadges(spell.spell.source, spell.spell.edition, spellEditionBadgeMode(ruleset));
   const outYear = outOfMode(spell.spell, ruleset);
   const outLabel = outYear ? t('spellRuleset.outOfMode', { year: outYear }) : null;
-  const detail = [t(`spellStatus.${spell.status}`), spell.sourceClass ? classLabel(spell.sourceClass) : t('sheet.viaOther')].join(' · ');
-  // Read as one sentence: name, status and class, then every badge the row shows.
+  const detail = [t(`spellStatus.${spell.status}`), spell.subclass ?? (spell.sourceClass ? classLabel(spell.sourceClass) : t('sheet.viaOther'))].join(' · ');
+  // Read as one sentence: name, status and class (or the subclass that gives it), then every badge the row shows.
   const spoken = [spell.spell.name, detail, ...(outLabel ? [outLabel] : []), ...editionBadges.map((b) => b.label)].join(', ');
   return (
     <PressableScale

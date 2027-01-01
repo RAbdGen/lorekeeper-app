@@ -5,3 +5,4 @@ export * from './form';
 export * from './sheet';
 export * from './skillGroups';
 export * from './spellPicker';
+export * from './subclassSpells';

@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Chip } from '@/components/spells';
-import { Button, ChipRow, Icon, PressableScale, Segmented, Text, TextField } from '@/components/ui';
+import { Button, ChipRow, Segmented, Text, TextField } from '@/components/ui';
 import { ORIGIN_EDITIONS, type CustomFeature, type Locale, type OriginEdition } from '@/db';
 import { useCustomClasses } from '@/hooks/useClassName';
 import { useLocale, useT } from '@/i18n';
 import { MAX_CHARACTER_LEVEL, isCustomClassId, type ClassId } from '@/rules';
 import { classResources } from '@/rules/classResources';
-import { colors, hitTarget, radii, spacing } from '@/theme';
+import { colors, radii, spacing } from '@/theme';
+import { LevelSteps } from './LevelSteps';
 
 const RECOVERY_CHOICES = ['none', 'short_rest', 'long_rest'] as const;
 
@@ -101,21 +102,6 @@ function FeatureCard({ feature, showErrors, payable, onChange, onRemove }: Featu
   const [amount, setAmount] = useState(String(cost?.amount ?? 1));
   const other: Locale = locale === 'fr' ? 'en' : 'fr';
   const nameless = feature.name.fr.trim() === '' && feature.name.en.trim() === '';
-  const step = (icon: 'minus' | 'plus', to: number) => {
-    const disabled = to < 1 || to > MAX_CHARACTER_LEVEL;
-    return (
-      <PressableScale
-        onPress={() => onChange({ level: to })}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={t('origins.detail.levelHeader', { level: to })}
-        accessibilityState={{ disabled }}
-        style={[styles.step, disabled && styles.off]}
-      >
-        <Icon name={icon} color={colors.accent} size={20} />
-      </PressableScale>
-    );
-  };
   const fields = (l: Locale) => (
     <>
       <TextField
@@ -140,11 +126,12 @@ function FeatureCard({ feature, showErrors, payable, onChange, onRemove }: Featu
         <Text variant="bodyStrong" accessibilityLiveRegion="polite" style={styles.flex}>
           {t('origins.detail.levelHeader', { level: feature.level })}
         </Text>
-        {step('minus', feature.level - 1)}
-        {step('plus', feature.level + 1)}
-        <PressableScale onPress={onRemove} accessibilityRole="button" accessibilityLabel={t('origins.customForm.removeFeature')} style={styles.step}>
-          <Icon name="trash" color={colors.danger} size={20} />
-        </PressableScale>
+        <LevelSteps
+          level={feature.level}
+          onChange={(level) => onChange({ level })}
+          onRemove={onRemove}
+          removeLabel={t('origins.customForm.removeFeature')}
+        />
       </View>
       {fields(locale)}
       {both ? (
@@ -230,8 +217,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   head: { flexDirection: 'row', alignItems: 'center' },
-  step: { width: hitTarget, height: hitTarget, alignItems: 'center', justifyContent: 'center' },
-  off: { opacity: 0.4 },
   field: { gap: spacing.xs },
   count: { width: 96 },
 });

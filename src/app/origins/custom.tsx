@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CustomFeatureFields, editionParam, intParam, stringParam, usePickFlow } from '@/components/origins';
+import { CustomFeatureFields, SubclassMagicFields, editionParam, intParam, stringParam, usePickFlow } from '@/components/origins';
 import { Chip } from '@/components/spells';
 import { BottomSheet, Button, Segmented, Text, TextField } from '@/components/ui';
 import {
@@ -19,6 +19,8 @@ import {
   type CustomOriginUsage,
   type Locale,
   type OriginEdition,
+  type SubclassSpell,
+  type SubclassSpellcasting,
 } from '@/db';
 import { createOrigin, deleteOrigin, findCustom, findSpecies, localized, updateOrigin, type PickResult } from '@/features/origins';
 import { useClassName } from '@/hooks/useClassName';
@@ -37,6 +39,8 @@ interface Draft {
   edition: EditionChoice;
   features: CustomFeature[];
   skills: SkillId[];
+  spells: readonly SubclassSpell[];
+  spellcasting: SubclassSpellcasting | null;
 }
 
 const isKind = (value: string | undefined): value is CustomOriginKind =>
@@ -96,6 +100,8 @@ export default function CustomOriginScreen() {
         edition: existing.edition ?? 'both',
         features: existing.features,
         skills: existing.skills,
+        spells: existing.spells,
+        spellcasting: existing.spellcasting,
       }
     : {
         name: { fr: locale === 'fr' ? prefill : '', en: locale === 'en' ? prefill : '' },
@@ -103,6 +109,8 @@ export default function CustomOriginScreen() {
         edition: editionParam(params.edition) ?? 'both',
         features: [],
         skills: [],
+        spells: [],
+        spellcasting: null,
       };
 
   return (
@@ -198,22 +206,21 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
     setBusy(true);
     setSaveFailed(false);
     const edition = kind === 'species_option' || draft.edition === 'both' ? null : draft.edition;
+    const details = {
+      name: draft.name,
+      description: draft.description,
+      edition,
+      features,
+      skills: draft.skills,
+      ...(kind === 'subclass' && { spells: draft.spells, spellcasting: draft.spellcasting }),
+    };
     try {
       if (existing) {
-        await updateOrigin(db, existing.id, { name: draft.name, description: draft.description, edition, features, skills: draft.skills });
+        await updateOrigin(db, existing.id, details);
         leave();
         return;
       }
-      const created = await createOrigin(db, {
-        kind,
-        classId,
-        parentRef,
-        edition,
-        name: draft.name,
-        description: draft.description,
-        features,
-        skills: draft.skills,
-      });
+      const created = await createOrigin(db, { kind, classId, parentRef, ...details });
       // If the user went back during the save, nothing moves: the option exists (the lists were told, see
       // `createOrigin`) but is not chosen. If nobody waits for the answer any more, only this screen closes.
       if (!pickMode || !choose(resultFor(created, customOriginName(created, locale)))) leave();
@@ -302,6 +309,15 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
               onChange={(change) => setDraft((d) => ({ ...d, features: change(d.features) }))}
             />
           )}
+          {kind === 'subclass' && classId ? (
+            <SubclassMagicFields
+              classId={classId}
+              edition={draft.edition}
+              spells={draft.spells}
+              spellcasting={draft.spellcasting}
+              onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+            />
+          ) : null}
           {kind !== 'species_option' ? (
             <View style={styles.field}>
               <Text variant="label" color="textMuted">

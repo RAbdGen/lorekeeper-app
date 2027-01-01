@@ -1,5 +1,6 @@
 import type { CustomClass } from '../db/customClasses';
-import { CLASS_SPELLCASTING, isSrdClassId, type ClassId, type ClassSpellcasting } from './classes';
+import type { CustomOrigin } from '../db/customOrigins';
+import { CLASS_SPELLCASTING, isSrdClassId, type CasterProgression, type ClassId, type ClassSpellcasting } from './classes';
 
 /**
  * The user's own classes, by class id. The rules read them synchronously, so they are kept here in memory: the
@@ -18,11 +19,30 @@ export function setCustomClasses(list: readonly CustomClass[]): void {
   for (const listener of [...listeners]) listener();
 }
 
+let subclasses: ReadonlyMap<string, CustomOrigin> = new Map();
+
+/** The user's own subclasses, by ref (`custom:<id>`), kept in memory as the classes are (`src/db/customOrigins.ts`). */
+export const getCustomSubclasses = (): ReadonlyMap<string, CustomOrigin> => subclasses;
+
+export function setCustomSubclasses(list: readonly CustomOrigin[]): void {
+  subclasses = new Map(list.map((o) => [o.ref, o]));
+}
+
+/** Spellcasting of a class as a character has it, its subclass included. */
+export interface CharacterSpellcasting extends Omit<ClassSpellcasting, 'progression'> {
+  /** `third`: given by a subclass of the user to a class that does not cast. */
+  progression: CasterProgression | 'third';
+  /** The class whose spells it picks from, when it is another one. */
+  list?: ClassId;
+}
+
 const NO_SPELLCASTING: ClassSpellcasting = { progression: 'none', ability: null };
 
-/** Spellcasting of any class; none for one of the user's own that no longer exists. */
-export function spellcastingOf(classId: ClassId): ClassSpellcasting {
-  return isSrdClassId(classId) ? CLASS_SPELLCASTING[classId] : (getCustomClasses().get(classId)?.spellcasting ?? NO_SPELLCASTING);
+/** Spellcasting of any class; none for one of the user's own that no longer exists. That of a subclass counts only when the class has none. */
+export function spellcastingOf(classId: ClassId, subclassRef?: string | null): CharacterSpellcasting {
+  const own = isSrdClassId(classId) ? CLASS_SPELLCASTING[classId] : (getCustomClasses().get(classId)?.spellcasting ?? NO_SPELLCASTING);
+  const subclass = own.progression === 'none' && subclassRef ? subclasses.get(subclassRef) : undefined;
+  return subclass?.spellcasting && subclass.classId === classId ? { progression: 'third', ...subclass.spellcasting } : own;
 }
 
 export function onCustomClassesChange(listener: () => void): () => void {

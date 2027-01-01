@@ -1,4 +1,5 @@
-import { customClassId, customClassNumber, isCustomClassId } from '../../rules/classes';
+import { customClassId, customClassNumber, isCustomClassId, type ClassId } from '../../rules/classes';
+import { remapSubclassColumns } from '../customOrigins';
 import { isFeatureKey, remapFeatureKey, remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
 import type { SqlValue } from '../types';
@@ -18,8 +19,29 @@ const classKey = (cls: BackupClass) => JSON.stringify(content(cls.row));
 /** Stands for a class, whose `custom-<id>` means nothing outside its file or database; any other value as it is. */
 type ClassOf = (value: SqlValue) => SqlValue;
 
-const originKey = (origin: BackupOrigin, parent: string | null, classOf: ClassOf) =>
-  JSON.stringify([content({ ...origin.row, class_id: classOf(origin.row.class_id) }, ['parent_ref']), parent]);
+/** What stands for the classes and the spells an option names; null for one deleted since, which the import leaves out. */
+interface Names {
+  classOf: ClassOf;
+  listOf: (classId: ClassId) => string | null;
+  spellOf: (slug: string) => string | null;
+}
+
+/** `spells`: by slug of `data`; a spell of the user without one is not in the other database. */
+function namesOf(data: BackupData, classOf: ClassOf, spells: ReadonlyMap<string, string>): Names {
+  const classIds = new Set(data.customClasses.map((c) => c.id));
+  const slugs = new Set(data.spells.map((s) => String(s.row.slug)));
+  return {
+    classOf,
+    listOf: (classId) => (isCustomClassId(classId) && !classIds.has(customClassNumber(classId)!) ? null : String(classOf(classId))),
+    spellOf: (slug) => (!isUserSlug(slug) ? slug : slugs.has(slug) ? (spells.get(slug) ?? 'new') : null),
+  };
+}
+
+const originKey = (origin: BackupOrigin, parent: string | null, { classOf, listOf, spellOf }: Names) =>
+  JSON.stringify([
+    content({ ...origin.row, class_id: classOf(origin.row.class_id), ...remapSubclassColumns(origin.row, spellOf, listOf) }, ['parent_ref']),
+    parent,
+  ]);
 
 const spellKey = (spell: BackupSpell, base: string | null, classOf: ClassOf) =>
   JSON.stringify([
@@ -30,13 +52,13 @@ const spellKey = (spell: BackupSpell, base: string | null, classOf: ClassOf) =>
   ]);
 
 /** Content of every option, by id of its file or database. */
-function originKeys(data: BackupData, classOf: ClassOf): Map<number, string> {
+function originKeys(data: BackupData, names: Names): Map<number, string> {
   const byId = new Map(data.customOrigins.map((o) => [o.id, o]));
   return new Map(
     data.customOrigins.map((origin) => {
       const ref = origin.row.parent_ref as string | null;
       const parent = byId.get(customRefId(ref) ?? -1);
-      return [origin.id, originKey(origin, parent ? originKey(parent, null, classOf) : ref, classOf)];
+      return [origin.id, originKey(origin, parent ? originKey(parent, null, names) : ref, names)];
     }),
   );
 }
@@ -56,8 +78,8 @@ function spellKeys(data: BackupData, classOf: ClassOf): Map<string, string> {
 function fingerprints(data: BackupData): Map<BackupCharacter, string> {
   const classKeys = new Map(data.customClasses.map((c) => [customClassId(c.id) as SqlValue, classKey(c)]));
   const classOf: ClassOf = (value) => classKeys.get(value) ?? value;
-  const origins = originKeys(data, classOf);
   const spells = spellKeys(data, classOf);
+  const origins = originKeys(data, namesOf(data, classOf, spells));
   const keyOfUse = (value: SqlValue) =>
     isFeatureKey(String(value)) ? remapFeatureKey(String(value), (id) => origins.get(id), (id) => classKeys.get(id)) : value;
   /** Points of a class deleted since. */
@@ -181,9 +203,18 @@ export function matchUserData(file: BackupData, current: BackupData): Matches {
   };
   const same: ClassOf = (value) => value;
 
+  const spells = new Map<string, string>();
+  const freeSpells = pool(spellKeys(current, same));
+  for (const [slug, key] of spellKeys(file, fileClass)) {
+    const found = take(freeSpells, key, slug);
+    if (found !== undefined) spells.set(slug, found);
+  }
+
   const origins = new Map<number, number>();
+  const fileNames = namesOf(file, fileClass, spells);
+  const names = namesOf(current, same, new Map(current.spells.map((s) => [String(s.row.slug), String(s.row.slug)])));
   // An option of a reused species is the same one only under that species, hence the real refs here.
-  const free = pool(current.customOrigins.map((o) => [o.id, originKey(o, o.row.parent_ref as string | null, same)] as const));
+  const free = pool(current.customOrigins.map((o) => [o.id, originKey(o, o.row.parent_ref as string | null, names)] as const));
   const parentsFirst = [...file.customOrigins].sort(
     (a, b) => Number(a.row.parent_ref !== null) - Number(b.row.parent_ref !== null),
   );
@@ -195,15 +226,8 @@ export function matchUserData(file: BackupData, current: BackupData): Matches {
       if (reused === undefined) continue;
       parent = customOriginRef(reused);
     }
-    const id = take(free, originKey(origin, parent, fileClass));
+    const id = take(free, originKey(origin, parent, fileNames));
     if (id !== undefined) origins.set(origin.id, id);
-  }
-
-  const spells = new Map<string, string>();
-  const freeSpells = pool(spellKeys(current, same));
-  for (const [slug, key] of spellKeys(file, fileClass)) {
-    const found = take(freeSpells, key, slug);
-    if (found !== undefined) spells.set(slug, found);
   }
 
   const here = new Set(fingerprints(current).values());

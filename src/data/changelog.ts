@@ -23,6 +23,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Classes perso : les emplacements de sort se personnalisent niveau par niveau, par exemple pour un artificier.',
         'Un interrupteur masque les options hors SRD, dans les listes et dans les Réglages.',
         'Création guidée 2014 : les augmentations d’une sous-race hors SRD ne portent plus le nom de la race.',
+        'Sous-classes perso : elles peuvent donner des sorts toujours préparés selon le niveau, et permettre à une classe qui ne lance pas de sorts d’en lancer.',
       ],
       en: [
         'Skills: they are grouped by ability on the sheet, in its edit form and in the dice rolls.',
@@ -31,6 +32,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Custom classes: spell slots can be set level by level, for an Artificer for example.',
         'A switch hides the non-SRD options, in the lists and in the Settings.',
         '2014 guided creation: the increases of a non-SRD subrace are no longer labelled as those of the race.',
+        'Custom subclasses: they can give spells always prepared by level, and let a class that does not cast spells cast some.',
       ],
     },
   },

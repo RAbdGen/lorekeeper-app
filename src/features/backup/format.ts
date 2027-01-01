@@ -181,6 +181,15 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       customClasses: classes.map((c: { row?: object }) => (c?.row ? { ...c, row: { spell_slots: 'null', ...c.row } } : c)),
     };
   },
+  // Schema 15 adds the spells and the spellcasting of the user's own subclasses: neither before.
+  14: (data) => {
+    const origins = (data as { customOrigins?: unknown } | null)?.customOrigins;
+    if (!Array.isArray(origins)) return data;
+    return {
+      ...(data as object),
+      customOrigins: origins.map((o: { row?: object }) => (o?.row ? { ...o, row: { spells: '[]', spellcasting: 'null', ...o.row } } : o)),
+    };
+  },
 };
 
 export function upgradeData(

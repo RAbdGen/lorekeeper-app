@@ -46,9 +46,9 @@ export interface PlannedStep {
   applies?: (ctx: StepContext) => boolean;
 }
 
-/** The classes already chosen, with their level. */
-const chosenClasses = ({ choices }: StepContext): { classId: ClassId; level: number }[] =>
-  choices.classes.flatMap(({ classId, level }) => (classId ? [{ classId, level }] : []));
+/** The classes already chosen, with their level and subclass. */
+const chosenClasses = ({ choices }: StepContext): { classId: ClassId; level: number; subclassRef: string | null }[] =>
+  choices.classes.flatMap(({ classId, level, subclass }) => (classId ? [{ classId, level, subclassRef: subclass?.ref ?? null }] : []));
 
 const hasClass = (ctx: StepContext) => chosenClasses(ctx).length > 0;
 

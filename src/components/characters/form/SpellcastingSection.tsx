@@ -23,7 +23,7 @@ export function SpellcastingSection({ draft, update, errorText, derived }: Secti
   const classLabel = useClassName();
   const validClasses = draft.classes.flatMap((c) => {
     const level = parseInteger(c.level);
-    return c.classId && level >= 1 && level <= MAX_CHARACTER_LEVEL ? [{ classId: c.classId, level }] : [];
+    return c.classId && level >= 1 && level <= MAX_CHARACTER_LEVEL ? [{ classId: c.classId, level, subclassRef: c.subclassRef }] : [];
   });
   const unique = new Set(validClasses.map((c) => c.classId)).size === validClasses.length;
   const computedSlots =
@@ -33,7 +33,7 @@ export function SpellcastingSection({ draft, update, errorText, derived }: Secti
       {derived.casters.length === 0 ? <Hint>{t('characterForm.noSpellcasting')}</Hint> : null}
       {draft.classes.map((c, i) => {
         if (!c.classId) return null;
-        const ability = spellcastingOf(c.classId).ability;
+        const ability = spellcastingOf(c.classId, c.subclassRef).ability;
         if (!ability) return null;
         const mod = abilityModifier(derived.scores[ability]);
         const patch = (change: Partial<typeof c>) =>

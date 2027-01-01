@@ -6,5 +6,6 @@ export { CreateCard, FamilyToggle, OptionRow, OriginCard, useSummaryLines } from
 export { OriginField } from './OriginField';
 export { OriginPicker } from './OriginPicker';
 export * from './parts';
+export { SubclassMagicFields } from './SubclassMagicFields';
 export { usePickFlow, usePickRequests } from './pickFlow';
 export { IndexEntryDetail } from './IndexEntryDetail';

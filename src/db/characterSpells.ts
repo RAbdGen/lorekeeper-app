@@ -15,6 +15,8 @@ export interface CharacterSpell {
   /** Class whose spellcasting ability applies; null = other source (feat, species…). */
   sourceClass: ClassId | null;
   spell: SpellSummary;
+  /** Name of the user's subclass that gives it: worked out for the sheet, not a row (`id` is negative). See `withSubclassSpells`. */
+  subclass?: string;
 }
 
 export interface AddCharacterSpellInput {

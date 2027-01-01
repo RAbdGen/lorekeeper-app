@@ -167,7 +167,16 @@ export function FactCard({ rows }: { rows: { label: string; value: string; note?
 }
 
 /** Spells an origin grants, each one a link to its page when the spell base has it. */
-export function GrantedSpells({ spells, locale }: { spells: readonly GrantedSpellRef[]; locale: Locale }) {
+export function GrantedSpells({
+  spells,
+  locale,
+  levelText,
+}: {
+  spells: readonly GrantedSpellRef[];
+  locale: Locale;
+  /** Default: levels of the character, those of a species. */
+  levelText?: (level: number) => string;
+}) {
   const { t } = useT();
   const router = useRouter();
   const guard = useNavigationGuard();
@@ -179,7 +188,7 @@ export function GrantedSpells({ spells, locale }: { spells: readonly GrantedSpel
     <View style={styles.card}>
       {spells.map((s, i) => {
         const name = names.get(s.spellSlug);
-        const level = s.level <= 1 ? t('origins.detail.spellCantrip') : t('origins.detail.spellAtLevel', { level: s.level });
+        const level = levelText ? levelText(s.level) : s.level <= 1 ? t('origins.detail.spellCantrip') : t('origins.detail.spellAtLevel', { level: s.level });
         const last = i === spells.length - 1;
         const body = (
           <>

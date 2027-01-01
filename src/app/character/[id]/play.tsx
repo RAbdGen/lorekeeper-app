@@ -103,7 +103,7 @@ function vibrate(feel: Feel) {
 }
 
 function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () => void; onLeave: () => void }) {
-  const { character, spells, slots, resources, featureUses } = data;
+  const { character, sheetSpells, slots, resources, featureUses } = data;
   const { t } = useT();
   const { locale } = useLocale();
   const db = useSQLiteContext();
@@ -130,7 +130,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
 
   const numbers = useMemo(() => sheetNumbers(character), [character]);
   const attackLine = useAttackLine();
-  const groups = useMemo(() => groupByLevel(spells), [spells]);
+  const groups = useMemo(() => groupByLevel(sheetSpells), [sheetSpells]);
   const { lookup } = useOriginLookup();
   const powers = useMemo(() => resourcePowers(character, lookup, locale), [character, lookup, locale]);
   const metamagic = useMemo(() => metamagicOf(character, locale), [character, locale]);
@@ -542,7 +542,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 onPress={() => setCasting(s)}
                 pressedScale={0.985}
                 accessibilityRole="button"
-                accessibilityLabel={[s.spell.name, t(`spellStatus.${s.status}`), s.spell.concentration ? t('spell.concentration') : null]
+                accessibilityLabel={[s.spell.name, t(`spellStatus.${s.status}`), s.subclass, s.spell.concentration ? t('spell.concentration') : null]
                   .filter(Boolean)
                   .join(', ')}
                 accessibilityHint={t('play.tapToCast')}
@@ -552,7 +552,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 <View style={styles.flex}>
                   <Text variant="body">{s.spell.name}</Text>
                   <Text variant="caption" color="textMuted">
-                    {[t(`spellStatus.${s.status}`), s.spell.concentration ? t('spell.concentration') : null, s.spell.ritual ? t('spell.ritual') : null]
+                    {[t(`spellStatus.${s.status}`), s.subclass, s.spell.concentration ? t('spell.concentration') : null, s.spell.ritual ? t('spell.ritual') : null]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
