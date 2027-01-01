@@ -26,9 +26,9 @@ export const weaponsOf = (edition: RulesEdition): Weapon[] =>
 
 export const findWeapon = (id: string | undefined): Weapon | null => (id === undefined ? null : (loadSrdEquipment().weapons.find((w) => w.id === id) ?? null));
 
-/** Strength for a melee weapon, Dexterity for a ranged one, the better of the two with Finesse. */
+/** Strength for a melee weapon, Dexterity for a ranged one, the better of the two with Finesse (Strength when equal: Rage needs it). */
 function weaponAbility(weapon: Weapon, scores: AbilityScores): Ability {
-  if (weapon.properties.includes('finesse')) return abilityModifier(scores.dexterity) >= abilityModifier(scores.strength) ? 'dexterity' : 'strength';
+  if (weapon.properties.includes('finesse')) return abilityModifier(scores.dexterity) > abilityModifier(scores.strength) ? 'dexterity' : 'strength';
   return weapon.kind === 'ranged' ? 'dexterity' : 'strength';
 }
 

@@ -344,8 +344,8 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   );
 
   // The uses stay in sight: the text is what the drawer hides.
-  const usesDetail = (max: number | null | undefined, used: number, recovery: FeatureRecovery | null | undefined, powerKey: string) =>
-    [max && t('play.uses.left', { available: max - used, max }), max && recovery && t(`recovery.${recovery}`), costOf(powerKey)].filter(Boolean).join(' · ');
+  const usesDetail = (max: number | null | undefined, used: number, recovery: FeatureRecovery | null | undefined, powerKey: string, oneOnShortRest = false) =>
+    [max && t('play.uses.left', { available: max - used, max }), max && recovery && t(oneOnShortRest ? 'play.uses.oneOnShortRest' : `recovery.${recovery}`), costOf(powerKey)].filter(Boolean).join(' · ');
 
   const ownFeature = (f: (typeof character.features)[number]) => (
     <View key={f.id}>
@@ -360,7 +360,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
     const pinned = character.pinnedFeatures.includes(f.key);
     return (
       <View key={f.key}>
-        <FeatureItem name={f.name} detail={usesDetail(max, used, f.limits?.recovery, f.key)} text={f.text} custom={f.custom} pinned={pinned} onTogglePin={() => pin(f.key, !pinned)} />
+        <FeatureItem name={f.name} detail={usesDetail(max, used, f.limits?.recovery, f.key, f.limits?.oneOnShortRest)} text={f.text} custom={f.custom} pinned={pinned} onTogglePin={() => pin(f.key, !pinned)} />
         {max ? usesTrack(f.name, max, used, (delta) => changeRuleFeatureUses(db, character.id, f.key, delta)) : null}
       </View>
     );
@@ -444,7 +444,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         ) : null}
 
         <TileRow>
-          <StatTile label={t('sheet.armorClass')} value={String(numbers.armorClass.value)} computed={numbers.armorClass} />
+          <StatTile label={t('sheet.armorClass')} value={String(numbers.armorClass.value)} computed={beast ? undefined : numbers.armorClass} />
           <StatTile
             label={t('sheet.initiative')}
             value={formatModifier(numbers.initiative)}

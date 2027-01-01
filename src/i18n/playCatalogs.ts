@@ -90,7 +90,7 @@ export interface PlayCatalogText {
       string
     >;
     power: { cost: string; costOf: string; useOne: string; useMany: string; used: string };
-    uses: { title: string; left: string; spend: string; regain: string; label: string; spent: string; regained: string };
+    uses: { title: string; left: string; oneOnShortRest: string; spend: string; regain: string; label: string; spent: string; regained: string };
     /** `{{amount}}`, `{{level}}`. */
     xp: { label: string; title: string; hint: string; add: string; remove: string; ready: string; added: string; removed: string };
     inspiration: { hint: string; on: string; off: string };
@@ -258,6 +258,7 @@ export const enPlay: PlayCatalogText = {
     uses: {
       title: 'Limited features',
       left: '{{available}}/{{max}} left',
+      oneOnShortRest: 'One per Short Rest, all on a Long Rest',
       spend: '{{name}}: spend a use',
       regain: '{{name}}: get a use back',
       label: '{{name}}: {{available}} of {{max}} uses left',
@@ -459,6 +460,7 @@ export const frPlay: PlayCatalogText = {
     uses: {
       title: 'Capacités limitées',
       left: 'Reste {{available}}/{{max}}',
+      oneOnShortRest: 'Une au repos court, toutes au repos long',
       spend: '{{name}} : dépenser une utilisation',
       regain: '{{name}} : rendre une utilisation',
       label: '{{name}} : {{available}} utilisations sur {{max}}',

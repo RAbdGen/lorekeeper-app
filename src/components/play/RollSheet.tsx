@@ -317,7 +317,8 @@ function Smite({ smite, slots, critical, onRoll }: SmiteProps) {
     return (
       <Button
         label={t(double ? 'play.roll.critical' : 'play.roll.damage', { dice: `${formatFormula(formula, double)} ${smite.type}` })}
-        variant={double === critical ? 'primary' : 'secondary'}
+        // It spends a slot: never the button that stands out, but after a natural 20.
+        variant={double && critical ? 'primary' : 'secondary'}
         onPress={() => {
           smite.onSpend(slot);
           onRoll(formula, double);
