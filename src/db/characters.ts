@@ -13,6 +13,7 @@ import { isResourceId, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { fixedHitPointMax } from '../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL, proficiencyBonus, xpForLevel } from '../rules/proficiency';
+import { parseDefenses, NO_DEFENSES, type Defenses } from '../rules/defenses';
 import { parseWildShape, type WildShape } from '../rules/wildShape';
 import { SKILL_IDS, isProficiencyRank, isSkillId, type ProficiencyRank, type SkillId } from '../rules/skills';
 import { MAX_SPELL_LEVEL, NO_SLOT_OVERRIDES, isSlotLevel, type SlotOverrides } from '../rules/spellcasting';
@@ -232,6 +233,8 @@ export interface Character extends CharacterSummary {
   pinnedFeatures: string[];
   /** Metamagic options it knows, by SRD id. */
   metamagic: string[];
+  /** What it wears and the effects on its Armor Class. */
+  defenses: Defenses;
   /** The animal a druid is now, null in its normal form. Changed by `db/play.ts` only. */
   wildShape: WildShape | null;
 }
@@ -280,6 +283,7 @@ export interface CharacterCollections {
   slotOverrides: SlotOverrides;
   /** Metamagic options it knows, by SRD id. */
   metamagic: readonly string[];
+  defenses: Defenses;
 }
 
 export type CharacterPatch = Partial<CharacterFields> & Partial<CharacterCollections>;
@@ -348,6 +352,8 @@ interface CharacterRow {
   metamagic?: string;
   /** Missing before schema 16. */
   wild_shape?: string;
+  /** Missing before schema 18. */
+  defenses?: string;
   created_at: string;
   updated_at: string;
 }
@@ -558,6 +564,7 @@ function assertPatch(patch: CharacterPatch): void {
   if (patch.attacks) assertAttacks(patch.attacks);
   if (patch.slotOverrides) assertSlotOverrides(patch.slotOverrides);
   if (patch.metamagic && !parseMetamagic(JSON.stringify(patch.metamagic))) throw invalid('Invalid Metamagic options');
+  if (patch.defenses && !parseDefenses(JSON.stringify(patch.defenses))) throw invalid('Invalid defenses');
 }
 
 // ---------------------------------------------------------------------------
@@ -878,6 +885,10 @@ async function writeScalars(db: SqlDatabase, characterId: number, patch: Charact
     sets.push('metamagic = ?');
     params.push(JSON.stringify(patch.metamagic));
   }
+  if (patch.defenses) {
+    sets.push('defenses = ?');
+    params.push(JSON.stringify(patch.defenses));
+  }
   sets.push(`updated_at = ${NOW_SQL}`);
   await db.runAsync(`UPDATE characters SET ${sets.join(', ')} WHERE id = ?`, [...params, characterId]);
 }
@@ -1145,6 +1156,7 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     slotOverrides: { slots, pact },
     pinnedFeatures: parseFeatureKeys(row.pinned_features ?? '[]') ?? [],
     metamagic: parseMetamagic(row.metamagic ?? '[]') ?? [],
+    defenses: parseDefenses(row.defenses) ?? NO_DEFENSES,
     wildShape: parseWildShape(row.wild_shape) ?? null,
   };
 }
@@ -1401,6 +1413,7 @@ export async function duplicateCharacter(
       JSON.stringify(source.metamagic),
       id,
     ]);
+    if (source.defenses !== NO_DEFENSES) await writeScalars(db, id, { defenses: source.defenses });
     await db.runAsync(
       `INSERT INTO character_spells (character_id, spell_id, status, source_class)
        SELECT ?, spell_id, status, source_class FROM character_spells WHERE character_id = ? ORDER BY id`,

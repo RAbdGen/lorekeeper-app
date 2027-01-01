@@ -240,6 +240,11 @@ export interface CharacterCatalog {
     addAttack: string;
     pickWeapon: string;
     weaponGroup: Record<WeaponGroup, string>;
+    armor: string;
+    armorNone: string;
+    armorHint: string;
+    armorGroup: Record<'light' | 'medium' | 'heavy', string>;
+    shield: string;
     sectionSpells: string;
     spellsNone: string;
     spellsNew: string;
@@ -540,6 +545,11 @@ export const enCharacters: CharacterCatalog = {
     damageTypeNone: 'Not set',
     addAttack: 'Custom attack',
     pickWeapon: 'Choose a weapon',
+    armor: 'Armor worn',
+    armorNone: 'No armor',
+    armorHint: 'The Armor Class follows from it, with your Dexterity as each type of armor allows. Choosing an armor clears the total typed above.',
+    armorGroup: { light: 'Light armor (full Dexterity)', medium: 'Medium armor (Dexterity, +2 at most)', heavy: 'Heavy armor (no Dexterity)' },
+    shield: 'Shield (+2)',
     weaponGroup: { simple_melee: 'Simple melee weapons', simple_ranged: 'Simple ranged weapons', martial_melee: 'Martial melee weapons', martial_ranged: 'Martial ranged weapons' },
     sectionSpells: 'Spells',
     spellsNone: 'No spells yet.',
@@ -852,6 +862,11 @@ export const frCharacters: CharacterCatalog = {
     damageTypeNone: 'Non précisé',
     addAttack: 'Attaque personnalisée',
     pickWeapon: 'Choisir une arme',
+    armor: 'Armure portée',
+    armorNone: 'Aucune armure',
+    armorHint: 'La classe d’armure en découle, avec votre Dextérité selon le type d’armure. Choisir une armure efface le total saisi au-dessus.',
+    armorGroup: { light: 'Armures légères (Dextérité complète)', medium: 'Armures intermédiaires (Dextérité, +2 au plus)', heavy: 'Armures lourdes (sans Dextérité)' },
+    shield: 'Bouclier (+2)',
     weaponGroup: { simple_melee: 'Armes courantes de corps à corps', simple_ranged: 'Armes courantes à distance', martial_melee: 'Armes de guerre de corps à corps', martial_ranged: 'Armes de guerre à distance' },
     sectionSpells: 'Sorts',
     spellsNone: 'Aucun sort pour l’instant.',

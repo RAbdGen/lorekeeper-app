@@ -4,7 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { BottomSheet, Button, Text, TextField } from '@/components/ui';
 import { SPELL_SCHOOLS, getSpellBySlug } from '@/db';
 import { notifyDataImported } from '@/features/backup/events';
@@ -113,8 +113,8 @@ function SpellForm({ initial, target, back }: { initial: SpellDraft; target: Spe
     setErrors((list) => list.filter((field) => field !== key));
   };
   const errorText = (field: SpellDraftField) => (errors.includes(field) ? t('spellForm.required') : null);
-  const toggle = (key: 'ritual' | 'concentration' | 'verbal' | 'somatic' | 'material', label: string, name = label) => (
-    <Chip label={label} accessibilityLabel={name} selected={draft[key]} onPress={() => set(key, !draft[key])} />
+  const toggle = (key: 'ritual' | 'concentration' | 'verbal' | 'somatic' | 'material', label: string) => (
+    <Chip label={label} selected={draft[key]} onPress={() => set(key, !draft[key])} />
   );
 
   const save = async () => {
@@ -165,7 +165,7 @@ function SpellForm({ initial, target, back }: { initial: SpellDraft; target: Spe
             maxLength={80}
             error={errorText('name')}
           />
-          <Group label={t('spellForm.level')} error={errorText('level')}>
+          <Group label={t('spellForm.level')} inline error={errorText('level')}>
             {LEVELS.map((level) => (
               <Chip
                 key={level}
@@ -208,9 +208,9 @@ function SpellForm({ initial, target, back }: { initial: SpellDraft; target: Spe
             error={errorText('range')}
           />
           <Group label={t('spell.components')}>
-            {toggle('verbal', t('spell.componentVerbal'), t('spellForm.verbal'))}
-            {toggle('somatic', t('spell.componentSomatic'), t('spellForm.somatic'))}
-            {toggle('material', t('spell.componentMaterial'), t('spellForm.material'))}
+            {toggle('verbal', t('spellForm.verbal'))}
+            {toggle('somatic', t('spellForm.somatic'))}
+            {toggle('material', t('spellForm.material'))}
           </Group>
           {draft.material ? (
             <TextField label={t('spellForm.materialText')} value={draft.materialText} onChangeText={(v) => set('materialText', v)} maxLength={500} />
@@ -223,10 +223,10 @@ function SpellForm({ initial, target, back }: { initial: SpellDraft; target: Spe
             maxLength={200}
             error={errorText('duration')}
           />
-          <View style={styles.chips}>
+          <ChipList>
             {toggle('concentration', t('spell.concentration'))}
             {toggle('ritual', t('spell.ritual'))}
-          </View>
+          </ChipList>
           <TextField
             label={t('spellForm.description')}
             value={draft.description}
@@ -292,13 +292,13 @@ function SpellForm({ initial, target, back }: { initial: SpellDraft; target: Spe
 }
 
 /** A labelled set of chips, with its error or its hint. */
-function Group({ label, error, hint, children }: { label: string; error?: string | null; hint?: string; children: ReactNode }) {
+function Group({ label, inline = false, error, hint, children }: { label: string; /** Numbers: side by side. */ inline?: boolean; error?: string | null; hint?: string; children: ReactNode }) {
   return (
     <View style={styles.field}>
       <Text variant="label" color="textMuted">
         {label}
       </Text>
-      <View style={styles.chips}>{children}</View>
+      {inline ? <View style={styles.chips}>{children}</View> : <ChipList>{children}</ChipList>}
       {error ? (
         <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
           {error}

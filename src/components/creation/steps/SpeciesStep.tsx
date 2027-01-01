@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CreateCard, CustomText, OptionChoice, openCustomForm } from '@/components/origins';
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { Text } from '@/components/ui';
 import { backgroundSkills, chooseSpecies, chooseSpeciesOption, speciesSkillChoice } from '@/features/creation';
 import { findCustom, speciesEntries, speciesWithOption, type OriginEntry } from '@/features/origins';
@@ -87,7 +87,7 @@ function SkillPick({ ctx, update }: Pick<StepProps, 'ctx' | 'update'>) {
       <Text variant="small" color="textMuted">
         {t('creation.species.skillHint')}
       </Text>
-      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('creation.species.skillTitle')}>
+      <ChipList accessibilityRole="radiogroup" accessibilityLabel={t('creation.species.skillTitle')}>
         {sortByLabel(from, (s) => t(`skill.${s}`), locale)
           .filter((s) => !taken.includes(s))
           .map((skill) => (
@@ -98,12 +98,11 @@ function SkillPick({ ctx, update }: Pick<StepProps, 'ctx' | 'update'>) {
               onPress={() => update((c) => ({ ...c, speciesSkill: skill }))}
             />
           ))}
-      </View>
+      </ChipList>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   options: { gap: spacing.sm, paddingBottom: spacing.sm },
 });

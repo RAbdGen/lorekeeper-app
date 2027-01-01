@@ -1,10 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { Text } from '@/components/ui';
 import { packageWeapons, toggled } from '@/features/creation';
 import { localized } from '@/features/origins';
-import { sortByLabel, useLocale, useT } from '@/i18n';
+import { bulletList, sortByLabel, useLocale, useT } from '@/i18n';
 import { WEAPON_GROUPS, weaponGroup, weaponsOf } from '@/rules';
 import { spacing } from '@/theme';
 import { Heading, Intro } from './parts';
@@ -22,13 +22,13 @@ export function AttacksStep({ ctx, update }: StepProps) {
       <Intro text={t('creation.guide.attacks.intro')} />
       {given.length > 0 ? (
         <Text variant="small" color="accent">
-          {t('creation.guide.attacks.given', { list: given.map(nameOf).join(', ') })}
+          {t('creation.guide.attacks.given', { list: bulletList(given.map(nameOf)) })}
         </Text>
       ) : null}
       {WEAPON_GROUPS.map((group) => (
         <View key={group} style={styles.list}>
           <Heading>{t(`characterForm.weaponGroup.${group}`)}</Heading>
-          <View style={styles.chips}>
+          <ChipList>
             {sortByLabel(weapons.filter((w) => weaponGroup(w) === group && !given.includes(w.id)), (w) => localized(w.name, locale), locale).map((w) => (
               <Chip
                 key={w.id}
@@ -37,7 +37,7 @@ export function AttacksStep({ ctx, update }: StepProps) {
                 onPress={() => update((c) => ({ ...c, weapons: toggled(c.weapons, w.id, MAX_WEAPONS) }))}
               />
             ))}
-          </View>
+          </ChipList>
         </View>
       ))}
     </>
@@ -48,5 +48,4 @@ const MAX_WEAPONS = 12;
 
 const styles = StyleSheet.create({
   list: { gap: spacing.md },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { BottomSheet, Button, Text } from '@/components/ui';
 import { CHARACTER_SPELL_STATUSES, type CharacterSpell, type CharacterSpellStatus, type Locale } from '@/db';
 import { defaultSourceClass, defaultStatus, type SheetClass } from '@/features/characters';
@@ -91,7 +91,7 @@ function AssignBody({
         <Text variant="label" color="textMuted">
           {t('spellPicker.sourceClass')}
         </Text>
-        <View style={styles.chips}>
+        <ChipList>
           {characterClasses.map(({ classId }) => (
             <Chip
               key={classId}
@@ -101,18 +101,18 @@ function AssignBody({
             />
           ))}
           <Chip label={t('spellPicker.otherSource')} selected={sourceClass === null} onPress={() => pickSource(null)} />
-        </View>
+        </ChipList>
       </View>
 
       <View style={styles.field}>
         <Text variant="label" color="textMuted">
           {t('spellPicker.status')}
         </Text>
-        <View style={styles.chips}>
+        <ChipList>
           {CHARACTER_SPELL_STATUSES.map((value) => (
             <Chip key={value} label={t(`spellStatus.${value}`)} selected={status === value} onPress={() => setStatus(value)} />
           ))}
-        </View>
+        </ChipList>
       </View>
 
       {error ? (
@@ -150,7 +150,6 @@ function AssignBody({
 const styles = StyleSheet.create({
   body: { gap: spacing.lg, paddingBottom: spacing.sm },
   field: { gap: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   flex: { flex: 1 },
 });

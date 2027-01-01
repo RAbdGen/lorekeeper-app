@@ -2,6 +2,7 @@ import { loadSrdEquipment, type EquipmentRef } from '../../data/equipment';
 import type { LocalizedText } from '../../data/origins';
 import type { Locale } from '../../db/spells';
 import { isSrdClassId } from '../../rules/classes';
+import { NO_DEFENSES, armors, type Defenses } from '../../rules/defenses';
 import { weaponsOf } from '../../rules/weapons';
 import { findBackground, localized } from '../origins/catalog';
 import { primaryClass, srdClass } from './classData';
@@ -79,8 +80,8 @@ export function pickedPackage(ctx: StepContext, slot: keyof EquipmentChoice): St
   return (slot === 'class' ? classPackages(ctx) : backgroundPackages(ctx)).find((p) => p.id === id) ?? null;
 }
 
-/** The weapons of the picked packages, by id: each is an attack of the sheet. */
-export function packageWeapons(ctx: StepContext): string[] {
+/** The ids of the weapons and armors of the picked packages. */
+function packageIds(ctx: StepContext): string[] {
   if (ctx.edition !== '2024') return [];
   const { equipment, background } = ctx.choices;
   const chosen = primaryClass(ctx.choices);
@@ -88,9 +89,20 @@ export function packageWeapons(ctx: StepContext): string[] {
     chosen && isSrdClassId(chosen.classId) ? (srdClass(chosen.classId).equipment.packages.find((p) => p.id === equipment.class)?.items.map((i) => i.id) ?? []) : [];
   const srd = findBackground(ctx.lookup.catalog, background?.ref ?? null);
   const link = srd && loadSrdEquipment().starting.backgrounds.find((b) => b.id === srd.id && b.edition === srd.edition);
-  const ofBackground = link?.packages.find((p) => p.id === equipment.background)?.items.flatMap(({ ref }) => (ref?.kind === 'weapon' ? [ref.id] : [])) ?? [];
+  const ofBackground = link?.packages.find((p) => p.id === equipment.background)?.items.flatMap(({ ref }) => (ref?.kind === 'weapon' || ref?.kind === 'armor' ? [ref.id] : [])) ?? [];
+  return [...new Set([...ofClass, ...ofBackground])];
+}
+
+/** The weapons of the picked packages, by id: each is an attack of the sheet. */
+export function packageWeapons(ctx: StepContext): string[] {
   const weapons = new Set(weaponsOf(ctx.edition).map((w) => w.id));
-  return [...new Set([...ofClass, ...ofBackground])].filter((id) => weapons.has(id));
+  return packageIds(ctx).filter((id) => weapons.has(id));
+}
+
+/** The armor and the Shield of the picked packages, worn from the start. */
+export function packageDefenses(ctx: StepContext): Defenses {
+  const ids = packageIds(ctx);
+  return { ...NO_DEFENSES, armor: armors().find((a) => ids.includes(a.id))?.id ?? null, shield: ids.includes('shield') };
 }
 
 /** Those of the packages, then the others picked. */

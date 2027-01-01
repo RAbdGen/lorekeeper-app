@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AmountSheet,
+  ArmorClassSheet,
   BeastEntries,
   BloodOverlay,
   CastBurst,
@@ -29,6 +30,7 @@ import {
 import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
+  changeDefenses,
   changeRuleFeatureUses,
   changeFeatureUses,
   changeVitals,
@@ -139,6 +141,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [power, setPower] = useState<ResourcePower | null>(null);
   const [shaping, setShaping] = useState(false);
   const [xpOpen, setXpOpen] = useState(false);
+  const [armorOpen, setArmorOpen] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
   const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
   /** Ids of the bonuses left on from one attack to the next: a Rage lasts. */
@@ -443,7 +446,13 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         ) : null}
 
         <TileRow>
-          <StatTile label={t('sheet.armorClass')} value={String(numbers.armorClass.value)} computed={beast ? undefined : numbers.armorClass} />
+          <StatTile
+            label={t('sheet.armorClass')}
+            value={String(numbers.armorClass.value)}
+            computed={beast ? undefined : numbers.armorClass}
+            hint={t('play.armor.hint')}
+            onPress={() => setArmorOpen(true)}
+          />
           <StatTile
             label={t('sheet.initiative')}
             value={formatModifier(numbers.initiative)}
@@ -627,11 +636,11 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         {!beast && character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
             {character.attacks.map((a) => {
-              const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
+              const line = attackLine(a, character, numbers.proficiencyBonus);
               return (
                 <PressableScale
                   key={a.id}
-                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls, cumulative: a.build !== null, extras: attackExtras(attackTarget(a, character.edition)) } })}
+                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls, cumulative: a.build !== null, extras: attackExtras(attackTarget(a, character)) } })}
                   // Neither a bonus nor dice: nothing to roll.
                   disabled={line.bonus === null && line.rolls.length === 0}
                   pressedScale={0.985}
@@ -818,6 +827,15 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
             if (natural === 20) feel('cast');
             if (natural === 1) feel('hit');
           }}
+        />
+      ) : null}
+      {armorOpen ? (
+        <ArmorClassSheet
+          edition={character.edition}
+          armorClass={numbers.armorClass}
+          defenses={character.defenses}
+          onClose={() => setArmorOpen(false)}
+          onChange={(name, on, change) => act(t(on ? 'play.armor.on' : 'play.armor.off', { name }), () => changeDefenses(db, own.id, change))}
         />
       ) : null}
       {xpOpen ? (

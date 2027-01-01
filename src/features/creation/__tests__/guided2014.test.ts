@@ -168,7 +168,7 @@ describe('racial increases', () => {
     const done = { ...halfElf(emptyChoices()), raceBonus: { dexterity: 1, wisdom: 1 } };
     expect(errors('raceBonuses', done)).toEqual([]);
     expect(raceBonuses(ctx(done))).toEqual({ strength: 0, dexterity: 1, constitution: 0, intelligence: 0, wisdom: 1, charisma: 2 });
-    expect(stepLogic('raceBonuses').summary(ctx(done), text)).toBe('ability.dexterity.abbr +1, ability.wisdom.abbr +1, ability.charisma.abbr +2');
+    expect(stepLogic('raceBonuses').summary(ctx(done), text)).toBe('ability.dexterity.abbr +1\nability.wisdom.abbr +1\nability.charisma.abbr +2');
   });
 
   it('only what the race allows is valid', () => {
@@ -187,6 +187,18 @@ describe('racial increases', () => {
     // An own subrace of an SRD race: the race's increases stay, the rest is typed.
     const own = { ...emptyChoices(), species: { ref: 'srd:2014:dwarf', optionRef: 'custom:9', label: 'Nain (X)' } };
     expect(spec(own)).toMatchObject({ free: 'subrace', fixed: { constitution: 2 } });
+  });
+
+  it('an own race or subrace with its increases applies them, and nothing is typed', () => {
+    const own = (id: number, abilityBonuses: object) => ({ id, ref: `custom:${id}`, abilityBonuses }) as never;
+    const at = (species: GuidedChoices['species'], raceBonus = {}) => ({ edition: '2014' as const, choices: { ...emptyChoices(), species, raceBonus }, lookup: makeLookup(getOriginCatalog(), [own(3, { strength: 2 }), own(9, { wisdom: 1 }), own(4, {})]) });
+    const both = at({ ref: 'custom:3', optionRef: 'custom:9', label: 'X' });
+    expect(raceBonusSpec(both)).toMatchObject({ free: null, pick: null });
+    expect(raceBonuses(both)).toMatchObject({ strength: 2, wisdom: 1, dexterity: 0 });
+    expect(raceBonuses(at({ ref: 'srd:2014:dwarf', optionRef: 'custom:9', label: 'X' }))).toMatchObject({ constitution: 2, wisdom: 1 });
+    expect(reconcileChoices(at({ ref: 'custom:3', optionRef: null, label: 'X' }, { charisma: 2 })).raceBonus).toEqual({});
+    expect(raceBonusSpec(at({ ref: 'custom:4', optionRef: null, label: 'X' })).free).toBe('race');
+    expect(raceBonusSpec(at({ ref: 'custom:3', optionRef: 'custom:4', label: 'X' })).free).toBe('subrace');
   });
 
   it('go when the race changes, and when it stays the same they stay', () => {

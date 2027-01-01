@@ -1,4 +1,5 @@
 export { DeleteSheet, DuplicateSheet, NewSessionSheet, Stepper } from './ActionSheets';
+export { AlignmentGrid } from './AlignmentGrid';
 export { CharacterCard, useClassLine } from './CharacterCard';
 export { CharacterForm } from './CharacterForm';
 export { FeatureItem } from './FeatureItem';

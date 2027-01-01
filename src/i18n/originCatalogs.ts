@@ -213,6 +213,10 @@ export interface OriginCatalogText {
       slotsFrom: string;
       spells: string;
       spellsHint: string;
+      speciesSpells: string;
+      speciesSpellsHint: string;
+      bonuses: string;
+      bonusesHint: string;
       addSpell: string;
       /** `{{name}}`. */
       removeSpell: string;
@@ -433,6 +437,10 @@ export const enOrigins: OriginCatalogText = {
       spells: 'Spells always prepared',
       spellsHint:
         'The subclass gives each one at a class level, like the spells of a domain or an oath. They appear on their own on the sheet and in play mode, and do not count among the prepared spells.',
+      speciesSpells: 'Spells granted',
+      speciesSpellsHint: 'They appear on the sheet and in play mode once the character has the level, without counting in the prepared spells.',
+      bonuses: 'Ability increases',
+      bonusesHint: 'The 2014 guided creation applies them. With none, it asks the player to type them.',
       addSpell: 'Add a spell',
       removeSpell: 'Remove {{name}}',
     },
@@ -656,6 +664,10 @@ export const frOrigins: OriginCatalogText = {
       spells: 'Sorts toujours préparés',
       spellsHint:
         'La sous-classe donne chacun à un niveau de la classe, comme les sorts d’un domaine ou d’un serment. Ils apparaissent d’eux-mêmes sur la fiche et dans le mode Jeu, et ne comptent pas parmi les sorts préparés.',
+      speciesSpells: 'Sorts accordés',
+      speciesSpellsHint: 'Ils apparaissent sur la fiche et dans le mode Jeu dès que le personnage a le niveau, sans compter dans les sorts préparés.',
+      bonuses: 'Bonus aux caractéristiques',
+      bonusesHint: 'La création guidée 2014 les applique. Sans aucun bonus, elle demande au joueur de les saisir.',
       addSpell: 'Ajouter un sort',
       removeSpell: 'Retirer {{name}}',
     },

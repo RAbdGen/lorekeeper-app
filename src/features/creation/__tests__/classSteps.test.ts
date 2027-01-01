@@ -124,7 +124,7 @@ describe('class choices step', () => {
     const cleric = { ...make((c) => chooseClass(c, 'cleric')), classSkills: ['insight', 'medicine'] as GuidedChoices['classSkills'] };
     expect(errors('classChoices', cleric)).toEqual(['classOptionRequired']);
     expect(errors('classChoices', { ...cleric, classOptions: { 'divine-order': ['protector'] } })).toEqual([]);
-    expect(summary('classChoices', { ...cleric, classOptions: { 'divine-order': ['protector'] } })).toBe('skill.insight, skill.medicine · Protector');
+    expect(summary('classChoices', { ...cleric, classOptions: { 'divine-order': ['protector'] } })).toBe('skill.insight\nskill.medicine\nProtector');
   });
 });
 

@@ -2,8 +2,8 @@ import { View } from 'react-native';
 
 import { MetamagicOption } from '@/components/play/MetamagicSheets';
 import { BonusFields } from '@/components/origins';
-import { Chip } from '@/components/spells';
-import { Button, ChipRow, Segmented, Text, TextField } from '@/components/ui';
+import { Chip, ChipList } from '@/components/spells';
+import { Button, Segmented, Text, TextField } from '@/components/ui';
 import { FEATURE_SOURCES, type FeatureRecovery } from '@/db';
 import { emptyFeatureDraft, metamagicChoices, parseInteger, type CharacterDraft } from '@/features/characters';
 import { useLocale, useT } from '@/i18n';
@@ -80,7 +80,7 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
             <Text variant="label" color="textMuted">
               {t('characterForm.featureSource')}
             </Text>
-            <ChipRow gutter={false}>
+            <ChipList>
               {FEATURE_SOURCES.map((source) => (
                 <Chip
                   key={source}
@@ -89,7 +89,7 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
                   onPress={() => patch(f.key, { source })}
                 />
               ))}
-            </ChipRow>
+            </ChipList>
           </View>
           <TextField
             label={t('characterForm.maxUses')}
@@ -121,7 +121,7 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
               <Text variant="label" color="textMuted">
                 {t('characterForm.featureCost')}
               </Text>
-              <ChipRow gutter={false}>
+              <ChipList>
                 <Chip label={t('characterForm.featureCostNone')} selected={f.cost === null} onPress={() => patch(f.key, { cost: null })} />
                 {payable.map((r) => (
                   <Chip
@@ -131,7 +131,7 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
                     onPress={() => patch(f.key, { cost: { resource: r.id, amount: f.cost?.amount ?? '1' } })}
                   />
                 ))}
-              </ChipRow>
+              </ChipList>
               {f.cost ? (
                 <TextField
                   label={t('characterForm.featureCostAmount')}

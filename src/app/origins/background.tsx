@@ -24,7 +24,7 @@ import { customOriginName, type CustomOrigin } from '@/db';
 import { findBackground, findCustom, findDigest, findIndexBackground, findOriginFeat, localized, otherLocale, type OriginLookup } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
-import { useLocale, useT } from '@/i18n';
+import { bulletList, useLocale, useT } from '@/i18n';
 import { spacing } from '@/theme';
 
 type Params = {
@@ -93,7 +93,7 @@ function SrdBackground({ background, lookup, params }: { background: Background;
 
         {background.abilityOptions.length > 0 ? (
           <DetailSection title={t('origins.detail.abilityOptions')}>
-            <Text variant="bodyStrong">{background.abilityOptions.map((a) => t(`ability.${a}.name`)).join(' · ')}</Text>
+            <Text variant="bodyStrong">{bulletList(background.abilityOptions.map((a) => t(`ability.${a}.name`))).trim()}</Text>
             <Text variant="small" color="textMuted">
               {t('origins.detail.abilityOptionsHint')}
             </Text>
@@ -107,7 +107,7 @@ function SrdBackground({ background, lookup, params }: { background: Background;
         ) : null}
 
         <DetailSection title={t('origins.detail.skills')}>
-          <Text variant="body">{background.skills.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</Text>
+          <Text variant="body">{bulletList(background.skills.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale))).trim()}</Text>
         </DetailSection>
 
         {background.tools.length > 0 ? (

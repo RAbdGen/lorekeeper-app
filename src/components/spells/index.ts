@@ -1,5 +1,5 @@
 export { Badge, Mark, useSpellBadges, type SpellBadge } from './Badge';
-export { Chip } from './Chip';
+export { Chip, ChipList } from './Chip';
 export { EmptyState } from './EmptyState';
 export { ImportSpellButton } from './ImportSpellButton';
 export { LevelHeader } from './LevelHeader';

@@ -5,6 +5,7 @@ import { abilityModifier, type Ability, type AbilityScores } from './abilities';
 import type { DamageDice, DamageType } from './attacks';
 import type { DiceFormula } from './dice';
 import type { RulesEdition, SlotLevel } from './spellcasting';
+import { isUnarmed, martialArtsDie } from './weapons';
 import type { Weapon } from '../data/equipment';
 
 /** What can be added to an attack, or changes its dice. */
@@ -119,14 +120,15 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
   const modifier = (a: Ability) => abilityModifier(scores[a]);
   const classData = (id: 'rogue' | 'barbarian' | 'monk' | 'paladin') => (is2024 ? loadSrdClass(id) : loadSrd51Class(id));
   const nameOf = (id: 'rogue' | 'barbarian' | 'monk' | 'paladin', feature: string) => classData(id).features.find((f) => f.id === feature)!.name;
-  const column = (id: 'barbarian' | 'monk', name: string, level: number) => classData(id).levels[level - 1]?.values[name];
+  const column = (id: 'barbarian', name: string, level: number) => classData(id).levels[level - 1]?.values[name];
 
   const unknown = weapon === null && !beast;
+  const unarmed = isUnarmed(weapon);
   const melee = unknown || beast === 'melee' || weapon?.kind === 'melee';
   const ranged = unknown || beast === 'ranged' || weapon?.kind === 'ranged';
   const property = (id: string) => unknown || (weapon?.properties.includes(id) ?? false);
   const strong = ability === undefined || ability === 'strength';
-  const weaponDie = target.dice ? diceFormula(1, target.dice.sides) : null;
+  const weaponDie = target.dice && target.dice.sides > 1 ? diceFormula(1, target.dice.sides) : null;
 
   // --- The weapon itself
   if (weapon?.versatile) {
@@ -171,8 +173,8 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
         ? weapon.category === 'simple' || weapon.properties.includes('light')
         : weapon.id === 'shortsword' || (weapon.category === 'simple' && !weapon.properties.includes('two-handed') && !weapon.properties.includes('heavy'))));
   if (monk > 0 && monkWeapon) {
-    const sides = Number(/\d+$/.exec(String(column('monk', 'martial-arts', monk)))?.[0] ?? 0) as DamageDice['sides'];
-    if (sides > 0 && (!target.dice || sides > target.dice.count * target.dice.sides)) {
+    const sides = martialArtsDie(edition, monk);
+    if (sides !== null && (!target.dice || sides > target.dice.count * target.dice.sides)) {
       add({ id: 'martial_arts', name: nameOf('monk', 'martial-arts'), dice: { count: 1, sides }, mode: 'lasting', group: 'dice' });
     }
   }
@@ -180,15 +182,15 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
   // --- Cleric and Druid
   const cleric = levelOf('cleric');
   const druid = levelOf('druid');
-  const withWeapon = !beast;
+  const withWeapon = !beast && !unarmed;
   if (is2024 && cleric >= 7 && withWeapon && !has(NAMES.potent)) {
     add({ id: 'divine_strike', name: NAMES.divineStrike, damage: diceFormula(cleric >= 14 ? 2 : 1, 8), type: 'choice', mode: 'once' });
   }
   const life = levelWith('life-domain');
   if (!is2024 && life >= 8 && withWeapon) {
-    add({ id: 'divine_strike', name: NAMES.divineStrike, damage: diceFormula(life >= 14 ? 2 : 1, 8), type: 'radiant', mode: 'once' });
+    add({ id: 'divine_strike', name: text('Divine Strike', 'Frappe divine'), damage: diceFormula(life >= 14 ? 2 : 1, 8), type: 'radiant', mode: 'once' });
   }
-  if (is2024 && druid >= 7 && !has(NAMES.potent)) {
+  if (is2024 && druid >= 7 && !unarmed && !has(NAMES.potent)) {
     add({ id: 'primal_strike', name: NAMES.primalStrike, damage: diceFormula(druid >= 15 ? 2 : 1, 8), type: 'choice', mode: 'once' });
   }
 
@@ -200,7 +202,7 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
   };
   if (!beast) {
     if (ranged) style(NAMES.archery, { id: 'archery', attack: flat(2), mode: unknown ? 'lasting' : 'always' });
-    if (melee && (unknown || !property('two-handed')) && (!is2024 || has(NAMES.dueling))) {
+    if (melee && !unarmed && (unknown || !property('two-handed')) && (!is2024 || has(NAMES.dueling))) {
       style(NAMES.dueling, { id: 'dueling', damage: flat(2), type: null, mode: 'lasting' });
     }
     if (melee && (property('two-handed') || property('versatile'))) {
@@ -213,10 +215,10 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
   if (paladin >= 11 && melee && !beast) {
     add({ id: 'radiant_strikes', name: nameOf('paladin', is2024 ? 'radiant-strikes' : 'improved-divine-smite'), damage: diceFormula(1, 8), type: 'radiant', mode: 'always' });
   }
-  if (levelWith('oath-of-devotion') >= 3 && !beast && (melee || !is2024)) {
+  if (levelWith('oath-of-devotion') >= 3 && withWeapon && (melee || !is2024)) {
     add({ id: 'sacred_weapon', name: text('Sacred Weapon', 'Arme sacrée'), attack: flat(Math.max(1, modifier('charisma'))), mode: 'lasting' });
   }
-  if (levelWith('hunter') >= 3 && !beast && !has(NAMES.hordeBreaker)) {
+  if (levelWith('hunter') >= 3 && withWeapon && !has(NAMES.hordeBreaker)) {
     add({ id: 'colossus_slayer', name: text('Colossus Slayer', 'Goût du sang'), damage: diceFormula(1, 8), type: null, mode: 'once' });
   }
   const ranger = levelOf('ranger');
@@ -258,7 +260,7 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
   if (source.speciesRef === 'srd:2014:half-orc' && melee && weaponDie) add({ id: 'savage_attacks', name: text('Savage Attacks', 'Sauvagerie'), critical: weaponDie, mode: 'always' });
   if (has(NAMES.irresistible)) add({ id: 'irresistible_offense', name: NAMES.irresistible, critical: flat(Math.max(scores.strength, scores.dexterity)), mode: 'always' });
 
-  addSpells(source, { add, beast: beast !== undefined, unarmed: unknown });
+  addSpells(source, { add, beast: beast !== undefined, unarmed, natural: unknown || unarmed });
 
   const champion = levelWith('champion');
   return {
@@ -269,7 +271,7 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
 }
 
 /** Spells that change the attacks: those the character has, and those an ally may have cast on it. */
-function addSpells(source: BonusSource, { add, beast, unarmed }: { add: (bonus: Omit<AttackBonus, 'mine'> & { mine?: boolean }) => void; beast: boolean; unarmed: boolean }) {
+function addSpells(source: BonusSource, { add, beast, unarmed, natural }: { add: (bonus: Omit<AttackBonus, 'mine'> & { mine?: boolean }) => void; beast: boolean; unarmed: boolean; natural: boolean }) {
   const { edition, level, classes, spell } = source;
   const own = (slug: string, bonus: (of: RulesEdition) => Omit<AttackBonus, 'mine' | 'id'> | null) => {
     const of = spell(slug);
@@ -293,13 +295,13 @@ function addSpells(source: BonusSource, { add, beast, unarmed }: { add: (bonus: 
   if (!beast) {
     own('divine-favor', () => ({ name: text('Divine Favor', 'Faveur divine'), damage: diceFormula(1, 4), type: 'radiant', mode: 'lasting' }));
     own('true-strike', (of) =>
-      of === '2024' && level >= 5
+      of === '2024' && !unarmed && level >= 5
         ? { name: text('True Strike', 'Coup au but'), damage: diceFormula(level >= 17 ? 3 : level >= 11 ? 2 : 1, 6), type: 'radiant', mode: 'once' }
         : null,
     );
   }
-  // A natural weapon, so an attack typed by hand.
-  if (unarmed && spell('alter-self') === '2014') {
+  // A natural weapon, so an attack typed by hand or an Unarmed Strike.
+  if (natural && spell('alter-self') === '2014') {
     add({ id: 'alter-self', name: text('Alter Self', 'Modification d’apparence'), attack: flat(1), damage: flat(1), type: null, mode: 'lasting' });
   }
   if (spell('conjure-minor-elementals') === '2024') {
@@ -318,7 +320,7 @@ function addSpells(source: BonusSource, { add, beast, unarmed }: { add: (bonus: 
 
   const shared = (slug: string, bonus: Omit<AttackBonus, 'mine'>) => add({ ...bonus, mine: spell(slug) !== null });
   shared('bless', { id: 'bless', name: text('Bless', 'Bénédiction'), attack: diceFormula(1, 4), mode: 'lasting' });
-  if (!beast) {
+  if (!beast && !unarmed) {
     for (const bonus of [1, 2, 3]) {
       add({
         id: `magic-weapon-${bonus}`,

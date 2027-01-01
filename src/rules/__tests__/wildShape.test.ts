@@ -1,3 +1,4 @@
+import { NO_DEFENSES } from '../defenses';
 import { loadSrdBeasts } from '../../data/beasts';
 import { DEFAULT_ABILITY_SCORES, ABILITIES, type Ability } from '../abilities';
 import { SKILL_IDS, type SkillId } from '../skills';
@@ -42,12 +43,14 @@ it('takes the body of the animal, keeps the mind and the proficiencies of the dr
   skills.athletics = { rank: 1, override: 9 };
   skills.nature = { rank: 1, override: 7 };
   const savingThrows = Object.fromEntries(ABILITIES.map((a) => [a, { proficient: a === 'wisdom', override: null }])) as Record<Ability, { proficient: boolean; override: number | null }>;
-  const sheet = { level: 4, abilities: { ...DEFAULT_ABILITY_SCORES, strength: 8, wisdom: 18 }, armorClassOverride: 15, skills, savingThrows };
+  const sheet = { level: 4, abilities: { ...DEFAULT_ABILITY_SCORES, strength: 8, wisdom: 18 }, armorClassOverride: 15, defenses: { ...NO_DEFENSES, armor: 'hide-armor', shield: true, spells: ['barkskin' as const] }, skills, savingThrows };
   for (const edition of ['2024', '2014'] as const) {
     const beast = wolf(edition);
     const shaped = shapedSheet(sheet, beast);
     expect(shaped.abilities).toEqual({ ...beast.abilities, intelligence: 10, wisdom: 18, charisma: 10 });
     expect(shaped.armorClassOverride).toBe(beast.ac);
+    // What is worn melds into the form, a spell stays.
+    expect(shaped.defenses).toEqual({ ...NO_DEFENSES, spells: ['barkskin'] });
     // The total typed for the body of the druid no longer counts, the one of its mind does.
     expect([shaped.skills.athletics, shaped.skills.nature.override]).toEqual([{ rank: 1, override: null }, 7]);
     // The wolf is stealthier than the druid; the druid is the more perceptive unless the stat block is higher.

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { BottomSheet, Button, Icon, PressableScale, Text, TextField } from '@/components/ui';
 import { skillGroups, type SheetNumbers } from '@/features/characters';
 import type { RollEntry } from '@/features/play';
 import { useClassName } from '@/hooks/useClassName';
-import { useLocale, useT } from '@/i18n';
+import { bulletList, useLocale, useT } from '@/i18n';
 import {
   DICE,
   addFormulas,
@@ -347,11 +347,11 @@ function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject;
     extras?.onToggle(b, next);
   };
   const chips = (list: readonly AttackBonus[]) => (
-    <View style={styles.dice}>
+    <ChipList>
       {list.map((b) => (
         <Chip key={b.id} label={`${b.name[locale]} ${effectText(b)}`.trim()} selected={on.has(b.id)} onPress={() => toggle(b)} />
       ))}
-    </View>
+    </ChipList>
   );
   const always = bonuses.filter((b) => b.mode === 'always');
   const mine = bonuses.filter((b) => b.mode !== 'always' && b.mine && !b.read);
@@ -378,7 +378,7 @@ function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject;
       )}
       {always.length > 0 ? (
         <Text variant="small" color="textMuted">
-          {t('play.roll.included', { list: always.map((b) => `${b.name[locale]} ${effectText(b)}`.trim()).join(', ') })}
+          {t('play.roll.included', { list: bulletList(always.map((b) => `${b.name[locale]} ${effectText(b)}`.trim())) })}
         </Text>
       ) : null}
       {mine.length > 0 ? chips(mine) : null}
@@ -495,18 +495,18 @@ function Strikes({ strikes, onSpend, slots, critical, hits, onRoll }: StrikesPro
     <>
       <Heading>{strikes.length > 1 ? t('play.roll.strikes') : strike.name[locale]}</Heading>
       {strikes.length > 1 ? (
-        <View style={styles.dice}>
+        <ChipList>
           {strikes.map((s) => (
             <Chip key={s.id} label={s.name[locale]} selected={s === strike} onPress={() => setStrikeId(s.id)} />
           ))}
-        </View>
+        </ChipList>
       ) : null}
       {slot ? (
         <>
           <Text variant="small" color="textMuted">
             {t('play.roll.smiteHint')}
           </Text>
-          <View style={styles.dice}>
+          <ChipList>
             {usable.map((s) => (
               <Chip
                 key={keyOf(s)}
@@ -516,7 +516,7 @@ function Strikes({ strikes, onSpend, slots, critical, hits, onRoll }: StrikesPro
               />
             ))}
             {strike.fiend ? <Chip label={t('play.roll.smiteFiend')} selected={fiend} onPress={() => setFiend((v) => !v)} /> : null}
-          </View>
+          </ChipList>
           {hits.map((hit, i) => (
             <View key={i} style={styles.stack}>
               {button(hit, false)}

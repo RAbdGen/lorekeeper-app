@@ -36,7 +36,7 @@ export function isFeatureBonus(value: unknown): value is FeatureBonus {
   return (
     (b.target === 'damage' || b.target === 'attack') &&
     isInt(b.count, 0, MAX_BONUS_DICE) &&
-    DAMAGE_DICE.includes(b.sides) &&
+    (DAMAGE_DICE as readonly number[]).includes(b.sides) &&
     isInt(b.flat, -MAX_BONUS_FLAT, MAX_BONUS_FLAT) &&
     (b.ability === null || ABILITIES.includes(b.ability)) &&
     isInt(b.every, 0, 20) &&

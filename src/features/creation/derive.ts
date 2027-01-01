@@ -33,7 +33,7 @@ import {
   srdClass,
 } from './classData';
 import type { StepContext } from './plan';
-import { startingKit, startingWeapons } from './startingEquipment';
+import { packageDefenses, startingKit, startingWeapons } from './startingEquipment';
 import { backgroundFields, speciesFields } from './steps';
 
 /**
@@ -130,9 +130,9 @@ function classFields(ctx: StepContext, locale: Locale): Pick<CharacterDraft, 'ab
 }
 
 /** The equipment of the two packages as the sheet holds it: one line per item, the gold in the coins. */
-function equipmentFields(ctx: StepContext, locale: Locale, coins: CharacterDraft['coins']): Pick<CharacterDraft, 'equipment' | 'coins'> {
+function equipmentFields(ctx: StepContext, locale: Locale, coins: CharacterDraft['coins']): Pick<CharacterDraft, 'defenses' | 'equipment' | 'coins'> {
   const { lines, gold } = startingKit(ctx, locale);
-  return { equipment: lines.join('\n'), coins: { ...coins, gp: gold > 0 ? String(gold) : '' } };
+  return { defenses: packageDefenses(ctx), equipment: lines.join('\n'), coins: { ...coins, gp: gold > 0 ? String(gold) : '' } };
 }
 
 const feature = (name: string, description: string, source: FeatureDraft['source'], key: string): FeatureDraft => ({

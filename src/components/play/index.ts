@@ -1,3 +1,4 @@
+export { ArmorClassSheet } from './ArmorClassSheet';
 export { BloodOverlay } from './BloodOverlay';
 export { CastBurst } from './CastBurst';
 export { HpBar } from './HpBar';

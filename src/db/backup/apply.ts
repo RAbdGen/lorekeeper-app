@@ -1,6 +1,6 @@
 import { customClassId, customClassNumber } from '../../rules/classes';
 import { loadCustomClasses } from '../customClasses';
-import { loadCustomSubclasses, remapSubclassColumns } from '../customOrigins';
+import { loadCustomOptions, remapSubclassColumns } from '../customOrigins';
 import { DataError } from '../errors';
 import { isFeatureKey, remapFeatureKey, remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
@@ -87,7 +87,7 @@ export async function applyBackup(db: SqlDatabase, file: BackupData, mode: Impor
     });
     if (!result) throw new DataError('invalid_input', 'Nothing was imported');
     await loadCustomClasses(db);
-    await loadCustomSubclasses(db);
+    await loadCustomOptions(db);
     return result;
   } finally {
     running = false;

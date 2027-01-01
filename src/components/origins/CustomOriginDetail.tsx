@@ -10,7 +10,7 @@ import { useClassName } from '@/hooks/useClassName';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useSpellNames } from '@/hooks/useSpellNames';
 import { useLocale, useT } from '@/i18n';
-import { spellcastingOf, type ClassId } from '@/rules';
+import { ABILITIES, spellcastingOf } from '@/rules';
 import { spacing } from '@/theme';
 import { openCustomForm } from './navigation';
 import { ChooseBar, CustomFeatures, DetailSection, EditLink, FactCard, GrantedSpells, OriginBadges, UserText, detailStyles } from './parts';
@@ -34,6 +34,7 @@ export function CustomOriginDetail({ origin, subtitle, chooseLabel, chooseHint, 
   const guard = useNavigationGuard();
   const bottom = useBottomInset(spacing.xxl);
   const name = customOriginName(origin, locale);
+  const bonuses = ABILITIES.flatMap((a) => (origin.abilityBonuses[a] ? [`${t(`ability.${a}.name`)} +${origin.abilityBonuses[a]}`] : [])).join('\n');
   const other = customOriginName(origin, otherLocale(locale));
   const description = origin.description[locale].trim() || origin.description[otherLocale(locale)].trim();
   const fallback = origin.description[locale].trim() === '' && description !== '';
@@ -82,7 +83,12 @@ export function CustomOriginDetail({ origin, subtitle, chooseLabel, chooseHint, 
           )}
           <CustomFeatures origin={origin} />
         </DetailSection>
-        {origin.classId ? <SubclassMagic origin={origin} classId={origin.classId} /> : null}
+        {bonuses ? (
+          <DetailSection title={t('origins.magic.bonuses')}>
+            <Text variant="body">{bonuses}</Text>
+          </DetailSection>
+        ) : null}
+        <OptionMagic origin={origin} />
         {children}
       </ScrollView>
       {onChoose && chooseLabel ? <ChooseBar label={chooseLabel} hint={chooseHint} onPress={onChoose} /> : null}
@@ -90,8 +96,9 @@ export function CustomOriginDetail({ origin, subtitle, chooseLabel, chooseHint, 
   );
 }
 
-/** What a subclass gives to cast: its spellcasting, unless its class has its own, and its spells, those deleted since left out. */
-function SubclassMagic({ origin, classId }: { origin: CustomOrigin; classId: ClassId }) {
+/** What a subclass or a species gives to cast: its spellcasting, unless its class has its own, and its spells, those deleted since left out. */
+function OptionMagic({ origin }: { origin: CustomOrigin }) {
+  const { classId } = origin;
   const { t } = useT();
   const { locale } = useLocale();
   const classLabel = useClassName();
@@ -100,7 +107,7 @@ function SubclassMagic({ origin, classId }: { origin: CustomOrigin; classId: Cla
     locale,
   );
   const spells = origin.spells.filter((s) => names.has(s.slug)).map((s) => ({ ...s, spellSlug: s.slug }));
-  const casting = spellcastingOf(classId).progression === 'none' ? origin.spellcasting : null;
+  const casting = classId && spellcastingOf(classId).progression === 'none' ? origin.spellcasting : null;
   return (
     <>
       {casting ? (
@@ -115,8 +122,8 @@ function SubclassMagic({ origin, classId }: { origin: CustomOrigin; classId: Cla
         </DetailSection>
       ) : null}
       {spells.length > 0 ? (
-        <DetailSection title={t('origins.magic.spells')}>
-          <GrantedSpells spells={spells} locale={locale} levelText={(level) => t('origins.detail.classLevel', { class: classLabel(classId), level })} />
+        <DetailSection title={t(classId ? 'origins.magic.spells' : 'origins.magic.speciesSpells')}>
+          <GrantedSpells spells={spells} locale={locale} levelText={(level) => (classId ? t('origins.detail.classLevel', { class: classLabel(classId), level }) : t('origins.detail.levelHeader', { level }))} />
         </DetailSection>
       ) : null}
     </>

@@ -3,7 +3,8 @@ import { View } from 'react-native';
 
 import { OptionSheet, type SheetOption } from '@/components/spells';
 import { Button, Text, TextField } from '@/components/ui';
-import { emptyAttackDraft, fixAttackDraft, parseInteger, typedAttackBuild, weaponAttack, type AttackDraft } from '@/features/characters';
+import { draftLevels, emptyAttackDraft, fixAttackDraft, parseInteger, typedAttackBuild, weaponAttack, type AttackDraft } from '@/features/characters';
+import type { CharacterEdition } from '@/db';
 import { localized } from '@/features/origins';
 import { useAttackLine } from '@/hooks/useAttackLine';
 import { sortByLabel, useLocale, useT } from '@/i18n';
@@ -34,12 +35,15 @@ export function AttacksSection({ draft, update, errorText, derived }: SectionPro
   const { locale } = useLocale();
   const [picking, setPicking] = useState(false);
   const weapons = weaponsOf(draft.edition);
+  const classes = draftLevels(draft);
   return (
     <>
       {draft.attacks.map((a, i) => (
         <AttackCard
           key={a.key}
           attack={a}
+          edition={draft.edition}
+          classes={classes}
           derived={derived}
           errorText={(field) => errorText(`attacks.${i}.${field}`)}
           onChange={(change) => update((d) => ({ ...d, attacks: d.attacks.map((x) => (x.key === a.key ? { ...x, ...change } : x)) }))}
@@ -82,13 +86,15 @@ export function AttacksSection({ draft, update, errorText, derived }: SectionPro
 
 interface AttackCardProps {
   attack: AttackDraft;
+  edition: CharacterEdition;
+  classes: ReturnType<typeof draftLevels>;
   derived: Derived;
   errorText: (field: string) => string | null;
   onChange: (change: Partial<AttackDraft>) => void;
   onRemove: () => void;
 }
 
-function AttackCard({ attack: a, derived, errorText, onChange, onRemove }: AttackCardProps) {
+function AttackCard({ attack: a, edition, classes, derived, errorText, onChange, onRemove }: AttackCardProps) {
   const { t } = useT();
   const attackLine = useAttackLine();
   const magic = parseInteger(a.magicBonus);
@@ -100,7 +106,7 @@ function AttackCard({ attack: a, derived, errorText, onChange, onRemove }: Attac
       damageType: a.damageType,
       build: a.build && { ...a.build, attackBonus: Number.isNaN(magic) ? 0 : magic },
     },
-    derived.scores,
+    { edition, classes, abilities: derived.scores },
     derived.pb,
   );
   return (
@@ -176,7 +182,7 @@ const numbers = (max: number, label: (n: number) => string): SheetOption<string>
   Array.from({ length: max }, (_, i) => ({ value: String(i + 1), label: label(i + 1) }));
 const COUNTS = numbers(MAX_DAMAGE_DICE, String);
 const FLAT_BONUSES = numbers(MAX_FLAT_DAMAGE, formatModifier);
-const DICE_OPTIONS: SheetOption<string>[] = DAMAGE_DICE.map((sides) => ({ value: String(sides), label: `d${sides}` }));
+const DICE_OPTIONS: SheetOption<string>[] = [{ value: '1', label: '1' }, ...DAMAGE_DICE.map((sides) => ({ value: String(sides), label: `d${sides}` }))];
 
 /** Listed first: those of nearly every weapon. */
 const WEAPON_TYPES: readonly DamageType[] = ['bludgeoning', 'piercing', 'slashing'];

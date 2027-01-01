@@ -1,7 +1,7 @@
 import { ABILITIES, type Ability } from '../rules/abilities';
 import { RESOURCE_IDS, type SrdResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
-import { setCustomSubclasses } from '../rules/customClasses';
+import { setCustomOptions } from '../rules/customClasses';
 import { bonusFields, isFeatureBonus, type FeatureBonus } from '../rules/featureBonus';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
 import { SKILL_IDS, type SkillId } from '../rules/skills';
@@ -19,6 +19,8 @@ import { transaction, type SqlDatabase, type SqlValue } from './types';
  */
 export const CUSTOM_ORIGIN_KINDS = ['species', 'species_option', 'background', 'subclass'] as const;
 export type CustomOriginKind = (typeof CUSTOM_ORIGIN_KINDS)[number];
+
+export const isSpeciesKind = ({ kind }: { kind: CustomOriginKind }) => kind === 'species' || kind === 'species_option';
 
 export const ORIGIN_EDITIONS = ['2024', '2014'] as const;
 
@@ -46,12 +48,18 @@ export interface CustomFeature {
   bonus?: FeatureBonus;
 }
 
-/** A spell a subclass of the user gives, always prepared, from a level of its class on. */
+/** A spell an option of the user gives, always prepared, from a level of the class (subclass) or of the character (species) on. */
 export interface SubclassSpell {
   /** Slug of the spell. It may have been deleted since: it gives nothing then. */
   slug: string;
   level: number;
 }
+
+/** What a species or an option of the user adds to the scores (2014): 1 or more each. */
+export type ScoreBonuses = Partial<Record<Ability, number>>;
+
+/** The most one option can add to a score; the guided creation has the same bound for a typed one. */
+export const MAX_ABILITY_BONUS = 4;
 
 /** Spellcasting a subclass of the user gives to a class that has none (`spellcastingOf`). */
 export interface SubclassSpellcasting {
@@ -78,10 +86,12 @@ export interface CustomOrigin {
   features: CustomFeature[];
   /** Skills a background gives; empty for the other kinds. */
   skills: SkillId[];
-  /** By level. Empty but for a subclass. */
+  /** By level. Empty for a background. */
   spells: SubclassSpell[];
   /** Null but for a subclass that gives it. */
   spellcasting: SubclassSpellcasting | null;
+  /** Empty but for a species and its options. */
+  abilityBonuses: ScoreBonuses;
   createdAt: string;
   updatedAt: string;
 }
@@ -95,9 +105,12 @@ export interface NewCustomOriginInput {
   description?: Partial<LocalizedPair>;
   features?: readonly CustomFeature[];
   skills?: readonly SkillId[];
-  /** Of a subclass only. Missing: left as they are. */
+  /** Not of a background. Missing: left as they are, as the next two. */
   spells?: readonly SubclassSpell[];
+  /** Of a subclass only. */
   spellcasting?: SubclassSpellcasting | null;
+  /** Of a species or an option only. */
+  abilityBonuses?: ScoreBonuses;
 }
 
 /** `kind`, `classId` and `parentRef` never change (a character using the option would no longer fit). */
@@ -107,9 +120,12 @@ export interface CustomOriginPatch {
   description?: Partial<LocalizedPair>;
   features?: readonly CustomFeature[];
   skills?: readonly SkillId[];
-  /** Of a subclass only. Missing: left as they are. */
+  /** Not of a background. Missing: left as they are, as the next two. */
   spells?: readonly SubclassSpell[];
+  /** Of a subclass only. */
   spellcasting?: SubclassSpellcasting | null;
+  /** Of a species or an option only. */
+  abilityBonuses?: ScoreBonuses;
 }
 
 export interface CustomOriginFilter {
@@ -141,6 +157,8 @@ interface CustomOriginRow {
   /** Missing before schema 15. */
   spells?: string;
   spellcasting?: string;
+  /** Missing before schema 18. */
+  ability_bonuses?: string;
   created_at: string;
   updated_at: string;
 }
@@ -208,6 +226,15 @@ export const parseSubclassSpells = (json: string | undefined): SubclassSpell[] |
 /** The stored spellcasting of a subclass or null, undefined when the text is neither. */
 export const parseSubclassSpellcasting = (json: string | undefined) =>
   parseNullable<SubclassSpellcasting>(json, (c) => ABILITIES.includes(c.ability) && typeof c.list === 'string' && isClassId(c.list));
+
+/** The stored increases of a species, null when the text is not that. */
+export function parseAbilityBonuses(json: string | undefined): ScoreBonuses | null {
+  const value = parseNullable<ScoreBonuses>(
+    json ?? '{}',
+    (v) => !Array.isArray(v) && Object.entries(v).every(([a, n]) => (ABILITIES as readonly string[]).includes(a) && Number.isInteger(n) && n >= 1 && n <= MAX_ABILITY_BONUS),
+  );
+  return value ?? null;
+}
 
 /** Checked, trimmed and by level, as stored. */
 export function featuresJson(features: readonly CustomFeature[]): string {
@@ -282,6 +309,7 @@ function mapRow(row: CustomOriginRow): CustomOrigin {
     skills: parseSkills(row.skills) ?? [],
     spells: parseSubclassSpells(row.spells) ?? [],
     spellcasting: parseSubclassSpellcasting(row.spellcasting) ?? null,
+    abilityBonuses: parseAbilityBonuses(row.ability_bonuses) ?? {},
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -334,9 +362,9 @@ export async function listCustomOrigins(db: SqlDatabase, filter: CustomOriginFil
   return rows.map(mapRow);
 }
 
-/** Reads the subclasses again for the rules (`src/rules/customClasses.ts`). Every write here does it. */
-export async function loadCustomSubclasses(db: SqlDatabase): Promise<void> {
-  setCustomSubclasses(await listCustomOrigins(db, { kind: 'subclass' }));
+/** Reads the options again for the rules (`src/rules/customClasses.ts`). Every write here does it. */
+export async function loadCustomOptions(db: SqlDatabase): Promise<void> {
+  setCustomOptions(await listCustomOrigins(db));
 }
 
 /**
@@ -401,7 +429,7 @@ export async function createCustomOrigin(db: SqlDatabase, input: NewCustomOrigin
     id = run.lastInsertRowId;
     await writeDetails(db, id, input.kind, input);
   });
-  await loadCustomSubclasses(db);
+  await loadCustomOptions(db);
   const created = await getCustomOrigin(db, id);
   if (!created) throw notFound('Custom origin', id);
   return created;
@@ -414,7 +442,14 @@ async function writeDetails(db: SqlDatabase, id: number, kind: CustomOriginKind,
   if (features) await db.runAsync('UPDATE custom_origins SET features = ? WHERE id = ?', [featuresJson(features), id]);
   if (skills) await db.runAsync('UPDATE custom_origins SET skills = ? WHERE id = ?', [skillsJson(kind, skills), id]);
   const magic = Object.entries(subclassColumns(patch));
-  if (kind !== 'subclass' && magic.length > 0) throw invalid('Only a subclass gives spells');
+  if (kind === 'background' && patch.spells?.length) throw invalid('A background gives no spells');
+  if (kind !== 'subclass' && patch.spellcasting) throw invalid('Only a subclass gives spellcasting');
+  if (patch.abilityBonuses) {
+    const json = JSON.stringify(patch.abilityBonuses);
+    if (!parseAbilityBonuses(json)) throw invalid('Invalid ability increases');
+    if (json !== '{}' && !isSpeciesKind({ kind })) throw invalid('Only a species gives ability increases');
+    magic.push(['ability_bonuses', json]);
+  }
   for (const [column, value] of magic) await db.runAsync(`UPDATE custom_origins SET ${column} = ? WHERE id = ?`, [value, id]);
 }
 
@@ -447,7 +482,7 @@ export async function updateCustomOrigin(db: SqlDatabase, id: number, patch: Cus
     );
     await writeDetails(db, id, row.kind, patch);
   });
-  await loadCustomSubclasses(db);
+  await loadCustomOptions(db);
   const updated = await getCustomOrigin(db, id);
   if (!updated) throw notFound('Custom origin', id);
   return updated;
@@ -535,7 +570,7 @@ export async function deleteCustomOrigin(
     await db.runAsync('DELETE FROM custom_origins WHERE id = ?', [id]);
     deleted = origin;
   });
-  await loadCustomSubclasses(db);
+  await loadCustomOptions(db);
   if (!deleted) throw notFound('Custom origin', id);
   return deleted;
 }

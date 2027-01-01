@@ -12,7 +12,6 @@ export const styles = StyleSheet.create({
   sectionBody: { gap: spacing.md, paddingBottom: spacing.xl },
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   field: { gap: spacing.xs },
-  chipLine: { flexDirection: 'row' },
   switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: spacing.md },
   switchInline: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   itemCard: {

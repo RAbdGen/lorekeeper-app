@@ -24,7 +24,8 @@ export const MAX_FLAT_DAMAGE = 10;
 
 export interface DamageDice {
   count: number;
-  sides: (typeof DAMAGE_DICE)[number];
+  /** 1: no die, a damage that is always the same (Unarmed Strike, Blowgun). */
+  sides: (typeof DAMAGE_DICE)[number] | 1;
   type: DamageType | null;
 }
 
@@ -61,8 +62,9 @@ export function attackNumbers(build: AttackBuild, scores: AbilityScores, profici
   const modifier = build.ability === null ? 0 : abilityModifier(scores[build.ability]);
   const { dice, damageBonus } = build;
   const term = ({ count, sides }: DamageDice) => ({ count, sides, sign: 1 as const });
+  const fixed = dice.sides === 1 ? dice.count : 0;
   const base: DamagePart = {
-    formula: { terms: [term(dice)], constant: modifier + (damageBonus?.kind === 'flat' ? damageBonus.value : 0) },
+    formula: { terms: fixed ? [] : [term(dice)], constant: fixed + modifier + (damageBonus?.kind === 'flat' ? damageBonus.value : 0) },
     type: dice.type,
   };
   const damage = [base];
@@ -78,7 +80,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const among = (list: readonly unknown[], v: unknown) => list.includes(v);
 
 const isDamageDice = (v: unknown): boolean =>
-  isObject(v) && isInt(v.count, 1, MAX_DAMAGE_DICE) && among(DAMAGE_DICE, v.sides) && (v.type === null || among(DAMAGE_TYPES, v.type));
+  isObject(v) && isInt(v.count, 1, MAX_DAMAGE_DICE) && (v.sides === 1 || among(DAMAGE_DICE, v.sides)) && (v.type === null || among(DAMAGE_TYPES, v.type));
 
 export function isAttackBuild(v: unknown): v is AttackBuild {
   if (!isObject(v)) return false;

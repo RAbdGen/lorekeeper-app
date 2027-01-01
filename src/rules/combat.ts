@@ -1,7 +1,6 @@
 import { abilityModifier, type Ability, type AbilityScores } from './abilities';
 import { isSrdClassId, type ClassId } from './classes';
 import { getCustomClasses } from './customClasses';
-import { withOverride, type ComputedValue } from './skills';
 import type { RulesEdition } from './spellcasting';
 
 /**
@@ -17,6 +16,8 @@ export function initiativeBonus(scores: AbilityScores, adjustment: number): numb
 export interface UnarmoredDefense {
   base: number;
   abilities: readonly Ability[];
+  /** Lost with a Shield (Monk). */
+  noShield?: true;
 }
 
 const NO_ARMOR: UnarmoredDefense = { base: 10, abilities: ['dexterity'] };
@@ -31,7 +32,7 @@ export function unarmoredDefenses(
       const own = getCustomClasses().get(classId)?.unarmoredDefense;
       return own ? [own] : [];
     }
-    if (classId === 'monk') return [{ base: 10, abilities: ['dexterity', 'wisdom'] }];
+    if (classId === 'monk') return [{ base: 10, abilities: ['dexterity', 'wisdom'], noShield: true }];
     if (classId === 'barbarian') return [{ base: 10, abilities: ['dexterity', 'constitution'] }];
     if (classId !== 'sorcerer') return [];
     if (edition === '2014') return subclassRef === 'srd:2014:draconic-bloodline' ? [{ base: 13, abilities: ['dexterity'] }] : [];
@@ -39,13 +40,10 @@ export function unarmoredDefenses(
   });
 }
 
-/**
- * Armor Class without armor or shield: 10 + Dexterity modifier (SRD 5.2.1, PDF p. 22), or the best of `defenses`.
- * Armor is not modeled yet: a character who wears some sets the override.
- */
-export function armorClass(scores: AbilityScores, override?: number | null, defenses: readonly UnarmoredDefense[] = []): ComputedValue {
-  const totals = [NO_ARMOR, ...defenses].map((d) => d.abilities.reduce((sum, a) => sum + abilityModifier(scores[a]), d.base));
-  return withOverride(Math.max(...totals), override);
+/** Armor Class without armor: 10 + Dexterity modifier (SRD 5.2.1, PDF p. 22), or the best of `defenses`. The Shield itself is not counted. */
+export function bestUnarmored(scores: AbilityScores, defenses: readonly UnarmoredDefense[], shield: boolean): number {
+  const allowed = [NO_ARMOR, ...defenses.filter((d) => !(shield && d.noShield))];
+  return Math.max(...allowed.map((d) => d.abilities.reduce((sum, a) => sum + abilityModifier(scores[a]), d.base)));
 }
 
 /**

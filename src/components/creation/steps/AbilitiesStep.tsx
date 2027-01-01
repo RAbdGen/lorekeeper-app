@@ -14,6 +14,7 @@ import {
   STANDARD_ARRAY,
   abilityModifier,
   assignStandard,
+  formatModifier,
   pointBuyMove,
   pointBuySpent,
   pointCost,
@@ -22,10 +23,10 @@ import {
   type Scores,
 } from '@/rules';
 import { spacing } from '@/theme';
-import { Heading, Intro, ScoreStepper } from './parts';
+import { Heading, Intro, ScoreStepper, Total } from './parts';
 import type { StepProps } from './types';
 
-const modifier = (score: number | null) => (score === null ? null : `${abilityModifier(score) >= 0 ? '+' : '−'}${Math.abs(abilityModifier(score))}`);
+const modifier = (score: number) => formatModifier(abilityModifier(score));
 
 /** The method, then the scores. Each method starts its scores again (see `chooseAbilityMethod`). */
 export function AbilitiesStep({ ctx, update }: StepProps) {
@@ -35,8 +36,8 @@ export function AbilitiesStep({ ctx, update }: StepProps) {
   const name = (a: Ability) => t(`ability.${a}.name`);
   const spent = pointBuySpent(scores);
   const bonus = abilityBonuses(ctx);
-  /** The modifier of the total, bonus included: the one the sheet will have. */
-  const totalModifier = (a: Ability, base: number | null) => modifier(base === null ? null : base + bonus[a]);
+  /** Bonus included: the score and the modifier the sheet will have. */
+  const totalOf = (a: Ability, base: number) => ({ score: base + bonus[a], modifier: modifier(base + bonus[a]) });
   /** The equation and its spoken form, for an ability with a bonus. */
   const withBonus = (a: Ability, base: number | null) => {
     const text = bonusEquation(base, bonus[a]);
@@ -64,11 +65,19 @@ export function AbilitiesStep({ ctx, update }: StepProps) {
       {method === 'standard'
         ? ABILITIES.map((ability) => (
             <View key={ability} style={styles.list}>
-              <Text variant="bodyStrong" accessibilityLabel={withBonus(ability, scores[ability])?.spoken}>
-                {name(ability)}
-                {scores[ability] !== null ? `  ${totalModifier(ability, scores[ability])}` : ''}
-                {withBonus(ability, scores[ability]) ? `  ·  ${withBonus(ability, scores[ability])!.text}` : ''}
-              </Text>
+              <View style={styles.head}>
+                <View style={styles.flex}>
+                  <Text variant="bodyStrong" accessibilityLabel={withBonus(ability, scores[ability])?.spoken}>
+                    {name(ability)}
+                  </Text>
+                  {withBonus(ability, scores[ability]) ? (
+                    <Text variant="caption" color="textMuted">
+                      {withBonus(ability, scores[ability])!.text}
+                    </Text>
+                  ) : null}
+                </View>
+                {scores[ability] !== null ? <Total {...totalOf(ability, scores[ability]!)} /> : null}
+              </View>
               <View style={styles.chips}>
                 {STANDARD_ARRAY.map((value) => (
                   <Chip
@@ -96,7 +105,8 @@ export function AbilitiesStep({ ctx, update }: StepProps) {
                 key={ability}
                 label={name(ability)}
                 value={score}
-                note={`${totalModifier(ability, score)} · ${t('creation.guide.abilities.cost', { cost: pointCost(score) ?? 0 })}${withBonus(ability, score) ? ` · ${withBonus(ability, score)!.text}` : ''}`}
+                note={[t('creation.guide.abilities.cost', { cost: pointCost(score) ?? 0 }), withBonus(ability, score)?.text].filter(Boolean).join('\n')}
+                total={totalOf(ability, score)}
                 valueLabel={withBonus(ability, score)?.spoken}
                 increase={{ label: t('creation.guide.abilities.increase', { name: name(ability) }), enabled: pointBuyMove(scores, ability, 1) !== null }}
                 decrease={{ label: t('creation.guide.abilities.decrease', { name: name(ability) }), enabled: pointBuyMove(scores, ability, -1) !== null }}
@@ -119,7 +129,8 @@ export function AbilitiesStep({ ctx, update }: StepProps) {
                 key={ability}
                 label={name(ability)}
                 value={score}
-                note={`${totalModifier(ability, score)}${withBonus(ability, score) ? ` · ${withBonus(ability, score)!.text}` : ''}`}
+                note={withBonus(ability, score)?.text}
+                total={totalOf(ability, score)}
                 valueLabel={withBonus(ability, score)?.spoken}
                 increase={{ label: t('creation.guide.abilities.increase', { name: name(ability) }), enabled: move(1) }}
                 decrease={{ label: t('creation.guide.abilities.decrease', { name: name(ability) }), enabled: move(-1) }}
@@ -134,5 +145,7 @@ export function AbilitiesStep({ ctx, update }: StepProps) {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
+  flex: { flex: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

@@ -8,7 +8,7 @@ import type { AttackBuild, DamageDice } from '../../rules/attacks';
 import { bonusFormula, type FeatureBonus } from '../../rules/featureBonus';
 import type { RulesEdition } from '../../rules/spellcasting';
 import { textBonuses } from '../../rules/textBonus';
-import { weaponsOf } from '../../rules/weapons';
+import { weaponsOf, withMartialArts } from '../../rules/weapons';
 import type { OriginLookup } from '../origins/catalog';
 import { normalizeText } from '../spells/normalize';
 import { autoFeatures } from './autoFeatures';
@@ -18,8 +18,11 @@ type Sheet = Pick<Character, 'edition' | 'level' | 'abilities' | 'classes' | 'sp
 const SLUG_2014 = /^srd51-/;
 
 /** The attack of a sheet, as the bonuses see it. */
-export function attackTarget({ build, damage }: { build: AttackBuild | null; damage: string }, edition: RulesEdition): BonusTarget {
-  if (build) return { weapon: weaponsOf(edition).find((w) => w.id === build.weapon) ?? null, ability: build.ability, dice: build.dice };
+export function attackTarget({ build, damage }: { build: AttackBuild | null; damage: string }, sheet: Parameters<typeof withMartialArts>[1]): BonusTarget {
+  if (build) {
+    const { weapon, ability, dice } = withMartialArts(build, sheet);
+    return { weapon: weaponsOf(sheet.edition).find((w) => w.id === weapon) ?? null, ability, dice };
+  }
   const [term] = findDice(damage)[0]?.terms ?? [];
   return { weapon: null, ability: undefined, dice: term ? { count: term.count, sides: term.sides as DamageDice['sides'] } : null };
 }

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CustomFeatureFields, OriginMissing, intParam } from '@/components/origins';
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { BottomSheet, Button, Icon, PressableScale, Segmented, Text, TextField } from '@/components/ui';
 import {
   CASTER_PROGRESSIONS,
@@ -26,7 +26,7 @@ import { useBottomInset } from '@/hooks/useBottomInset';
 import { useCustomClasses } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useScreenExit } from '@/hooks/useScreenExit';
-import { sortByLabel, useLocale, useT } from '@/i18n';
+import { bulletList, sortByLabel, useLocale, useT } from '@/i18n';
 import { ABILITIES, HIT_DICE, MAX_CHARACTER_LEVEL, MAX_SPELL_LEVEL, SKILL_IDS, customClassId, defaultSlotTable, type CasterProgression, type SlotTable, type UnarmoredDefense } from '@/rules';
 import type { CustomResource } from '@/rules/classResources';
 import { colors, hitTarget, screenGutter, spacing } from '@/theme';
@@ -182,7 +182,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
             />
           </Field>
           <Field label={t('wiki.class.primaryAbility')}>
-            <View style={styles.chips}>
+            <ChipList>
               {ABILITIES.map((a) => (
                 <Chip
                   key={a}
@@ -191,10 +191,10 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
                   onPress={() => set({ primaryAbilities: toggled(draft.primaryAbilities, a) })}
                 />
               ))}
-            </View>
+            </ChipList>
           </Field>
           <Field label={t('wiki.class.savingThrows')} hint={t('customClass.savesHint')}>
-            <View style={styles.chips}>
+            <ChipList>
               {ABILITIES.map((a) => (
                 <Chip
                   key={a}
@@ -204,7 +204,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
                   onPress={() => set({ savingThrows: toggled(draft.savingThrows, a).slice(-MAX_CLASS_SAVES) })}
                 />
               ))}
-            </View>
+            </ChipList>
           </Field>
 
           <NumberRow
@@ -215,7 +215,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
             onChange={(count) => set({ skills: { ...draft.skills, count } })}
           />
           <Field label={t('wiki.class.skills')} hint={t('customClass.skillsHint')}>
-            <View style={styles.chips}>
+            <ChipList>
               {sortByLabel(SKILL_IDS, (s) => t(`skill.${s}`), locale).map((skill) => (
                 <Chip
                   key={skill}
@@ -224,7 +224,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
                   onPress={() => set({ skills: { ...draft.skills, from: toggled(draft.skills.from, skill) } })}
                 />
               ))}
-            </View>
+            </ChipList>
           </Field>
           <TextField label={t('wiki.class.weapons')} value={draft.weapons} onChangeText={(weapons) => set({ weapons })} maxLength={300} />
           <TextField label={t('wiki.class.armor')} value={draft.armor} onChangeText={(armor) => set({ armor })} maxLength={300} />
@@ -254,7 +254,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
                 onChange={(base) => set({ unarmoredDefense: { ...defense, base } })}
               />
               <Field label={t('customClass.unarmoredAbilities')}>
-                <View style={styles.chips}>
+                <ChipList>
                   {ABILITIES.map((a) => (
                     <Chip
                       key={a}
@@ -263,7 +263,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
                       onPress={() => set({ unarmoredDefense: { ...defense, abilities: toggled(defense.abilities, a) } })}
                     />
                   ))}
-                </View>
+                </ChipList>
               </Field>
             </>
           ) : null}
@@ -344,7 +344,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
               label={t('customClass.spellAbility')}
               error={errors.ability && ability === null ? t('customClass.spellAbilityRequired') : null}
             >
-              <View style={styles.chips}>
+              <ChipList>
                 {ABILITIES.map((a) => (
                   <Chip
                     key={a}
@@ -353,7 +353,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
                     onPress={() => set({ spellcasting: { progression, ability: a, slots } })}
                   />
                 ))}
-              </View>
+              </ChipList>
             </Field>
           ) : null}
 
@@ -524,9 +524,9 @@ function DeleteBody({ cls, onClose, onDeleted }: { cls: CustomClass; onClose: ()
 
   const lines = usage
     ? [
-        usage.characters.length > 0 ? t('customClass.usedByCharacters', { list: usage.characters.join(', ') }) : null,
-        usage.spells.length > 0 ? t('customClass.usedBySpells', { list: usage.spells.join(', ') }) : null,
-        usage.subclasses.length > 0 ? t('customClass.usedBySubclasses', { list: usage.subclasses.join(', ') }) : null,
+        usage.characters.length > 0 ? t('customClass.usedByCharacters', { list: bulletList(usage.characters) }) : null,
+        usage.spells.length > 0 ? t('customClass.usedBySpells', { list: bulletList(usage.spells) }) : null,
+        usage.subclasses.length > 0 ? t('customClass.usedBySubclasses', { list: bulletList(usage.subclasses) }) : null,
       ].filter((line) => line !== null)
     : [];
   return (
@@ -628,8 +628,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: screenGutter, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.lg },
   flex: { flex: 1 },
   field: { gap: spacing.sm },
-  // The row gap leaves room for the hit slop of the chips.
-  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.md },
   slots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
   slotRow: { width: '48%' },
   numberRow: { flexDirection: 'row', alignItems: 'center' },

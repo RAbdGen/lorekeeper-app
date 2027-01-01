@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
-import { Chip, LevelHeader, SearchField, SpellRow } from '@/components/spells';
+import { Chip, ChipList, LevelHeader, SearchField, SpellRow } from '@/components/spells';
 import { BottomSheet, Button, Segmented, Text } from '@/components/ui';
 import type { SubclassSpell, SubclassSpellcasting } from '@/db';
 import { EMPTY_FILTERS, buildSpellList, editionBadgeMode, filterByEdition, type GrimoireEdition, type SpellEntry } from '@/features/spells';
@@ -19,7 +19,8 @@ interface Magic {
 }
 
 interface SubclassMagicFieldsProps extends Magic {
-  classId: ClassId;
+  /** Null for a species: no spellcasting, and the levels are those of the character. */
+  classId: ClassId | null;
   /** Rules of the subclass: the spells offered. */
   edition: GrimoireEdition;
   onChange: (patch: Partial<Magic>) => void;
@@ -29,7 +30,7 @@ const NEW_SPELLCASTING: SubclassSpellcasting = { ability: 'intelligence', list: 
 /** Where most subclasses start; a class of the user says its own level. */
 const SUBCLASS_LEVEL = 3;
 
-/** What a subclass gives to cast: spellcasting, when its class has none, and spells always prepared, by class level. */
+/** What a subclass or a species gives to cast: spellcasting, when the class has none, and spells always prepared, by level. */
 export function SubclassMagicFields({ classId, edition, spells, spellcasting, onChange }: SubclassMagicFieldsProps) {
   const { t } = useT();
   const { locale } = useLocale();
@@ -39,10 +40,10 @@ export function SubclassMagicFields({ classId, edition, spells, spellcasting, on
   const [picking, setPicking] = useState(false);
   const bySlug = useMemo(() => new Map(entries.map((e) => [e.slug, e])), [entries]);
   const lists = classIds.filter((id) => spellcastingOf(id).progression !== 'none' || id === spellcasting?.list);
-  const firstLevel = (isSrdClassId(classId) ? undefined : getCustomClasses().get(classId)?.subclassLevel) ?? SUBCLASS_LEVEL;
+  const firstLevel = classId === null ? 1 : ((isSrdClassId(classId) ? undefined : getCustomClasses().get(classId)?.subclassLevel) ?? SUBCLASS_LEVEL);
   return (
     <>
-      {spellcastingOf(classId).progression === 'none' ? (
+      {classId !== null && spellcastingOf(classId).progression === 'none' ? (
         <View style={styles.section}>
           <Text variant="headline" color="accent" accessibilityRole="header">
             {t('origins.magic.casting')}
@@ -64,7 +65,7 @@ export function SubclassMagicFields({ classId, edition, spells, spellcasting, on
               <Text variant="label" color="textMuted">
                 {t('customClass.spellAbility')}
               </Text>
-              <View style={styles.chips}>
+              <ChipList>
                 {ABILITIES.map((ability) => (
                   <Chip
                     key={ability}
@@ -73,11 +74,11 @@ export function SubclassMagicFields({ classId, edition, spells, spellcasting, on
                     onPress={() => onChange({ spellcasting: { ...spellcasting, ability } })}
                   />
                 ))}
-              </View>
+              </ChipList>
               <Text variant="label" color="textMuted">
                 {t('origins.magic.list')}
               </Text>
-              <View style={styles.chips}>
+              <ChipList>
                 {lists.map((list) => (
                   <Chip
                     key={list}
@@ -86,7 +87,7 @@ export function SubclassMagicFields({ classId, edition, spells, spellcasting, on
                     onPress={() => onChange({ spellcasting: { ...spellcasting, list } })}
                   />
                 ))}
-              </View>
+              </ChipList>
             </>
           ) : null}
         </View>
@@ -94,10 +95,10 @@ export function SubclassMagicFields({ classId, edition, spells, spellcasting, on
 
       <View style={styles.section}>
         <Text variant="headline" color="accent" accessibilityRole="header">
-          {t('origins.magic.spells')}
+          {t(classId === null ? 'origins.magic.speciesSpells' : 'origins.magic.spells')}
         </Text>
         <Text variant="caption" color="textFaint">
-          {t('origins.magic.spellsHint')}
+          {t(classId === null ? 'origins.magic.speciesSpellsHint' : 'origins.magic.spellsHint')}
         </Text>
         {spells.map((s) => {
           // Deleted since: it gives nothing.
@@ -108,7 +109,7 @@ export function SubclassMagicFields({ classId, edition, spells, spellcasting, on
               <View style={styles.flex}>
                 <Text variant="body">{name}</Text>
                 <Text variant="caption" color="textMuted" accessibilityLiveRegion="polite">
-                  {t('origins.detail.classLevel', { class: classLabel(classId), level: s.level })}
+                  {classId === null ? t('origins.detail.levelHeader', { level: s.level }) : t('origins.detail.classLevel', { class: classLabel(classId), level: s.level })}
                 </Text>
               </View>
               <LevelSteps
@@ -189,8 +190,6 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md, marginTop: spacing.md },
   flex: { flex: 1 },
   start: { flexDirection: 'row' },
-  // The row gap leaves room for the hit slop of the chips.
-  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.md },
   spell: {
     flexDirection: 'row',
     alignItems: 'center',

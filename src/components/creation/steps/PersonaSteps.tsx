@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
+import { AlignmentGrid } from '@/components/characters';
 import { OptionChoice } from '@/components/origins';
 import { Text, TextField } from '@/components/ui';
-import { ALIGNMENTS } from '@/db';
 import type { TextChoice } from '@/features/creation';
 import { useT } from '@/i18n';
 import { spacing } from '@/theme';
@@ -13,7 +13,7 @@ function AlignmentChoices({ ctx, update }: Pick<StepProps, 'ctx' | 'update'>) {
   const { t } = useT();
   const { alignment } = ctx.choices;
   return (
-    <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t('creation.step.alignment')}>
+    <View style={styles.list}>
       <OptionChoice
         title={t('creation.alignment.none')}
         selected={alignment === null}
@@ -23,14 +23,7 @@ function AlignmentChoices({ ctx, update }: Pick<StepProps, 'ctx' | 'update'>) {
           {t('creation.alignment.noneHint')}
         </Text>
       </OptionChoice>
-      {ALIGNMENTS.map((value) => (
-        <OptionChoice
-          key={value}
-          title={t(`alignment.${value}`)}
-          selected={alignment === value}
-          onPress={() => update((c) => (c.alignment === value ? c : { ...c, alignment: value }))}
-        />
-      ))}
+      <AlignmentGrid value={alignment} onChange={(value) => update((c) => (c.alignment === value ? c : { ...c, alignment: value }))} />
     </View>
   );
 }
