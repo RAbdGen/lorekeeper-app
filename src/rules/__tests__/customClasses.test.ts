@@ -72,7 +72,7 @@ it('gives its Hit Point Die', () => {
 
 it('takes an unknown class as a d8 without spellcasting, with a name of its own', () => {
   const t = ((key: string) => key) as never;
-  expect([hitDie('custom-99'), spellcastingOf('custom-99').progression, castingClasses(['custom-99', 'custom-3'])]).toEqual([8, 'none', ['custom-3']]);
+  expect([hitDie('custom-99'), spellcastingOf('custom-99').progression, castingClasses([{ classId: 'custom-99' }, { classId: 'custom-3' }])]).toEqual([8, 'none', [{ classId: 'custom-3', list: 'custom-3' }]]);
   expect(maxSpellSlots([{ classId: 'custom-99', level: 5 }], '2014').slots[0]).toBe(0);
   expect(className('custom-99', getCustomClasses(), t, 'fr')).toBe('customClass.unknown');
   expect(className('custom-2', getCustomClasses(), t, 'en')).toBe('Classe test');

@@ -16,6 +16,7 @@ import {
   type ResourceState,
   type SpellSlotState,
 } from '@/db';
+import { withSubclassSpells } from '@/features/characters';
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'missing' } | { status: 'ready'; data: T };
 
@@ -59,7 +60,10 @@ export function useCharacterList() {
 
 export interface CharacterSheetData {
   character: Character;
+  /** The spells the character has, one per row of its sheet. */
   spells: CharacterSpell[];
+  /** Those, and the ones its subclasses give: what the sheet and the play mode show. */
+  sheetSpells: CharacterSpell[];
   slots: SpellSlotState;
   resources: ResourceState[];
   /** Uses spent of the features of the user's own options, by feature key. */
@@ -78,7 +82,8 @@ export function useCharacterSheet(characterId: number, locale: Locale) {
       getClassResources(db, characterId),
       getFeatureUses(db, characterId),
     ]);
-    return { character, spells, slots, resources, featureUses };
+    const sheetSpells = await withSubclassSpells(db, character, spells, locale);
+    return { character, spells, sheetSpells, slots, resources, featureUses };
   }, [db, characterId, locale]);
   return useFocusedLoad<CharacterSheetData>(load);
 }

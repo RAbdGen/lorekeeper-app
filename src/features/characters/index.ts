@@ -6,3 +6,4 @@ export * from './sheet';
 export * from './skillGroups';
 export * from './spellPicker';
 export * from './weaponAttack';
+export * from './subclassSpells';

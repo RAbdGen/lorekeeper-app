@@ -47,7 +47,7 @@ describe('the SRD 5.1 spells in the app lists (real data through the repository)
   });
 
   it('filters the 2014 spells by class like the 2024 ones', () => {
-    const wizard2014 = filterByClasses(filterByRuleset(entries, '2014'), castingClasses(['wizard']));
+    const wizard2014 = filterByClasses(filterByRuleset(entries, '2014'), castingClasses([{ classId: 'wizard' }]).map((c) => c.list));
     expect(wizard2014.length).toBeGreaterThan(100);
     expect(wizard2014.every((e) => e.classes.includes('wizard') && e.edition === '2014')).toBe(true);
     // Not a class of the SRD 5.1 lists: the 2014 SRD has no spell for a barbarian, fighter, monk or rogue.

@@ -202,6 +202,21 @@ export interface OriginCatalogText {
       emptyBody: string;
       noResultBody: string;
     };
+    /** What one of the user's subclasses gives to cast. */
+    magic: {
+      casting: string;
+      castingNone: string;
+      castingThird: string;
+      castingHint: string;
+      castingThirdHint: string;
+      list: string;
+      slotsFrom: string;
+      spells: string;
+      spellsHint: string;
+      addSpell: string;
+      /** `{{name}}`. */
+      removeSpell: string;
+    };
     customForm: {
       newTitle: string;
       editTitle: string;
@@ -405,6 +420,21 @@ export const enOrigins: OriginCatalogText = {
       emptyTitle: 'No option yet',
       emptyBody: 'Create what the SRD does not include: a species, a background, a class, a subclass. You can then choose it for any character.',
       noResultBody: 'Try another name.',
+    },
+    magic: {
+      casting: 'Spellcasting',
+      castingNone: 'None',
+      castingThird: 'One third',
+      castingHint: 'Choose "One third" for a subclass that casts spells although its class does not.',
+      castingThirdHint:
+        'Spell slots from class level 3, fewer than those of a Wizard. The character then picks its spells on its sheet, from the list chosen here.',
+      list: 'Spell list',
+      slotsFrom: 'From class level 3',
+      spells: 'Spells always prepared',
+      spellsHint:
+        'The subclass gives each one at a class level, like the spells of a domain or an oath. They appear on their own on the sheet and in play mode, and do not count among the prepared spells.',
+      addSpell: 'Add a spell',
+      removeSpell: 'Remove {{name}}',
     },
     customForm: {
       newTitle: 'New option',
@@ -613,6 +643,21 @@ export const frOrigins: OriginCatalogText = {
       emptyBody:
         'Créez ce que le SRD ne contient pas : une espèce, un historique, une classe, une sous-classe. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
       noResultBody: 'Essayez un autre nom.',
+    },
+    magic: {
+      casting: 'Incantation',
+      castingNone: 'Aucune',
+      castingThird: 'Un tiers',
+      castingHint: 'Choisissez « Un tiers » pour une sous-classe qui lance des sorts alors que sa classe n’en lance pas.',
+      castingThirdHint:
+        'Des emplacements de sort à partir du niveau 3 de la classe, moins nombreux que ceux d’un magicien. Le personnage choisit ensuite ses sorts sur sa fiche, dans la liste indiquée ici.',
+      list: 'Liste de sorts',
+      slotsFrom: 'À partir du niveau 3 de la classe',
+      spells: 'Sorts toujours préparés',
+      spellsHint:
+        'La sous-classe donne chacun à un niveau de la classe, comme les sorts d’un domaine ou d’un serment. Ils apparaissent d’eux-mêmes sur la fiche et dans le mode Jeu, et ne comptent pas parmi les sorts préparés.',
+      addSpell: 'Ajouter un sort',
+      removeSpell: 'Retirer {{name}}',
     },
     customForm: {
       newTitle: 'Nouvelle option',

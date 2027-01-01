@@ -57,7 +57,7 @@ export function derive(draft: CharacterDraft): Derived {
   }
   const level = Math.min(MAX_CHARACTER_LEVEL, Math.max(1, totalDraftLevel(draft)));
   const casters = draft.classes.flatMap((c) =>
-    c.classId && spellcastingOf(c.classId).progression !== 'none' ? [c.classId] : [],
+    c.classId && spellcastingOf(c.classId, c.subclassRef).progression !== 'none' ? [c.classId] : [],
   );
   return { scores, pb: proficiencyBonus(level), casters };
 }

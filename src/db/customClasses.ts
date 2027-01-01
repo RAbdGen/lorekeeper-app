@@ -6,7 +6,17 @@ import { setCustomClasses } from '../rules/customClasses';
 import { HIT_DICE, type HitDie } from '../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
 import { SKILL_IDS, type SkillId } from '../rules/skills';
-import { featuresJson, parseCustomFeatures, parseList, parseSkills, type CustomFeature, type LocalizedPair } from './customOrigins';
+import {
+  customOriginName,
+  featuresJson,
+  listCustomOrigins,
+  parseCustomFeatures,
+  parseList,
+  parseNullable,
+  parseSkills,
+  type CustomFeature,
+  type LocalizedPair,
+} from './customOrigins';
 import { DataError, invalid, notFound } from './errors';
 import type { Locale } from './spells';
 import { transaction, type SqlDatabase, type SqlValue } from './types';
@@ -89,16 +99,6 @@ export const parseAbilities = (json: string): Ability[] | null =>
   parseList(json, (v): v is Ability => (ABILITIES as readonly unknown[]).includes(v), (a) => a);
 
 const isWithin = (value: unknown, min: number, max: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
-
-/** The JSON of a value that `isValid` accepts, or of null; undefined when the text is neither. */
-function parseNullable<T>(json: string | undefined, isValid: (value: T) => boolean): T | null | undefined {
-  try {
-    const value = JSON.parse(json ?? 'null') as T | null;
-    return value === null || (typeof value === 'object' && isValid(value)) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export const MAX_DEFENSE_BASE = 20;
 
@@ -263,7 +263,6 @@ export async function countCustomClassCharacters(db: SqlDatabase): Promise<Map<n
 export async function getCustomClassUsage(db: SqlDatabase, id: number, locale: Locale): Promise<CustomClassUsage> {
   const names = async (sql: string, params: SqlValue[]) => (await db.getAllAsync<{ name: string }>(sql, params)).map((r) => r.name);
   const classId = customClassId(id);
-  const [own, other] = locale === 'fr' ? ['name_fr', 'name_en'] : ['name_en', 'name_fr'];
   return {
     characters: await names(
       'SELECT c.name AS name FROM characters c JOIN character_classes k ON k.character_id = c.id WHERE k.class = ? ORDER BY c.id',
@@ -274,15 +273,15 @@ export async function getCustomClassUsage(db: SqlDatabase, id: number, locale: L
        FROM spell_classes c WHERE c.class = ? ORDER BY c.spell_id`,
       [locale, classId],
     ),
-    subclasses: await names(
-      `SELECT COALESCE(NULLIF(trim(${own}), ''), ${other}) AS name FROM custom_origins WHERE class_id = ? ORDER BY id`,
-      [classId],
-    ),
+    // Those of the class, and those of another class that pick from its spells.
+    subclasses: (await listCustomOrigins(db))
+      .filter((o) => o.classId === classId || o.spellcasting?.list === classId)
+      .map((o) => customOriginName(o, locale)),
   };
 }
 
 /**
- * Deletes a class. Refused (`class_in_use`) while a character has it, or a spell or a subclass belongs to it. A spell
+ * Deletes a class. Refused (`class_in_use`) while a character has it, or a spell or a subclass belongs to it, or a subclass picks from its spells. A spell
  * that a character learned through it before giving the class up stays on the sheet, with no source class.
  */
 export async function deleteCustomClass(db: SqlDatabase, id: number): Promise<void> {

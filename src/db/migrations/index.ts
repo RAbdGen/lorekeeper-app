@@ -13,6 +13,8 @@ import { migration011AttackBuilds } from './011_attack_builds';
 import { migration012Metamagic } from './012_metamagic';
 import { migration013ClassDefenseResource } from './013_class_defense_resource';
 import { migration014ClassSpellSlots } from './014_class_spell_slots';
+import { migration015SubclassSpells } from './015_subclass_spells';
+import { migration016WildShape } from './016_wild_shape';
 
 export interface Migration {
   /** Target `user_version`. Must be 1, 2, 3… in list order. */
@@ -40,4 +42,6 @@ export const MIGRATIONS: readonly Migration[] = [
   migration012Metamagic,
   migration013ClassDefenseResource,
   migration014ClassSpellSlots,
+  migration015SubclassSpells,
+  migration016WildShape,
 ];

@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AmountSheet,
+  BeastEntries,
   BloodOverlay,
   CastBurst,
   CastSheet,
@@ -16,7 +17,9 @@ import {
   PowerSheet,
   RecoverSheet,
   RollSheet,
+  ShapeSheet,
   XpSheet,
+  useBeastLine,
   type AmountKind,
   type PoolKind,
   type RollSubject,
@@ -34,6 +37,7 @@ import {
   DataError,
   expendPactSlot,
   expendSpellSlot,
+  leaveWildShape,
   longRest,
   recoverSlots,
   regainClassResource,
@@ -45,6 +49,7 @@ import {
   spendClassResource,
   spentSlots,
   takePlaySnapshot,
+  takeWildShape,
   type CharacterAttack,
   type CharacterSpell,
   type FeatureRecovery,
@@ -53,6 +58,7 @@ import {
   type SlotRecoveryId,
 } from '@/db';
 import { autoFeatures, formatInteger, groupByLevel, limitedFeatures, metamagicOf, resourcePowers, sheetNumbers, type AutoFeature, type ResourcePower } from '@/features/characters';
+import { localized } from '@/features/origins';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
 import { useAttackLine, type AttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
@@ -65,8 +71,12 @@ import {
   DEATH_SAVE_OUTCOMES,
   MAX_RECOVERED_SLOT_LEVEL,
   attackRiders,
+  beastKey,
   deathSaveOutcome,
+  findBeast,
+  findDice,
   formatModifier,
+  shapedSheet,
   smiteDamage,
   vitalStatus,
   type Ability,
@@ -116,7 +126,7 @@ function vibrate(feel: Feel) {
 }
 
 function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () => void; onLeave: () => void }) {
-  const { character, spells, slots, resources, featureUses } = data;
+  const { character: own, sheetSpells, slots, resources, featureUses } = data;
   const { t } = useT();
   const { locale } = useLocale();
   const db = useSQLiteContext();
@@ -131,6 +141,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [recovering, setRecovering] = useState<ResourceState | null>(null);
   const [converting, setConverting] = useState<ResourceState | null>(null);
   const [power, setPower] = useState<ResourcePower | null>(null);
+  const [shaping, setShaping] = useState(false);
   const [xpOpen, setXpOpen] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
   const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
@@ -143,9 +154,13 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   // One action at a time: each snapshot must hold the result of the action before it.
   const queue = useRef<Promise<void>>(Promise.resolve());
 
+  const beast = findBeast(own.wildShape?.beast);
+  // In the form of an animal, everything below reads and rolls its numbers.
+  const character = useMemo(() => (beast ? shapedSheet(own, beast) : own), [own, beast]);
   const numbers = useMemo(() => sheetNumbers(character), [character]);
   const attackLine = useAttackLine();
-  const groups = useMemo(() => groupByLevel(spells), [spells]);
+  const beastLine = useBeastLine();
+  const groups = useMemo(() => groupByLevel(sheetSpells), [sheetSpells]);
   const { lookup } = useOriginLookup();
   const powers = useMemo(() => resourcePowers(character, lookup, locale), [character, lookup, locale]);
   const metamagic = useMemo(() => metamagicOf(character, locale), [character, locale]);
@@ -375,7 +390,12 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       </View>
 
       <View style={styles.hp}>
-        <HpBar current={hpCurrent} max={hpMax} temp={hpTemp} />
+        <HpBar current={own.wildShape?.hp ?? hpCurrent} max={beast && own.wildShape?.hp ? beast.hp.average : hpMax} temp={hpTemp} />
+        {beast && own.wildShape?.hp ? (
+          <Text variant="caption" color="textMuted">
+            {t('play.shape.ownHp', { hp: hpCurrent, max: hpMax })}
+          </Text>
+        ) : null}
         <View style={styles.row}>
           {[-5, -1, 1, 5].map((step) => {
             const amount = Math.abs(step);
@@ -490,7 +510,52 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           </TileRow>
         ))}
 
-        {character.attacks.length > 0 ? (
+        {beast ? (
+          <SheetSection title={t('play.shape.now', { name: localized(beast.name, locale) })}>
+            <Text variant="small" color="textMuted" style={styles.padded}>
+              {`${beastLine(beast)}. ${t('play.shape.noSpells')}`}
+            </Text>
+            {beast.actions.flatMap(({ name, attack }) =>
+              attack ? (
+                <PressableScale
+                  key={name.en}
+                  onPress={() =>
+                    setRolling({
+                      subject: {
+                        title: localized(name, locale),
+                        bonus: attack.bonus,
+                        damage: attack.damage.map((d) => ({
+                          ...(findDice(d.dice)[0] ?? { terms: [], constant: d.average }),
+                          type: t(`damageType.${d.type}`).toLowerCase(),
+                        })),
+                      },
+                    })
+                  }
+                  pressedScale={0.985}
+                  accessibilityRole="button"
+                  accessibilityHint={t('play.roll.hint')}
+                  style={styles.line}
+                >
+                  <View style={styles.flex}>
+                    <Text variant="body">{localized(name, locale)}</Text>
+                    <Text variant="caption" color="textMuted">
+                      {attack.damage.map((d) => `${d.dice} ${t(`damageType.${d.type}`).toLowerCase()}`).join(' + ')}
+                    </Text>
+                  </View>
+                  <Text variant="bodyStrong" color="accent">
+                    {formatModifier(attack.bonus)}
+                  </Text>
+                </PressableScale>
+              ) : (
+                []
+              ),
+            )}
+            <BeastEntries entries={[...beast.actions, ...beast.bonusActions, ...beast.reactions, ...beast.traits]} />
+            <Button label={t('play.shape.leave')} onPress={() => act(t('play.shape.left'), () => leaveWildShape(db, own.id))} block />
+          </SheetSection>
+        ) : null}
+
+        {!beast && character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
             {character.attacks.map((a) => {
               const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
@@ -578,6 +643,9 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                       ) : null}
                     </>
                   ) : null}
+                  {r.id === 'wild_shape' && !beast ? (
+                    <Button label={t('play.shape.open')} onPress={() => setShaping(true)} block />
+                  ) : null}
                   {r.id === 'sorcery_points' ? (
                     <Button label={t('play.convert.open')} compact onPress={() => setConverting(r)} style={styles.convert} />
                   ) : null}
@@ -598,7 +666,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 onPress={() => setCasting(s)}
                 pressedScale={0.985}
                 accessibilityRole="button"
-                accessibilityLabel={[s.spell.name, t(`spellStatus.${s.status}`), s.spell.concentration ? t('spell.concentration') : null]
+                accessibilityLabel={[s.spell.name, t(`spellStatus.${s.status}`), s.subclass, s.spell.concentration ? t('spell.concentration') : null]
                   .filter(Boolean)
                   .join(', ')}
                 accessibilityHint={t('play.tapToCast')}
@@ -608,7 +676,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 <View style={styles.flex}>
                   <Text variant="body">{s.spell.name}</Text>
                   <Text variant="caption" color="textMuted">
-                    {[t(`spellStatus.${s.status}`), s.spell.concentration ? t('spell.concentration') : null, s.spell.ritual ? t('spell.ritual') : null]
+                    {[t(`spellStatus.${s.status}`), s.subclass, s.spell.concentration ? t('spell.concentration') : null, s.spell.ritual ? t('spell.ritual') : null]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
@@ -702,6 +770,18 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           onConvert={(level) => {
             setConverting(null);
             act(t('play.convert.converted', { level }), () => convertSlot(db, character.id, level));
+          }}
+        />
+      ) : null}
+      {shaping ? (
+        <ShapeSheet
+          edition={own.edition}
+          druidLevel={own.classes.find((c) => c.classId === 'druid')?.level ?? 0}
+          available={resources.find((r) => r.id === 'wild_shape')?.available ?? 0}
+          onClose={() => setShaping(false)}
+          onTake={(b) => {
+            setShaping(false);
+            act(t('play.shape.taken', { name: localized(b.name, locale) }), () => takeWildShape(db, own.id, beastKey(b)), () => feel('cast'));
           }}
         />
       ) : null}

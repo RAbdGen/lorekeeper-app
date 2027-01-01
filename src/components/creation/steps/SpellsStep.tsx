@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { SearchField } from '@/components/spells';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
-import { primaryClass, spellCountsFor, stepSpells, toggled, type StepSpell } from '@/features/creation';
+import { primaryClass, spellCountsFor, spellListClass, stepSpells, toggled, type StepSpell } from '@/features/creation';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
 import { colors, hitTarget, radii, schoolColors, spacing } from '@/theme';
@@ -24,6 +24,7 @@ export function SpellsStep({ ctx, update }: StepProps) {
   const { cantrips, spells } = ctx.choices;
   const is2014 = ctx.edition === '2014';
   const counts = spellCountsFor(ctx);
+  const listClass = spellListClass(ctx.choices, chosen.classId);
   const otherEdition = is2014 ? '2024' : '2014';
   const rows = (items: StepSpell[], picked: string[], count: number, set: (next: string[]) => void) =>
     items.map((spell) => (
@@ -38,7 +39,7 @@ export function SpellsStep({ ctx, update }: StepProps) {
   const extraCantrip = ['divine-order', 'primal-order'].some((id) => ctx.choices.classOptions[id]?.some((o) => o === 'thaumaturge' || o === 'magician'));
   return (
     <>
-      <Intro text={t(counts.open ? 'creation.guide.spells.introCustom' : is2014 ? 'creation.guide.spells.intro2014' : 'creation.guide.spells.intro')} />
+      <Intro text={t(listClass !== chosen.classId ? 'creation.guide.spells.introSubclass' : counts.open ? 'creation.guide.spells.introCustom' : is2014 ? 'creation.guide.spells.intro2014' : 'creation.guide.spells.intro')} />
       {counts.open && search.trim() === '' && list.cantrips.length + list.spells.length === 0 ? (
         <Text variant="small" color="textMuted">
           {t('creation.guide.spells.noneCustom')}
@@ -68,7 +69,7 @@ export function SpellsStep({ ctx, update }: StepProps) {
       <Button
         label={t('grimoire.createSpell')}
         icon="plus"
-        onPress={() => guard(() => router.push({ pathname: '/spell/custom', params: { classId: chosen.classId, back: '1' } }))}
+        onPress={() => guard(() => router.push({ pathname: '/spell/custom', params: { classId: listClass, back: '1' } }))}
       />
       {search.trim() !== '' && list.cantrips.length + list.spells.length === 0 ? (
         <View style={styles.list}>

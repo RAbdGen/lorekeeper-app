@@ -26,6 +26,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Mode Jeu : les capacités utilisables un nombre limité de fois par repos ont leur compteur, sans avoir à les épingler.',
         'Attaques : choisissez une arme, le reste se remplit. La création guidée les propose aussi.',
         'Jets de dégâts : ajoutez l’attaque sournoise, la rage ou le châtiment divin au moment du jet. Les valeurs suivent votre niveau.',
+        'Sous-classes perso : elles peuvent donner des sorts toujours préparés selon le niveau, et permettre à une classe qui ne lance pas de sorts d’en lancer.',
       ],
       en: [
         'Skills: they are grouped by ability on the sheet, in its edit form and in the dice rolls.',
@@ -37,6 +38,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Play mode: the features you can use a limited number of times per rest have a counter, without pinning them.',
         'Attacks: choose a weapon and the rest is filled in. Guided creation offers them too.',
         'Damage rolls: add Sneak Attack, Rage or Divine Smite as you roll. The numbers follow your level.',
+        'Custom subclasses: they can give spells always prepared by level, and let a class that does not cast spells cast some.',
       ],
     },
   },

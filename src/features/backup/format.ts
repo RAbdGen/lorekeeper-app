@@ -181,6 +181,24 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       customClasses: classes.map((c: { row?: object }) => (c?.row ? { ...c, row: { spell_slots: 'null', ...c.row } } : c)),
     };
   },
+  // Schema 15 adds the spells and the spellcasting of the user's own subclasses: neither before.
+  14: (data) => {
+    const origins = (data as { customOrigins?: unknown } | null)?.customOrigins;
+    if (!Array.isArray(origins)) return data;
+    return {
+      ...(data as object),
+      customOrigins: origins.map((o: { row?: object }) => (o?.row ? { ...o, row: { spells: '[]', spellcasting: 'null', ...o.row } } : o)),
+    };
+  },
+  // Schema 16 adds the animal a druid is now: everyone was in their normal form.
+  15: (data) => {
+    const characters = (data as { characters?: unknown } | null)?.characters;
+    if (!Array.isArray(characters)) return data;
+    return {
+      ...(data as object),
+      characters: characters.map((c: { row?: object }) => (c?.row ? { ...c, row: { wild_shape: 'null', ...c.row } } : c)),
+    };
+  },
 };
 
 export function upgradeData(

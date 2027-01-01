@@ -1,4 +1,5 @@
 import { loadCustomClasses } from './customClasses';
+import { loadCustomSubclasses } from './customOrigins';
 import { DataError } from './errors';
 import { MIGRATIONS, type Migration } from './migrations';
 import { seedEmbeddedSrdSpells } from './seedSrdSpells';
@@ -94,9 +95,10 @@ export async function migrateDatabase(
   return current;
 }
 
-/** `onInit` callback for `<SQLiteProvider>`: migrations, the user's classes in memory, then the embedded SRD spells, 2024 and 2014 (each once per data version). */
+/** `onInit` callback for `<SQLiteProvider>`: migrations, the user's classes and subclasses in memory, then the embedded SRD spells, 2024 and 2014 (each once per data version). */
 export async function initDatabase(db: SqlDatabase): Promise<void> {
   await migrateDatabase(db);
   await loadCustomClasses(db);
+  await loadCustomSubclasses(db);
   await seedEmbeddedSrdSpells(db);
 }

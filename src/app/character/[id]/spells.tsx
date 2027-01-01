@@ -33,7 +33,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useSpellEntries } from '@/hooks/useSpellEntries';
 import { sortByLabel, useLocale, useT } from '@/i18n';
-import { isSrdClassId, type ClassId } from '@/rules';
+import { isSrdClassId } from '@/rules';
 import { colors, schoolColors, screenGutter, spacing } from '@/theme';
 
 const LEVEL_CHOICES: (number | null)[] = [null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -65,8 +65,7 @@ export default function CharacterSpellsScreen() {
   const [selected, setSelected] = useState<SpellEntry | null>(null);
 
   const character = sheet.status === 'ready' ? sheet.data.character : null;
-  const classIds = useMemo<ClassId[]>(() => character?.classes.map((c) => c.classId) ?? [], [character]);
-  const casters = useMemo(() => castingClasses(classIds), [classIds]);
+  const casters = useMemo(() => castingClasses(character?.classes ?? []), [character]);
   const owned = useMemo(() => spellsById(sheet.status === 'ready' ? sheet.data.spells : []), [sheet]);
 
   const debouncedSearch = useDebouncedValue(filters.search, SEARCH_DEBOUNCE_MS);
@@ -77,7 +76,7 @@ export default function CharacterSpellsScreen() {
   const editionBadge = spellEditionBadgeMode(listed);
   const scoped = useMemo(() => {
     // A class of the user that no spell names yet would hide everything.
-    const withSpells = casters.filter((c) => isSrdClassId(c) || entries.some((e) => e.classes.includes(c)));
+    const withSpells = casters.map((c) => c.list).filter((c) => isSrdClassId(c) || entries.some((e) => e.classes.includes(c)));
     const byClass = mine ? filterByClasses(allowed, withSpells) : allowed;
     return onSheet ? filterOwned(byClass, owned) : byClass;
   }, [allowed, entries, mine, casters, onSheet, owned]);
@@ -146,7 +145,7 @@ export default function CharacterSpellsScreen() {
           label={t('grimoire.createSpell')}
           icon="plus"
           compact
-          onPress={() => guard(() => router.push({ pathname: '/spell/custom', params: { classId: casters[0], back: '1' } }))}
+          onPress={() => guard(() => router.push({ pathname: '/spell/custom', params: { classId: casters[0]?.list, back: '1' } }))}
           style={styles.create}
         />
       </View>
@@ -222,7 +221,7 @@ export default function CharacterSpellsScreen() {
       <SpellAssignSheet
         entry={selected}
         locale={locale}
-        characterClasses={classIds}
+        characterClasses={character.classes}
         existing={selected ? (owned.get(selected.id) ?? []) : []}
         onClose={() => setSelected(null)}
         onViewSpell={(entry) => {

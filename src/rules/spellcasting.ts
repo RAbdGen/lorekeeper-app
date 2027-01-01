@@ -75,6 +75,8 @@ const NO_SLOTS: SlotCounts = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 export interface ClassLevel {
   classId: ClassId;
   level: number;
+  /** A subclass of the user may give spellcasting to a class that has none. */
+  subclassRef?: string | null;
 }
 
 export function totalCharacterLevel(classes: readonly ClassLevel[]): number {
@@ -96,6 +98,9 @@ function assertClassLevels(classes: readonly ClassLevel[]): void {
     assertCharacterLevel(totalCharacterLevel(classes));
   }
 }
+
+/** Class level from which a subclass that gives spellcasting has spell slots. */
+const THIRD_CASTER_LEVEL = 3;
 
 /** Rules edition that drives the spell slot tables (a character carries one, see `CharacterEdition`). */
 export type RulesEdition = '2014' | '2024';
@@ -120,23 +125,32 @@ export type RulesEdition = '2014' | '2024';
  * do classes without Spellcasting), the multiclass rule applies: all full
  * caster levels plus half the Paladin and Ranger levels, rounded down. Same
  * project decision as 2024: the levels are added first, then halved once.
+ *
+ * A subclass of the user that gives spellcasting follows, in both editions, the
+ * subclasses that cast with a third of their levels: nothing before class level
+ * 3, its own table alone (row ceil(level / 3)), and a third of the levels rounded
+ * down with another Spellcasting class, added first then divided once as above.
  */
 export function spellcasterLevel(classes: readonly ClassLevel[], edition: RulesEdition): number {
   assertClassLevels(classes);
   let full = 0;
   let half = 0;
+  let third = 0;
   let casterClasses = 0;
   for (const c of classes) {
-    const { progression, slots } = spellcastingOf(c.classId);
+    const { progression, slots } = spellcastingOf(c.classId, c.subclassRef);
     // 2014: a half caster has no Spellcasting feature before level 2 (no slots, not a caster class).
     if (edition === '2014' && progression === 'half' && !slots && c.level < 2) continue;
     if (progression === 'full') full += c.level;
     // With a table of its own, half the levels count rounded up, as for the Artificer, which has slots from level 1.
     else if (progression === 'half' && slots) full += Math.ceil(c.level / 2);
     else if (progression === 'half') half += c.level;
+    else if (progression === 'third' && c.level >= THIRD_CASTER_LEVEL) third += c.level;
     else continue;
     casterClasses += 1;
   }
+  if (casterClasses === 1 && third > 0) return Math.ceil(third / 3);
+  full += Math.floor(third / 3);
   if (edition === '2024') return full + Math.ceil(half / 2);
   if (casterClasses >= 2) return full + Math.floor(half / 2);
   // 2014, one Spellcasting class: its own table (half casters below level 2 were skipped above).

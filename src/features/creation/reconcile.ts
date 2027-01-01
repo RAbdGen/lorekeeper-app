@@ -16,6 +16,7 @@ import {
   maxGuidedLevel,
   primaryClass,
   spellCountsFor,
+  spellListClass,
   srdClass,
 } from './classData';
 import type { StepContext } from './plan';
@@ -70,9 +71,10 @@ export function reconcileChoices(ctx: StepContext): GuidedChoices {
     }
 
     // The counts follow the options and, in 2014, the ability scores: the new choices are what they are worked out from.
-    const counts = spellCountsFor({ ...ctx, choices: { ...choices, classOptions: options, raceBonus: next.raceBonus } });
-    const list = classSpells(classId, edition);
-    const own = ctx.customSpells?.filter((s) => s.classes.includes(classId));
+    const counts = spellCountsFor({ ...ctx, choices: { ...choices, classes: next.classes, classOptions: options, raceBonus: next.raceBonus } });
+    const listClass = spellListClass(next, classId);
+    const list = classSpells(listClass, edition);
+    const own = ctx.customSpells?.filter((s) => s.classes.includes(listClass));
     // A custom spell that was deleted, or moved to another class or level, goes like any other.
     const inList = (slug: string, test: (level: number) => boolean) =>
       slug.startsWith(SLUG_PREFIXES.custom)

@@ -12,7 +12,7 @@ import { autoFeatures, limitedFeatures, metamagicChoices, metamagicCost, metamag
 
 const custom = (id: number, kind: CustomOrigin['kind'], extra: Partial<CustomOrigin> = {}): CustomOrigin => ({
   id, ref: `custom:${id}`, kind, classId: null, parentRef: null, edition: null,
-  name: { fr: `Option ${id}`, en: '' }, description: { fr: '', en: '' }, skills: [], createdAt: '', updatedAt: '',
+  name: { fr: `Option ${id}`, en: '' }, description: { fr: '', en: '' }, skills: [], spells: [], spellcasting: null, createdAt: '', updatedAt: '',
   features: [3, 6].map((level) => ({ id: `f${level}`, level, name: { fr: `Don ${level}`, en: '' }, description: { fr: 'Texte.', en: '' } })),
   ...extra,
 });

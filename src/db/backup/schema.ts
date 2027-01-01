@@ -15,7 +15,14 @@ import {
   parseAttackBuild,
 } from '../characters';
 import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities, parseResource, parseSlotTable, parseUnarmoredDefense } from '../customClasses';
-import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
+import {
+  CUSTOM_ORIGIN_KINDS,
+  ORIGIN_EDITIONS,
+  parseCustomFeatures,
+  parseSkills,
+  parseSubclassSpellcasting,
+  parseSubclassSpells,
+} from '../customOrigins';
 import { isFeatureKey, parseFeatureKeys, parseMetamagic } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
 import type { SqlValue } from '../types';
@@ -271,6 +278,8 @@ export const CUSTOM_ORIGINS: TableSpec = {
     description_en: text,
     features: json((v) => parseCustomFeatures(v) !== null),
     skills: json((v) => parseSkills(v) !== null),
+    spells: json((v) => parseSubclassSpells(v) !== null),
+    spellcasting: json((v) => parseSubclassSpellcasting(v) !== undefined),
     created_at: time,
     updated_at: time,
   },
