@@ -19,10 +19,12 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
       fr: [
         'Les compétences, écoles de magie, langues, lignages et options de classe sont maintenant dans l’ordre alphabétique partout.',
         'Mes options perso : les options d’une espèce sont alignées avec le reste de la page.',
+        'Création guidée : vos classes perso sont proposées avec les autres.',
       ],
       en: [
         'Skills, schools of magic, languages, lineages and class options are now in alphabetical order everywhere.',
         'My custom options: the options of a species now line up with the rest of the page.',
+        'Guided creation: your own classes are offered along with the others.',
       ],
     },
   },

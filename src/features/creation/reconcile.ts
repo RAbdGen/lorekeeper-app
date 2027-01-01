@@ -1,4 +1,6 @@
 import { SLUG_PREFIXES } from '../../db/spells';
+import { isSrdClassId } from '../../rules/classes';
+import { getCustomClasses } from '../../rules/customClasses';
 import type { GuidedChoices } from './choices';
 import {
   LANGUAGE_PICKS,
@@ -42,11 +44,17 @@ export function reconcileChoices(ctx: StepContext): GuidedChoices {
 
   if (!chosen) {
     Object.assign(next, { classSkills: [], classOptions: {}, cantrips: [], spells: [] });
-    next.classes = next.classes.map((row) => ({ ...row, subclass: null }));
+    // A class still named here is one of the user's own that was deleted.
+    next.classes = next.classes.map((row, i) => ({ ...row, classId: i === 0 ? null : row.classId, subclass: null }));
   } else {
     const { classId } = chosen;
     const level = Math.min(chosen.level, top);
-    const cls = srdClass(classId);
+    // 2014 SRD classes are level 1 here, whatever their subclass level in the 2024 data.
+    const subclassLevel = isSrdClassId(classId)
+      ? edition === '2024'
+        ? srdClass(classId).subclassLevel
+        : 0
+      : (getCustomClasses().get(classId)?.subclassLevel ?? 0);
     const skills = classSkillChoice(edition, classId);
     next.classSkills = unique(choices.classSkills.filter((s) => skills.from.includes(s))).slice(0, skills.count);
 
@@ -57,7 +65,7 @@ export function reconcileChoices(ctx: StepContext): GuidedChoices {
     }
     next.classOptions = options;
 
-    if (edition === '2024' && level < cls.subclassLevel && choices.classes[0].subclass !== null) {
+    if (level < subclassLevel && choices.classes[0].subclass !== null) {
       next.classes = next.classes.map((row, i) => (i === 0 ? { ...row, subclass: null } : row));
     }
 

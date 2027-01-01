@@ -1,6 +1,7 @@
 import { loadSrdEquipment, type EquipmentRef } from '../../data/equipment';
 import type { LocalizedText } from '../../data/origins';
 import type { Locale } from '../../db/spells';
+import { isSrdClassId } from '../../rules/classes';
 import { findBackground, localized } from '../origins/catalog';
 import { primaryClass, srdClass } from './classData';
 import type { StepContext } from './plan';
@@ -32,10 +33,10 @@ export interface StartingPackage {
   gold: number;
 }
 
-/** The packages of the class (2024: A and B, the Fighter has a gold-only C too). */
+/** The packages of the class (2024: A and B, the Fighter has a gold-only C too); none for one of the user's own. */
 export function classPackages(ctx: StepContext): StartingPackage[] {
   const chosen = primaryClass(ctx.choices);
-  if (!chosen) return [];
+  if (!chosen || !isSrdClassId(chosen.classId)) return [];
   return srdClass(chosen.classId).equipment.packages.map((p) => ({
     id: p.id,
     gold: p.gold,

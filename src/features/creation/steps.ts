@@ -2,9 +2,13 @@ import type { TFunction } from 'i18next';
 
 import type { Locale } from '../../db/spells';
 import type { CharacterEdition } from '../../db/characters';
+import { isCustomClassId } from '../../rules/classes';
+import { getCustomClasses } from '../../rules/customClasses';
 import { ABILITIES } from '../../rules/abilities';
 import { scoresProblem } from '../../rules/abilityGeneration';
+import { className } from '../characters/className';
 import { findSpecies, localized } from '../origins/catalog';
+import { filterOriginEntries, subclassEntries } from '../origins/entries';
 import { resolveBackground, resolveSpecies, resolveSubclass } from '../origins/resolve';
 import {
   COMMON_LANGUAGE,
@@ -14,10 +18,10 @@ import {
   backgroundTools,
   boostOptions,
   classChoiceSpecs,
-  classSkillChoice,
   finalScores,
   originSkills,
   primaryClass,
+  requiredClassSkills,
   spellCountsFor,
   speciesSkillChoice,
   raceSkillSpec,
@@ -102,9 +106,9 @@ export const stepsWritten = (edition: CharacterEdition): ReadonlySet<StepId> =>
 const CLASS_STEPS = {
   class: {
     errors: ({ choices }) => (primaryClass(choices) ? [] : ['classRequired']),
-    summary: ({ choices }, { t }) => {
+    summary: ({ choices }, { t, locale }) => {
       const chosen = primaryClass(choices);
-      return chosen && `${t(`class.${chosen.classId}`)} ${chosen.level}`;
+      return chosen && `${className(chosen.classId, getCustomClasses(), t, locale)} ${chosen.level}`;
     },
   },
   classChoices: {
@@ -113,7 +117,7 @@ const CLASS_STEPS = {
       if (!chosen) return [];
       const errors: StepError[] = [];
       const { classSkills, classOptions } = ctx.choices;
-      if (classSkills.length !== classSkillChoice(ctx.edition, chosen.classId).count) errors.push('skillsIncomplete');
+      if (classSkills.length !== requiredClassSkills(ctx)) errors.push('skillsIncomplete');
       else if (classSkills.some((s) => originSkills(ctx).includes(s))) errors.push('skillOverlap');
       // 2014: the skills the race lets pick (Half-Elf) are asked on this step, once the race and the background are known.
       if (ctx.choices.raceSkills.length !== raceSkillSpec(ctx).pick) errors.push('raceSkillsIncomplete');
@@ -135,7 +139,16 @@ const CLASS_STEPS = {
     },
   },
   subclass: {
-    errors: ({ choices }) => (choices.classes[0].subclass === null ? ['subclassRequired'] : []),
+    errors: ({ choices, lookup, edition }) => {
+      const { classId, subclass } = choices.classes[0];
+      if (subclass !== null) return [];
+      // One of the user's own classes may have no subclass at all: nothing to require then.
+      const none =
+        classId !== null &&
+        isCustomClassId(classId) &&
+        filterOriginEntries(subclassEntries(lookup, classId, 'en'), { edition, includeOtherEdition: false, query: '' }).length === 0;
+      return none ? [] : ['subclassRequired'];
+    },
     summary: ({ choices, lookup }, { locale }) => {
       const row = choices.classes[0];
       return row.subclass && filled(resolveSubclass(lookup, { subclass: row.subclass.label, subclassRef: row.subclass.ref, classId: row.classId }, locale).label);
@@ -220,6 +233,7 @@ const CLASS_STEPS = {
       const { choices } = ctx;
       if (!primaryClass(choices)) return [];
       const counts = spellCountsFor(ctx);
+      if (counts.open) return [];
       const errors: StepError[] = [];
       if (choices.cantrips.length !== counts.cantrips) errors.push('cantripsIncomplete');
       if (choices.spells.length !== counts.spells) errors.push('spellsIncomplete');
