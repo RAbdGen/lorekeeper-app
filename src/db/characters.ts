@@ -8,6 +8,7 @@ import {
   type AbilityScores,
 } from '../rules/abilities';
 import { isAttackBuild, type AttackBuild } from '../rules/attacks';
+import { bonusFields, isFeatureBonus, parseFeatureBonus, type FeatureBonus } from '../rules/featureBonus';
 import { isResourceId, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { fixedHitPointMax } from '../rules/hitPoints';
@@ -117,9 +118,11 @@ export interface CharacterFeature {
   pinned: boolean;
   /** The points of a class resource it spends (Metamagic), null for none. */
   cost: FeatureCost | null;
+  /** What it adds to the attacks, null for nothing. */
+  bonus: FeatureBonus | null;
 }
 
-/** With `id`, updates that feature (its spent uses are kept); without, adds one. `pinned` and `cost`: unchanged when left out. */
+/** With `id`, updates that feature (its spent uses are kept); without, adds one. `pinned`, `cost` and `bonus`: unchanged when left out. */
 export interface CharacterFeatureInput {
   id?: number;
   name: string;
@@ -129,6 +132,7 @@ export interface CharacterFeatureInput {
   recovery?: FeatureRecovery | null;
   pinned?: boolean;
   cost?: FeatureCost | null;
+  bonus?: FeatureBonus | null;
 }
 
 export interface CharacterAttack {
@@ -518,6 +522,7 @@ function assertFeatures(features: readonly CharacterFeatureInput[]): void {
       if (!isResourceId(f.cost.resource)) throw invalid(`Invalid resource: ${f.cost.resource}`);
       assertInt(f.cost.amount, 'cost', 1, 99);
     }
+    if (f.bonus != null && !isFeatureBonus(f.bonus)) throw invalid('Invalid bonus');
   }
 }
 
@@ -743,7 +748,8 @@ async function syncRows<T extends { id?: number }>(
   }
 }
 
-async function writeFeatureExtras(db: SqlDatabase, id: number, { pinned, cost }: CharacterFeatureInput) {
+async function writeFeatureExtras(db: SqlDatabase, id: number, { pinned, cost, bonus }: CharacterFeatureInput) {
+  if (bonus !== undefined) await db.runAsync('UPDATE character_features SET bonus = ? WHERE id = ?', [JSON.stringify(bonus && bonusFields(bonus)), id]);
   if (pinned !== undefined) await db.runAsync('UPDATE character_features SET pinned = ? WHERE id = ?', [toSqlBool(pinned), id]);
   if (cost !== undefined) {
     await db.runAsync('UPDATE character_features SET resource_id = ?, resource_cost = ? WHERE id = ?', [
@@ -1051,6 +1057,8 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
       pinned?: number;
       resource_id?: ResourceId | null;
       resource_cost?: number | null;
+      /** Missing before schema 17. */
+      bonus?: string;
     }>(
       `SELECT * FROM character_features WHERE character_id = ? ORDER BY position, id`,
       [row.id],
@@ -1065,6 +1073,7 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     recovery: f.recovery,
     pinned: f.pinned === 1,
     cost: f.resource_id && f.resource_cost ? { resource: f.resource_id, amount: f.resource_cost } : null,
+    bonus: parseFeatureBonus(f.bonus) ?? null,
   }));
 
   const attacks = (
@@ -1349,7 +1358,7 @@ export function duplicateInput(source: Character, options: DuplicateOptions): Ne
     savingThrows,
     proficiencies: source.proficiencies,
     // No id: new rows, with no spent use.
-    features: source.features.map(({ name, description, source: from, maxUses, recovery, pinned, cost }) => ({
+    features: source.features.map(({ name, description, source: from, maxUses, recovery, pinned, cost, bonus }) => ({
       name,
       description,
       source: from,
@@ -1357,6 +1366,7 @@ export function duplicateInput(source: Character, options: DuplicateOptions): Ne
       recovery,
       pinned,
       cost,
+      ...(bonus && { bonus }),
     })),
     attacks: source.attacks.map(({ name, attackBonus, damage, damageType, notes, build }) => ({
       name,

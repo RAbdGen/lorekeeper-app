@@ -1,3 +1,4 @@
+export { BonusFields } from './BonusFields';
 export { CustomFeatureFields } from './CustomFeatureFields';
 export { CustomOriginDetail } from './CustomOriginDetail';
 export { HideNonSrdRow } from './HideNonSrdRow';

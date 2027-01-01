@@ -1,7 +1,8 @@
 import { DEFAULT_ATTACK_BUILD } from '../rules/attacks';
+import { DEFAULT_BONUS } from '../rules/featureBonus';
 import { defaultSlotTable } from '../rules/spellcasting';
 import { addCharacterSpell } from '../db/characterSpells';
-import { createCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
+import { createCharacter, getCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
 import { spendClassResource } from '../db/classResources';
 import { createCustomClass, listCustomClasses, updateCustomClass, type CustomClassInput } from '../db/customClasses';
 import { createCustomOrigin, listCustomOrigins, updateCustomOrigin } from '../db/customOrigins';
@@ -170,6 +171,10 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
       spells: [{ slug: 'custom-sort-test', level: 3 }, { slug: 'test-bolt', level: 5 }],
       spellcasting: { ability: 'charisma', list: branch.classId! },
     });
+  }
+  if (version!.user_version >= 17) {
+    const { features } = (await getCharacter(db, other.id))!;
+    await updateCharacter(db, other.id, { features: features.map((f) => ({ id: f.id, name: f.name, bonus: { ...DEFAULT_BONUS, every: 2, type: 'fire' } })) });
   }
   if (version!.user_version >= 12) await updateCharacter(db, hero.id, { metamagic: ['quickened-spell', 'subtle-spell'] });
   return { hero: hero.id, other: other.id };

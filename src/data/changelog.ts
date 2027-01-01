@@ -13,6 +13,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'all-attack-bonuses',
+    date: '2027-01-01',
+    changes: {
+      fr: [
+        'Jets d’attaque : tous les bonus du SRD sont proposés au moment du jet, selon votre classe, votre sous-classe, votre espèce et vos sorts (Goût du sang, Impact divin, Maléfice, Marque du chasseur, Bénédiction…).',
+        'Les styles de combat, les critiques élargis du Champion, le dé du moine et les armes à deux mains sont pris en compte.',
+        '« Autres bonus » réunit ceux que vous recevez d’un allié, et un bonus libre à saisir, comme 1d6+2.',
+        'Capacités perso : donnez-leur un bonus aux dégâts ou pour toucher, qui peut augmenter avec le niveau.',
+      ],
+      en: [
+        'Attack rolls: every bonus of the SRD is offered as you roll, by your class, subclass, species and spells (Colossus Slayer, Divine Strike, Hex, Hunter’s Mark, Bless…).',
+        'Fighting Styles, the wider Critical Hits of the Champion, the die of the Monk and weapons held in two hands are counted.',
+        '"Other bonuses" holds those an ally gives you, and a free bonus to type, such as 1d6+2.',
+        'Custom features: give them a bonus to damage or to hit, which can grow with the level.',
+      ],
+    },
+  },
+  {
     id: 'skills-by-ability',
     date: '2027-01-01',
     changes: {

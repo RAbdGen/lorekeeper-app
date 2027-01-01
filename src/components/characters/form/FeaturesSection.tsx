@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import { MetamagicOption } from '@/components/play/MetamagicSheets';
+import { BonusFields } from '@/components/origins';
 import { Chip } from '@/components/spells';
 import { Button, ChipRow, Segmented, Text, TextField } from '@/components/ui';
 import { FEATURE_SOURCES, type FeatureRecovery } from '@/db';
@@ -114,6 +115,7 @@ export function FeaturesSection({ draft, update, errorText }: SectionProps) {
               />
             </View>
           ) : null}
+          <BonusFields bonus={f.bonus} onChange={(bonus) => patch(f.key, { bonus })} />
           {payable.length > 0 || f.cost ? (
             <View style={styles.field}>
               <Text variant="label" color="textMuted">

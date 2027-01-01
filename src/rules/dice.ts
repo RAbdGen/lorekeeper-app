@@ -16,13 +16,17 @@ export interface D20Roll {
   /** The die kept. */
   natural: number;
   bonus: number;
+  /** Dice added to it (Bless). Missing: none. */
+  extra?: FormulaRoll['dice'];
   total: number;
 }
 
-export function rollD20(bonus: number, mode: RollMode = 'normal', random: Random = Math.random): D20Roll {
+export function rollD20(bonus: number, mode: RollMode = 'normal', random: Random = Math.random, terms: readonly DiceTerm[] = []): D20Roll {
   const dice = Array.from({ length: mode === 'normal' ? 1 : 2 }, () => die(20, random));
   const natural = mode === 'disadvantage' ? Math.min(...dice) : Math.max(...dice);
-  return { dice, natural, bonus, total: natural + bonus };
+  if (terms.length === 0) return { dice, natural, bonus, total: natural + bonus };
+  const extra = terms.map(({ count, sides, sign }) => ({ values: Array.from({ length: count }, () => die(sides, random)), sign }));
+  return { dice, natural, bonus, extra, total: natural + bonus + sumOf(extra) };
 }
 
 export function deathSaveOutcome(natural: number): DeathSaveOutcome {
@@ -83,11 +87,31 @@ export interface FormulaRoll {
   total: number;
 }
 
-export function rollFormula({ terms, constant }: DiceFormula, critical = false, random: Random = Math.random): FormulaRoll {
+const sumOf = (dice: FormulaRoll['dice']): number => dice.reduce((total, t) => total + t.sign * t.values.reduce((a, b) => a + b, 0), 0);
+
+/** Great Weapon Fighting: a 1 or a 2 is rolled again once (2014), or read as a 3 (2024). */
+export type LowDice = 'reroll' | 'three';
+
+export function rollFormula({ terms, constant }: DiceFormula, critical = false, random: Random = Math.random, low?: LowDice): FormulaRoll {
+  const roll = (sides: number) => {
+    const value = die(sides, random);
+    return value > 2 || !low ? value : low === 'three' ? 3 : die(sides, random);
+  };
   const dice = terms.map(({ count, sides, sign }) => ({
-    values: Array.from({ length: critical ? count * 2 : count }, () => die(sides, random)),
+    values: Array.from({ length: critical ? count * 2 : count }, () => roll(sides)),
     sign,
   }));
-  const sum = dice.reduce((total, t) => total + t.sign * t.values.reduce((a, b) => a + b, 0), constant);
+  const sum = sumOf(dice) + constant;
   return { dice, constant, total: Math.max(0, sum) };
+}
+
+/** A bonus typed by the player: "1d6", "+2", "1d4+1". Null when it is not one; an empty text is none. */
+export function parseBonus(text: string): DiceFormula | null {
+  const typed = text.replace(/\s+/g, '').replace(/[−–]/g, '-');
+  if (typed === '') return { terms: [], constant: 0 };
+  if (/^[+-]?\d{1,3}$/.test(typed)) return { terms: [], constant: Number(typed) };
+  if (!/^[+-]?\d{0,2}d\d{1,3}([+-](\d{0,2}d\d{1,3}|\d{1,3}))*$/i.test(typed)) return null;
+  const [formula] = findDice(typed.replace(/^[+-]/, ''));
+  if (!formula) return null;
+  return typed.startsWith('-') ? { ...formula, terms: formula.terms.map((t, i) => (i === 0 ? { ...t, sign: -1 as const } : t)) } : formula;
 }

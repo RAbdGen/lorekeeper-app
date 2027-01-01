@@ -9,6 +9,7 @@ import { useLocale, useT } from '@/i18n';
 import { MAX_CHARACTER_LEVEL, isCustomClassId, type ClassId } from '@/rules';
 import { classResources } from '@/rules/classResources';
 import { colors, radii, spacing } from '@/theme';
+import { BonusFields } from './BonusFields';
 import { LevelSteps } from './LevelSteps';
 
 const RECOVERY_CHOICES = ['none', 'short_rest', 'long_rest'] as const;
@@ -167,6 +168,7 @@ function FeatureCard({ feature, showErrors, payable, onChange, onRemove }: Featu
           />
         </View>
       )}
+      <BonusFields bonus={feature.bonus ?? null} onChange={(bonus) => onChange({ bonus: bonus ?? undefined })} />
       {payable.length > 0 ? (
         <View style={styles.field}>
           <Text variant="label" color="textMuted">

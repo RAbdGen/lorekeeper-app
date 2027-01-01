@@ -2,6 +2,7 @@ import { ABILITIES, type Ability } from '../rules/abilities';
 import { RESOURCE_IDS, type SrdResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { setCustomSubclasses } from '../rules/customClasses';
+import { bonusFields, isFeatureBonus, type FeatureBonus } from '../rules/featureBonus';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
 import { SKILL_IDS, type SkillId } from '../rules/skills';
 import { FEATURE_RECOVERIES, type FeatureRecovery } from './characters';
@@ -41,6 +42,8 @@ export interface CustomFeature {
   recovery?: FeatureRecovery;
   /** Points of a class resource it spends. `own`: the resource of the class, one of the user's own (its id changes in a backup). */
   cost?: { resource: SrdResourceId | 'own'; amount: number };
+  /** What it adds to the attacks. */
+  bonus?: FeatureBonus;
 }
 
 /** A spell a subclass of the user gives, always prepared, from a level of its class on. */
@@ -163,7 +166,8 @@ function isCustomFeature(value: unknown): value is CustomFeature {
     (f.name.fr.trim() !== '' || f.name.en.trim() !== '') &&
     (f.maxUses === undefined || isCount(f.maxUses)) &&
     (f.recovery === undefined || (f.maxUses !== undefined && FEATURE_RECOVERIES.includes(f.recovery))) &&
-    (f.cost === undefined || (typeof f.cost === 'object' && f.cost !== null && (f.cost.resource === 'own' || RESOURCE_IDS.includes(f.cost.resource)) && isCount(f.cost.amount)))
+    (f.cost === undefined || (typeof f.cost === 'object' && f.cost !== null && (f.cost.resource === 'own' || RESOURCE_IDS.includes(f.cost.resource)) && isCount(f.cost.amount))) &&
+    (f.bonus === undefined || isFeatureBonus(f.bonus))
   );
 }
 
@@ -209,7 +213,7 @@ export const parseSubclassSpellcasting = (json: string | undefined) =>
 export function featuresJson(features: readonly CustomFeature[]): string {
   const trim = (pair: LocalizedPair) => ({ fr: pair.fr.trim(), en: pair.en.trim() });
   const list = features
-    .map(({ id, level, name, description, maxUses, recovery, cost }) => ({
+    .map(({ id, level, name, description, maxUses, recovery, cost, bonus }) => ({
       id,
       level,
       name: trim(name),
@@ -218,6 +222,7 @@ export function featuresJson(features: readonly CustomFeature[]): string {
       maxUses,
       recovery: maxUses === undefined ? undefined : recovery,
       cost: cost && { resource: cost.resource, amount: cost.amount },
+      bonus: bonus && bonusFields(bonus),
     }))
     .sort((a, b) => a.level - b.level);
   const json = JSON.stringify(list);

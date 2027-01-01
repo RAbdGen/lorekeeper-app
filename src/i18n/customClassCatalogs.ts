@@ -1,7 +1,12 @@
 /** The user's own classes: form, page, deletion. Merged into `Catalog` (catalogs.ts). The app addresses the user as « vous ». */
 import type { CasterProgression } from '../rules/classes';
+import type { BonusWeapons } from '../rules/featureBonus';
 
 export interface CustomClassCatalogText {
+  /** What a feature of the user adds to the attacks. */
+  featureBonus: Record<'title' | 'none' | 'damage' | 'attack' | 'count' | 'flat' | 'every' | 'everyNever' | 'everyDie' | 'everyPoint' | 'ability' | 'typeOfWeapon' | 'weapons' | 'always', string> & {
+    weaponsOf: Record<BonusWeapons, string>;
+  };
   customClass: {
     /** The kind, next to "Species", "Background"… */
     kind: string;
@@ -62,6 +67,23 @@ export interface CustomClassCatalogText {
 }
 
 export const enCustomClass: CustomClassCatalogText = {
+  featureBonus: {
+    title: 'Bonus to attacks',
+    none: 'None',
+    damage: 'Damage',
+    attack: 'To hit',
+    count: 'Dice',
+    flat: 'Fixed bonus',
+    every: 'Grows every … levels',
+    everyNever: 'Does not grow',
+    everyDie: 'One more die every {{every}} levels',
+    everyPoint: '+1 every {{every}} levels',
+    ability: 'Modifier added',
+    typeOfWeapon: 'Same as the weapon',
+    weapons: 'With which attacks',
+    weaponsOf: { any: 'All', melee: 'Melee', ranged: 'Ranged', sneak: 'Finesse or ranged' },
+    always: 'Counted on every attack, without choosing it',
+  },
   customClass: {
     kind: 'Class',
     unknown: 'Unknown class',
@@ -124,6 +146,23 @@ export const enCustomClass: CustomClassCatalogText = {
 };
 
 export const frCustomClass: CustomClassCatalogText = {
+  featureBonus: {
+    title: 'Bonus aux attaques',
+    none: 'Aucun',
+    damage: 'Dégâts',
+    attack: 'Toucher',
+    count: 'Dés',
+    flat: 'Bonus fixe',
+    every: 'Augmente tous les … niveaux',
+    everyNever: 'N’augmente pas',
+    everyDie: 'Un dé de plus tous les {{every}} niveaux',
+    everyPoint: '+1 tous les {{every}} niveaux',
+    ability: 'Modificateur ajouté',
+    typeOfWeapon: 'Celui de l’arme',
+    weapons: 'Avec quelles attaques',
+    weaponsOf: { any: 'Toutes', melee: 'Corps à corps', ranged: 'À distance', sneak: 'Finesse ou distance' },
+    always: 'Compté à chaque attaque, sans avoir à le choisir',
+  },
   customClass: {
     kind: 'Classe',
     unknown: 'Classe inconnue',

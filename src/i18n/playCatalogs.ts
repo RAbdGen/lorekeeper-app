@@ -114,6 +114,21 @@ export interface PlayCatalogText {
       smiteSlot: string;
       smitePact: string;
       smiteFiend: string;
+      strikes: string;
+      criticalHit: string;
+      /** `{{value}}`. */
+      toHit: string;
+      toHitAndDamage: string;
+      onCritical: string;
+      typeChoice: string;
+      /** `{{list}}`. */
+      included: string;
+      more: string;
+      /** `{{count}}`. */
+      moreOn: string;
+      freeAttack: string;
+      freeDamage: string;
+      freeError: string;
       disadvantage: string;
       damage: string;
       critical: string;
@@ -317,6 +332,18 @@ export const enPlay: PlayCatalogText = {
       smiteSlot: 'Level {{level}} ({{available}})',
       smitePact: 'Pact, level {{level}} ({{available}})',
       smiteFiend: 'Fiend or Undead +1d8',
+      strikes: 'Strikes paid with a slot',
+      criticalHit: 'Critical hit',
+      toHit: '{{value}} to hit',
+      toHitAndDamage: '{{value}} to hit and damage',
+      onCritical: '{{value}} on a critical',
+      typeChoice: '(type of your choice)',
+      included: 'Already counted: {{list}}.',
+      more: 'Other bonuses',
+      moreOn: 'Other bonuses ({{count}} on)',
+      freeAttack: 'Bonus to hit',
+      freeDamage: 'Bonus damage',
+      freeError: 'For example 1d6, +2 or 1d4+1.',
       disadvantage: 'Disadvantage',
       damage: 'Damage {{dice}}',
       critical: 'Critical {{dice}}',
@@ -519,6 +546,18 @@ export const frPlay: PlayCatalogText = {
       smiteSlot: 'Niveau {{level}} ({{available}})',
       smitePact: 'Pacte, niveau {{level}} ({{available}})',
       smiteFiend: 'Fiélon ou mort-vivant +1d8',
+      strikes: 'Frappes payées d’un emplacement',
+      criticalHit: 'Coup critique',
+      toHit: '{{value}} pour toucher',
+      toHitAndDamage: '{{value}} toucher et dégâts',
+      onCritical: '{{value}} en critique',
+      typeChoice: '(type au choix)',
+      included: 'Déjà compté : {{list}}.',
+      more: 'Autres bonus',
+      moreOn: 'Autres bonus ({{count}} actifs)',
+      freeAttack: 'Bonus pour toucher',
+      freeDamage: 'Bonus aux dégâts',
+      freeError: 'Par exemple 1d6, +2 ou 1d4+1.',
       disadvantage: 'Désavantage',
       damage: 'Dégâts {{dice}}',
       critical: 'Critique {{dice}}',
