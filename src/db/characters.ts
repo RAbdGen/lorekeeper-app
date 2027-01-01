@@ -12,6 +12,7 @@ import { isResourceId, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { fixedHitPointMax } from '../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL, proficiencyBonus, xpForLevel } from '../rules/proficiency';
+import { parseWildShape, type WildShape } from '../rules/wildShape';
 import { SKILL_IDS, isProficiencyRank, isSkillId, type ProficiencyRank, type SkillId } from '../rules/skills';
 import { MAX_SPELL_LEVEL, NO_SLOT_OVERRIDES, isSlotLevel, type SlotOverrides } from '../rules/spellcasting';
 import { DataError, invalid, notFound } from './errors';
@@ -227,6 +228,8 @@ export interface Character extends CharacterSummary {
   pinnedFeatures: string[];
   /** Metamagic options it knows, by SRD id. */
   metamagic: string[];
+  /** The animal a druid is now, null in its normal form. Changed by `db/play.ts` only. */
+  wildShape: WildShape | null;
 }
 
 /** Scalar fields of a sheet, all optional in a patch. */
@@ -339,6 +342,8 @@ interface CharacterRow {
   pinned_features?: string;
   /** Missing before schema 12. */
   metamagic?: string;
+  /** Missing before schema 16. */
+  wild_shape?: string;
   created_at: string;
   updated_at: string;
 }
@@ -1131,6 +1136,7 @@ export async function getCharacter(db: SqlDatabase, characterId: number): Promis
     slotOverrides: { slots, pact },
     pinnedFeatures: parseFeatureKeys(row.pinned_features ?? '[]') ?? [],
     metamagic: parseMetamagic(row.metamagic ?? '[]') ?? [],
+    wildShape: parseWildShape(row.wild_shape) ?? null,
   };
 }
 

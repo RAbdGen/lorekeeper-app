@@ -2,6 +2,7 @@ import { ABILITIES } from '../../rules/abilities';
 import { isResourceId } from '../../rules/classResources';
 import { HIT_DICE } from '../../rules/hitPoints';
 import { SKILL_IDS } from '../../rules/skills';
+import { parseWildShape } from '../../rules/wildShape';
 import { CHARACTER_SPELL_STATUSES } from '../characterSpells';
 import {
   ALIGNMENTS,
@@ -116,6 +117,7 @@ export const CHARACTERS: TableSpec = {
     notes: text,
     pinned_features: json((v) => parseFeatureKeys(v) !== null),
     metamagic: json((v) => parseMetamagic(v) !== null),
+    wild_shape: json((v) => parseWildShape(v) !== undefined),
     created_at: time,
     updated_at: time,
   },

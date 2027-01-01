@@ -14,3 +14,4 @@ export * from './slotRecovery';
 export * from './srd';
 export * from './vitals';
 export * from './weapons';
+export * from './wildShape';
