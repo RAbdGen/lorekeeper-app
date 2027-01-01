@@ -45,6 +45,7 @@ export interface PlayCatalogText {
       castFree: string;
       shortRest: string;
       longRest: string;
+      /** `{{name}}`: the message of the action. */
       undone: string;
       nothing: string;
     };
@@ -221,7 +222,7 @@ export const enPlay: PlayCatalogText = {
       castFree: '{{spell}} cast',
       shortRest: 'Short Rest taken',
       longRest: 'Long Rest taken',
-      undone: 'Last action undone',
+      undone: 'Undone: {{name}}',
       nothing: 'Nothing to change',
     },
     error: 'This action could not be saved.',
@@ -439,7 +440,7 @@ export const frPlay: PlayCatalogText = {
       castFree: '{{spell}} lancé',
       shortRest: 'Repos court terminé',
       longRest: 'Repos long terminé',
-      undone: 'Dernière action annulée',
+      undone: 'Annulé : {{name}}',
       nothing: 'Rien à changer',
     },
     error: 'Cette action n’a pas pu être enregistrée.',

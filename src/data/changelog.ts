@@ -13,6 +13,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'undo-kept',
+    date: '2027-01-01',
+    changes: {
+      fr: ['Mode Jeu : vous pouvez encore annuler vos dernières actions après avoir quitté l’écran ou fermé l’appli, tant que la fiche n’a pas été changée ailleurs.'],
+      en: ['Play mode: you can still undo your last actions after leaving the screen or closing the app, as long as the sheet was not changed elsewhere.'],
+    },
+  },
+  {
     id: 'all-attack-bonuses',
     date: '2027-01-01',
     changes: {

@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useRef, useState } from 'react';
+import Storage from 'expo-sqlite/kv-store';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,13 +53,12 @@ import {
   takeWildShape,
   type CharacterSpell,
   type FeatureRecovery,
-  type PlaySnapshot,
   type ResourceState,
   type SlotRecoveryId,
 } from '@/db';
 import { attackTarget, autoFeatures, formatInteger, groupByLevel, limitedFeatures, metamagicOf, resourcePowers, sheetAttackBonuses, sheetNumbers, type AutoFeature, type ResourcePower } from '@/features/characters';
 import { localized } from '@/features/origins';
-import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
+import { MAX_UNDO, bloodIntensity, isCritical, readUndo, saveUndo, type CastMode, type UndoStep } from '@/features/play';
 import { useAttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
@@ -81,8 +81,6 @@ import {
   type BonusTarget,
 } from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
-
-const MAX_UNDO = 30;
 
 export default function PlayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -149,7 +147,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
-  const history = useRef<PlaySnapshot[]>([]);
+  const history = useRef<UndoStep[]>([]);
   // One action at a time: each snapshot must hold the result of the action before it.
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -190,6 +188,23 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   });
   const shownSlots = slots.slots.filter((s) => s.max > 0);
 
+  // What was done before the screen was left can still be undone. In the queue, ahead of any action.
+  useEffect(() => {
+    queue.current = queue.current
+      .then(async () => {
+        history.current = readUndo(Storage, own.id, await takePlaySnapshot(db, own.id));
+        setUndoCount(history.current.length);
+        setMessage((shown) => shown ?? history.current.at(-1)?.text ?? null);
+      })
+      // Nothing to undo then, as on a first opening.
+      .catch(() => undefined);
+  }, [db, own.id]);
+
+  const remember = async (steps: UndoStep[]) => {
+    history.current = steps;
+    void saveUndo(Storage, { characterId: own.id, steps, after: await takePlaySnapshot(db, own.id) });
+  };
+
   const enqueue = (task: () => Promise<string>) => {
     queue.current = queue.current
       .then(task)
@@ -220,18 +235,18 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         await restorePlaySnapshot(db, character.id, before);
         throw e;
       }
-      history.current = [...history.current, before].slice(-MAX_UNDO);
+      await remember([...history.current, { text, before }].slice(-MAX_UNDO));
       onDone?.();
       return text;
     });
 
   const undo = () =>
     enqueue(async () => {
-      const before = history.current.at(-1);
-      if (!before) return t('play.done.nothing');
-      await restorePlaySnapshot(db, character.id, before);
-      history.current = history.current.slice(0, -1);
-      return t('play.done.undone');
+      const last = history.current.at(-1);
+      if (!last) return t('play.done.nothing');
+      await restorePlaySnapshot(db, character.id, last.before);
+      await remember(history.current.slice(0, -1));
+      return t('play.done.undone', { name: last.text });
     });
 
   const feel = (kind: Feel) => {
