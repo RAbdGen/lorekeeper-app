@@ -47,6 +47,20 @@ describe('equipment step', () => {
     expect(summary(chooseEquipment(base(), 'class', 'c'))).toContain('"class":"C","background":"–","gold":155');
   });
 
+  it('makes an attack of each weapon of the packages and of each one picked, by the final scores', () => {
+    const scores = { strength: 15, dexterity: 13, constitution: 14, intelligence: 8, wisdom: 10, charisma: 12 };
+    const c = { ...picked(base(), 'a', 'a'), abilityScores: scores, weapons: ['longbow', 'flail'] };
+    const { attacks = [] } = saved(c, 'fr');
+    expect(attacks.map((a) => a.build?.weapon)).toEqual(['greatsword', 'flail', 'javelin', 'spear', 'shortbow', 'longbow']);
+    expect(attacks[0]).toMatchObject({ name: 'Épée à deux mains', build: { ability: 'strength', proficient: true, dice: { count: 2, sides: 6, type: 'slashing' } } });
+    expect(attacks[2].notes).toBe('Lancer (9/36 m)');
+    expect(stepLogic('attacks').errors(ctx(base()))).toEqual([]);
+    expect(stepLogic('attacks').summary(ctx(c), text)).toContain('Longbow');
+    const c2014: StepContext = { ...ctx(c), edition: '2014' };
+    expect(deriveCharacter(c2014, 'ft').attacks.map((a) => a.build?.weapon)).toEqual(['longbow', 'flail']);
+    expect(parseChoices(DRAFT_VERSION, serializeChoices(c)).weapons).toEqual(['longbow', 'flail']);
+  });
+
   it('knows the packages of every class and every SRD background, each item resolved', () => {
     const eq = loadSrdEquipment();
     for (const id of CLASS_IDS) {

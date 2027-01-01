@@ -1,9 +1,10 @@
 import type { SpellBySlug } from '../../db/characterSpells';
 import type { Locale } from '../../db/spells';
-import { ABILITIES, type Ability } from '../../rules/abilities';
+import { ABILITIES, type Ability, type AbilityScores } from '../../rules/abilities';
 import { isSrdClassId } from '../../rules/classes';
 import { getCustomClasses } from '../../rules/customClasses';
 import { SKILL_IDS } from '../../rules/skills';
+import { weaponsOf } from '../../rules/weapons';
 import {
   dropMissingCustomRefs,
   emptyDraft,
@@ -15,6 +16,7 @@ import {
   type MissingRefsOptions,
   type SpeedUnit,
 } from '../characters/form';
+import { weaponAttack } from '../characters/weaponAttack';
 import { findSpecies, findSpeciesOption, localized } from '../origins/catalog';
 import type { GuidedChoices } from './choices';
 import {
@@ -31,7 +33,7 @@ import {
   srdClass,
 } from './classData';
 import type { StepContext } from './plan';
-import { startingKit } from './startingEquipment';
+import { startingKit, startingWeapons } from './startingEquipment';
 import { backgroundFields, speciesFields } from './steps';
 
 /**
@@ -81,6 +83,10 @@ export function deriveCharacter(ctx: StepContext, unit: SpeedUnit, locale: Local
     ...classFields(ctx, locale),
     ...(rules2024 ? equipmentFields(ctx, locale, empty.coins) : null),
   };
+  const weapons = weaponsOf(ctx.edition);
+  const scores = Object.fromEntries(ABILITIES.map((a) => [a, Number(draft.abilities[a])])) as AbilityScores;
+  // A key that depends on the weapon only: the same choices give the same character.
+  draft.attacks = startingWeapons(ctx).flatMap((id) => weapons.filter((w) => w.id === id).map((w) => weaponAttack(w, scores, locale, `attack-${id}`)));
   return { ...draft, hpMax: String(suggestedHpMax(draft) ?? '') };
 }
 

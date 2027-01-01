@@ -20,6 +20,7 @@ import {
   type AmountKind,
   type PoolKind,
   type RollSubject,
+  type SmiteSlot,
 } from '@/components/play';
 import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
@@ -44,6 +45,7 @@ import {
   spendClassResource,
   spentSlots,
   takePlaySnapshot,
+  type CharacterAttack,
   type CharacterSpell,
   type FeatureRecovery,
   type PlaySnapshot,
@@ -52,14 +54,24 @@ import {
 } from '@/db';
 import { autoFeatures, formatInteger, groupByLevel, limitedFeatures, metamagicOf, resourcePowers, sheetNumbers, type AutoFeature, type ResourcePower } from '@/features/characters';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
-import { useAttackLine } from '@/hooks/useAttackLine';
+import { useAttackLine, type AttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
-import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, deathSaveOutcome, formatModifier, vitalStatus, type Ability } from '@/rules';
+import {
+  DEATH_SAVE_OUTCOMES,
+  MAX_RECOVERED_SLOT_LEVEL,
+  attackRiders,
+  deathSaveOutcome,
+  formatModifier,
+  smiteDamage,
+  vitalStatus,
+  type Ability,
+  type DamageType,
+} from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
 const MAX_UNDO = 30;
@@ -122,6 +134,8 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [xpOpen, setXpOpen] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
   const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
+  /** Remembered from one attack to the next: a Rage lasts. */
+  const [raging, setRaging] = useState(false);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -265,6 +279,38 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         if (effects && !reducedMotion) setBurst((b) => ({ key: (b?.key ?? 0) + 1, name, color: schoolColors[school] }));
       },
     );
+  };
+
+  const smiteSlots: SmiteSlot[] = [
+    ...shownSlots.map(({ level, available }) => ({ kind: 'slot' as const, level, available })),
+    ...(slots.pact ? [{ kind: 'pact' as const, level: slots.pact.level, available: slots.pact.available }] : []),
+  ];
+
+  const attackSubject = (attack: CharacterAttack, line: AttackLine): RollSubject => {
+    const { riders, smite } = attackRiders(character.edition, character.classes, attack.build);
+    const typeName = (type: DamageType) => t(`damageType.${type}`).toLowerCase();
+    return {
+      title: attack.name,
+      bonus: line.bonus,
+      damage: [
+        ...line.rolls,
+        ...(line.rolls.length > 0 ? riders.filter((r) => r.always) : []).map((r) => ({ ...r.formula, type: r.type ? typeName(r.type) : undefined })),
+      ],
+      extras: {
+        toggles: riders
+          .filter((r) => !r.always)
+          .map((r) => ({ id: r.id, label: r.name[locale], formula: r.formula, on: r.id === 'rage' && raging, onToggle: r.id === 'rage' ? setRaging : undefined })),
+        smite: smite && {
+          name: smite[locale],
+          type: typeName('radiant'),
+          damage: (level, fiendOrUndead) => smiteDamage(character.edition, level, fiendOrUndead),
+          onSpend: (slot) =>
+            act(t('play.done.castSlot', { spell: smite[locale], level: slot.level }), () =>
+              slot.kind === 'pact' ? expendPactSlot(db, character.id) : expendSpellSlot(db, character.id, slot.level),
+            ),
+        },
+      },
+    };
   };
 
   const usesTrack = (name: string, max: number, used: number, change: (delta: 1 | -1) => Promise<boolean>) => (
@@ -451,7 +497,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
               return (
                 <PressableScale
                   key={a.id}
-                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls } })}
+                  onPress={() => setRolling({ subject: attackSubject(a, line) })}
                   // Neither a bonus nor dice: nothing to roll.
                   disabled={line.bonus === null && line.rolls.length === 0}
                   pressedScale={0.985}
@@ -680,6 +726,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           subject={rolling.subject}
           ability={rolling.ability}
           numbers={numbers}
+          smiteSlots={smiteSlots}
           effects={effects}
           onClose={() => setRolling(null)}
           onRolled={(text, natural) => {

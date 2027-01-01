@@ -3,4 +3,4 @@ export { CastBurst } from './CastBurst';
 export { HpBar } from './HpBar';
 export { AmountSheet, CastSheet, type AmountKind, type PoolKind } from './PlaySheets';
 export { ConvertSheet, PowerSheet, RecoverSheet, XpSheet } from './ResourceSheets';
-export { RollSheet, type RollSubject } from './RollSheet';
+export { RollSheet, type RollSubject, type SmiteSlot } from './RollSheet';

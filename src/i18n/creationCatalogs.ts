@@ -109,6 +109,7 @@ export interface CreationCatalog {
         magicInitiate: string;
       };
       languages: { intro: string; common: string; commonBody: string; count: string };
+      attacks: { intro: string; /** `{{list}}`. */ given: string; simple: string; martial: string };
       equipment: {
         intro: string;
         classTitle: string;
@@ -304,6 +305,7 @@ export const enCreation: CreationCatalog = {
       languages: 'Languages',
       languagesAndTools: 'Languages and tools',
       equipment: 'Equipment',
+      attacks: 'Attacks',
       abilities: 'Ability scores',
       boosts: 'Ability score increases',
       raceBonuses: 'Racial increases',
@@ -402,6 +404,12 @@ export const enCreation: CreationCatalog = {
         common: 'Common',
         commonBody: 'Everyone speaks it, you do not choose it.',
         count: 'Languages: {{picked}} of {{count}}',
+      },
+      attacks: {
+        intro: 'Choose the weapons your character uses: each one becomes an attack, worked out from their scores. You can change them on the sheet.',
+        given: 'Already there, from your equipment: {{list}}.',
+        simple: 'Simple weapons',
+        martial: 'Martial weapons',
       },
       equipment: {
         intro: 'Your class and your background each offer a choice: a package of items with a little gold, or gold only to buy your own gear.',
@@ -570,6 +578,7 @@ export const frCreation: CreationCatalog = {
       languages: 'Langues',
       languagesAndTools: 'Langues et outils',
       equipment: 'Équipement',
+      attacks: 'Attaques',
       abilities: 'Caractéristiques',
       boosts: 'Bonus de caractéristiques',
       raceBonuses: 'Bonus raciaux',
@@ -668,6 +677,12 @@ export const frCreation: CreationCatalog = {
         common: 'Commun',
         commonBody: 'Tout le monde le parle, vous ne le choisissez pas.',
         count: 'Langues : {{picked}} sur {{count}}',
+      },
+      attacks: {
+        intro: 'Choisissez les armes de votre personnage : chacune devient une attaque, calculée selon ses caractéristiques. Vous pourrez les modifier sur la fiche.',
+        given: 'Déjà ajoutées, d’après votre équipement : {{list}}.',
+        simple: 'Armes courantes',
+        martial: 'Armes de guerre',
       },
       equipment: {
         intro: 'Votre classe et votre historique proposent chacun un choix : un lot d’objets avec un peu d’or, ou de l’or seulement pour acheter votre propre matériel.',

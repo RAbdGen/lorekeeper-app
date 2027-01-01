@@ -16,6 +16,7 @@ export const STEP_IDS = [
   'languages',
   'languagesAndTools',
   'equipment',
+  'attacks',
   'abilities',
   'boosts',
   'raceBonuses',
@@ -104,6 +105,8 @@ export const STEP_PLANS: Readonly<Record<CharacterEdition, readonly PlannedStep[
     { id: 'classChoices', applies: hasClass },
     { id: 'languages' },
     { id: 'equipment', applies: (ctx) => hasClass(ctx) && ctx.choices.background !== null },
+    // After the packages, whose weapons are attacks already.
+    { id: 'attacks', applies: hasClass },
     // Before the scores: the abilities step shows each total with its bonus.
     { id: 'boosts', applies: backgroundGives((b) => b.abilityOptions.length > 0) },
     { id: 'abilities' },
@@ -123,6 +126,7 @@ export const STEP_PLANS: Readonly<Record<CharacterEdition, readonly PlannedStep[
     { id: 'abilities' },
     { id: 'languagesAndTools' },
     { id: 'equipment' },
+    { id: 'attacks', applies: hasClass },
     { id: 'spells', applies: hasSpells },
     { id: 'persona' },
     { id: 'recap' },

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
+import { Chip } from '@/components/spells';
 import { BottomSheet, Button, Icon, PressableScale, Text } from '@/components/ui';
 import { skillGroups, type SheetNumbers } from '@/features/characters';
 import { useClassName } from '@/hooks/useClassName';
 import { useLocale, useT } from '@/i18n';
 import {
   DICE,
+  addFormulas,
   formatFormula,
   formatModifier,
   rollD20,
@@ -17,6 +19,7 @@ import {
   type DiceFormula,
   type FormulaRoll,
   type RollMode,
+  type SlotLevel,
 } from '@/rules';
 import { colors, hitTarget, radii, spacing } from '@/theme';
 import { Die, ROLL_MS, STAGGER_MS } from './Die';
@@ -27,10 +30,23 @@ export interface RollSubject {
   bonus: number | null;
   /** `type`: the damage type, said on the buttons. */
   damage: (DiceFormula & { type?: string })[];
+  /** What the classes can add to the damage of an attack. */
+  extras?: {
+    /** Added to the first line of damage while on. `onToggle`: told of each change, to remember it. */
+    toggles: { id: string; label: string; formula: DiceFormula; on: boolean; onToggle?: (on: boolean) => void }[];
+    smite: { name: string; damage: (level: SlotLevel, fiendOrUndead: boolean) => DiceFormula; type: string; onSpend: (slot: SmiteSlot) => void } | null;
+  };
   /** An ability check: the skills of the ability are listed under it. */
   skillsOf?: Ability;
   /** A roll that counts once (death save): made on opening, and told when the die lands. */
   once?: { onLanded: (natural: number) => void; note: (natural: number) => string };
+}
+
+/** A spell slot that a Divine Smite can spend. */
+export interface SmiteSlot {
+  kind: 'slot' | 'pact';
+  level: SlotLevel;
+  available: number;
 }
 
 type Shown = { kind: 'd20'; roll: D20Roll } | { kind: 'dice'; roll: FormulaRoll; formula: DiceFormula; label: string };
@@ -40,6 +56,8 @@ interface RollSheetProps {
   subject: RollSubject | null;
   ability?: Ability;
   numbers: SheetNumbers;
+  /** Those of the moment: a Divine Smite spends one while the sheet is open. */
+  smiteSlots: SmiteSlot[];
   /** The dice roll on screen; without it the result is there at once. */
   effects: boolean;
   onClose: () => void;
@@ -48,7 +66,7 @@ interface RollSheetProps {
 }
 
 /** Rolls the dice of the character. Nothing is written: there is nothing to undo. Mounted only while open. */
-export function RollSheet({ subject: initial, ability: initialAbility, numbers, effects, onClose, onRolled }: RollSheetProps) {
+export function RollSheet({ subject: initial, ability: initialAbility, numbers, smiteSlots, effects, onClose, onRolled }: RollSheetProps) {
   const { t } = useT();
   const [subject, setSubject] = useState(initial);
   const [ability, setAbility] = useState(initialAbility ?? null);
@@ -80,7 +98,7 @@ export function RollSheet({ subject: initial, ability: initialAbility, numbers, 
           <Button label={t('grimoire.close')} onPress={onClose} block />
         ) : subject ? (
           // Not before it lands: the buttons would tell a natural 20.
-          <Subject subject={subject} shown={current && landed === current.id ? current.shown : null} onShow={(next) => show(next, subject.title)} />
+          <Subject subject={subject} smiteSlots={smiteSlots} shown={current && landed === current.id ? current.shown : null} onShow={(next) => show(next, subject.title)} />
         ) : ability ? null : (
           <FreeDice onShow={show} />
         )}
@@ -212,9 +230,12 @@ function Result({ shown, note, animated, onLanded }: ResultProps) {
 
 const MODES: readonly RollMode[] = ['disadvantage', 'normal', 'advantage'];
 
-function Subject({ subject, shown, onShow }: { subject: RollSubject; shown: Shown | null; onShow: (shown: Shown) => void }) {
+function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject; smiteSlots: SmiteSlot[]; shown: Shown | null; onShow: (shown: Shown) => void }) {
   const { t } = useT();
-  const { bonus, damage } = subject;
+  const { bonus, extras } = subject;
+  const [on, setOn] = useState(() => new Set(extras?.toggles.filter((x) => x.on).map((x) => x.id)));
+  const added = extras?.toggles.filter((x) => on.has(x.id)).map((x) => x.formula) ?? [];
+  const damage = subject.damage.map((part, i) => (i === 0 && added.length > 0 ? { ...part, ...addFormulas(part, added) } : part));
   const critical = shown?.kind === 'd20' && shown.roll.natural === 20;
   const withType = (dice: string, type?: string) => (type ? `${dice} ${type}` : dice);
   const roll = (formula: RollSubject['damage'][number], double: boolean) =>
@@ -237,6 +258,22 @@ function Subject({ subject, shown, onShow }: { subject: RollSubject; shown: Show
           </View>
         </>
       )}
+      {extras && extras.toggles.length > 0 && damage.length > 0 ? (
+        <View style={styles.dice}>
+          {extras.toggles.map((x) => (
+            <Chip
+              key={x.id}
+              label={`${x.label} +${formatFormula(x.formula)}`}
+              selected={on.has(x.id)}
+              onPress={() => {
+                const next = !on.has(x.id);
+                setOn((s) => new Set(next ? [...s, x.id] : [...s].filter((id) => id !== x.id)));
+                x.onToggle?.(next);
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
       {damage.map((formula, i) => (
         <View key={i} style={styles.row}>
           <Button
@@ -255,6 +292,71 @@ function Subject({ subject, shown, onShow }: { subject: RollSubject; shown: Show
           )}
         </View>
       ))}
+      {extras?.smite ? <Smite smite={extras.smite} slots={smiteSlots} critical={critical} onRoll={roll} /> : null}
+    </>
+  );
+}
+
+interface SmiteProps {
+  smite: NonNullable<NonNullable<RollSubject['extras']>['smite']>;
+  slots: SmiteSlot[];
+  critical: boolean;
+  onRoll: (formula: RollSubject['damage'][number], double: boolean) => void;
+}
+
+/** Divine Smite: which slot, then the damage. Rolling it spends the slot. */
+function Smite({ smite, slots, critical, onRoll }: SmiteProps) {
+  const { t } = useT();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [fiend, setFiend] = useState(false);
+  const keyOf = (slot: SmiteSlot) => `${slot.kind}-${slot.level}`;
+  const slot = slots.find((s) => keyOf(s) === picked && s.available > 0) ?? slots.find((s) => s.available > 0);
+  const button = (double: boolean) => {
+    if (!slot) return null;
+    const formula = { ...smite.damage(slot.level, fiend), type: smite.type };
+    return (
+      <Button
+        label={t(double ? 'play.roll.critical' : 'play.roll.damage', { dice: `${formatFormula(formula, double)} ${smite.type}` })}
+        variant={double === critical ? 'primary' : 'secondary'}
+        onPress={() => {
+          smite.onSpend(slot);
+          onRoll(formula, double);
+        }}
+        style={styles.half}
+      />
+    );
+  };
+  return (
+    <>
+      <Heading>{smite.name}</Heading>
+      {slot ? (
+        <>
+          <Text variant="small" color="textMuted">
+            {t('play.roll.smiteHint')}
+          </Text>
+          <View style={styles.dice}>
+            {slots
+              .filter((s) => s.available > 0)
+              .map((s) => (
+                <Chip
+                  key={keyOf(s)}
+                  label={t(s.kind === 'pact' ? 'play.roll.smitePact' : 'play.roll.smiteSlot', { level: s.level, available: s.available })}
+                  selected={s === slot}
+                  onPress={() => setPicked(keyOf(s))}
+                />
+              ))}
+            <Chip label={t('play.roll.smiteFiend')} selected={fiend} onPress={() => setFiend((v) => !v)} />
+          </View>
+          <View style={styles.row}>
+            {button(false)}
+            {button(true)}
+          </View>
+        </>
+      ) : (
+        <Text variant="small" color="textMuted">
+          {t('play.noSlotLeft')}
+        </Text>
+      )}
     </>
   );
 }

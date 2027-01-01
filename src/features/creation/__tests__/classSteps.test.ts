@@ -60,7 +60,7 @@ function fighter(): GuidedChoices {
 describe('steps written', () => {
   it('the 2014 plan gets none of the 2024 steps that have no 2014 data (feat, languages, equipment, boosts)', () => {
     expect([...stepsWritten('2014')].sort()).toEqual([
-      'abilities', 'alignment', 'background', 'class', 'classChoices', 'identity', 'persona', 'raceBonuses', 'recap', 'species', 'spells', 'subclass',
+      'abilities', 'alignment', 'attacks', 'background', 'class', 'classChoices', 'identity', 'persona', 'raceBonuses', 'recap', 'species', 'spells', 'subclass',
     ]);
     expect(stepsWritten('2024').has('equipment' as StepId)).toBe(true);
     for (const id of ['featAndTool', 'languages', 'equipment', 'boosts'] as const) {
@@ -71,7 +71,7 @@ describe('steps written', () => {
 
   it('walks a Wizard to the recap, in the order of the rules', () => {
     expect(visibleSteps(ctx(wizard()), stepsWritten('2024'))).toEqual([
-      'class', 'background', 'featAndTool', 'species', 'classChoices', 'languages', 'equipment', 'boosts', 'abilities', 'alignment', 'spells', 'identity', 'recap',
+      'class', 'background', 'featAndTool', 'species', 'classChoices', 'languages', 'equipment', 'attacks', 'boosts', 'abilities', 'alignment', 'spells', 'identity', 'recap',
     ]);
     // A Fighter casts nothing; a level 3 one has its subclass step.
     expect(visibleSteps(ctx(fighter()), stepsWritten('2024'))).not.toContain('spells');

@@ -39,6 +39,8 @@ export interface GuidedChoices {
   spells: string[];
   /** The starting equipment package of the class and of the background (2024). */
   equipment: EquipmentChoice;
+  /** Ids of the weapons picked on top of those of the packages (`rules/weapons.ts`). */
+  weapons: string[];
   name: string;
   appearance: string;
   personality: string;
@@ -96,6 +98,7 @@ export function emptyChoices(): GuidedChoices {
     cantrips: [],
     spells: [],
     equipment: emptyEquipmentChoice(),
+    weapons: [],
     name: '',
     appearance: '',
     personality: '',

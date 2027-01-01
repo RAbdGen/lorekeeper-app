@@ -22,6 +22,7 @@ const full = (): GuidedChoices => ({
   cantrips: ['fire-bolt', 'light'],
   spells: ['magic-missile'],
   equipment: { class: 'b', background: 'a' },
+  weapons: ['dagger', 'longbow'],
   name: 'Testeuse « é » 🜁',
   appearance: '',
   personality: 'Ligne 1\nLigne 2',

@@ -39,6 +39,8 @@ export interface AttackBuild {
   attackBonus: number;
   /** Magic bonus to the damage. */
   damageBonus: { kind: 'flat'; value: number } | ({ kind: 'dice' } & DamageDice) | null;
+  /** The weapon of the SRD it was made from (`rules/weapons.ts`): says what can be added to it. */
+  weapon?: string;
 }
 
 export const DEFAULT_ATTACK_BUILD: AttackBuild = {
@@ -86,6 +88,7 @@ export function isAttackBuild(v: unknown): v is AttackBuild {
     typeof v.proficient === 'boolean' &&
     isDamageDice(v.dice) &&
     isInt(v.attackBonus, -99, 99) &&
+    (v.weapon === undefined || (typeof v.weapon === 'string' && /^[a-z-]+$/.test(v.weapon))) &&
     (bonus === null ||
       (isObject(bonus) && (bonus.kind === 'flat' ? isInt(bonus.value, 1, MAX_FLAT_DAMAGE) : bonus.kind === 'dice' && isDamageDice(bonus))))
   );

@@ -103,6 +103,11 @@ export interface PlayCatalogText {
       others: string;
       d20: string;
       advantage: string;
+      /** `{{level}}`, `{{available}}`. */
+      smiteHint: string;
+      smiteSlot: string;
+      smitePact: string;
+      smiteFiend: string;
       disadvantage: string;
       damage: string;
       critical: string;
@@ -277,6 +282,10 @@ export const enPlay: PlayCatalogText = {
       others: 'Another roll',
       d20: 'Roll d20 {{bonus}}',
       advantage: 'Advantage',
+      smiteHint: 'After a hit: rolling the damage spends the slot.',
+      smiteSlot: 'Level {{level}} ({{available}})',
+      smitePact: 'Pact, level {{level}} ({{available}})',
+      smiteFiend: 'Fiend or Undead +1d8',
       disadvantage: 'Disadvantage',
       damage: 'Damage {{dice}}',
       critical: 'Critical {{dice}}',
@@ -450,6 +459,10 @@ export const frPlay: PlayCatalogText = {
       others: 'Un autre jet',
       d20: 'Lancer d20 {{bonus}}',
       advantage: 'Avantage',
+      smiteHint: 'Après une touche : lancer les dégâts dépense l’emplacement.',
+      smiteSlot: 'Niveau {{level}} ({{available}})',
+      smitePact: 'Pacte, niveau {{level}} ({{available}})',
+      smiteFiend: 'Fiélon ou mort-vivant +1d8',
       disadvantage: 'Désavantage',
       damage: 'Dégâts {{dice}}',
       critical: 'Critique {{dice}}',
