@@ -13,6 +13,32 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'all-attack-bonuses',
+    date: '2027-01-01',
+    changes: {
+      fr: [
+        'Jets d’attaque : tous les bonus du SRD sont proposés au moment du jet, selon votre classe, votre sous-classe, votre espèce et vos sorts (Goût du sang, Impact divin, Maléfice, Marque du chasseur, Bénédiction…).',
+        'Les styles de combat, les critiques élargis du Champion, le dé du moine et les armes à deux mains sont pris en compte.',
+        '« Autres bonus » réunit ceux que vous recevez d’un allié, et un bonus libre à saisir, comme 1d6+2.',
+        'L’appli lit aussi vos capacités et sorts perso : « 1d6 dégâts supplémentaires » ou « bonus de +1 aux jets d’attaque » est proposé tout seul.',
+        'Capacités perso : donnez-leur un bonus aux dégâts ou pour toucher, qui peut augmenter avec le niveau.',
+        'Un seul bouton lance tous les dégâts d’une attaque, châtiment compris, avec le total et le détail par type. L’historique garde vos derniers jets.',
+        'Mode Jeu réorganisé : caractéristiques, ressources, emplacements, capacités, attaques, sorts, puis repos.',
+        'Les armes sont rangées par groupe, et les sorts d’un personnage se gèrent aussi depuis Modifier.',
+      ],
+      en: [
+        'Attack rolls: every bonus of the SRD is offered as you roll, by your class, subclass, species and spells (Colossus Slayer, Divine Strike, Hex, Hunter’s Mark, Bless…).',
+        'Fighting Styles, the wider Critical Hits of the Champion, the die of the Monk and weapons held in two hands are counted.',
+        '"Other bonuses" holds those an ally gives you, and a free bonus to type, such as 1d6+2.',
+        'The app also reads your own features and spells: "an extra 1d6 damage" or "a +1 bonus to attack rolls" is offered on its own.',
+        'Custom features: give them a bonus to damage or to hit, which can grow with the level.',
+        'One button rolls all the damage of an attack, Divine Smite included, with the total and the detail by type. A history keeps your last rolls.',
+        'Play mode in a new order: abilities, resources, spell slots, features, attacks, spells, then rests.',
+        'Weapons are sorted by group, and the spells of a character can also be managed from Edit.',
+      ],
+    },
+  },
+  {
     id: 'skills-by-ability',
     date: '2027-01-01',
     changes: {

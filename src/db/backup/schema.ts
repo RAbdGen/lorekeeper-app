@@ -1,5 +1,6 @@
 import { ABILITIES } from '../../rules/abilities';
 import { isResourceId } from '../../rules/classResources';
+import { parseFeatureBonus } from '../../rules/featureBonus';
 import { HIT_DICE } from '../../rules/hitPoints';
 import { SKILL_IDS } from '../../rules/skills';
 import { parseWildShape } from '../../rules/wildShape';
@@ -207,6 +208,7 @@ export const CHILDREN = {
       pinned: bool,
       resource_id: { type: 'json', nullable: true, check: isResourceId },
       resource_cost: intOrNull(1, 99),
+      bonus: json((v) => parseFeatureBonus(v) !== undefined),
       position,
     },
   },

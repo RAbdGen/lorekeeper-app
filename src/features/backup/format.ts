@@ -199,6 +199,19 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       characters: characters.map((c: { row?: object }) => (c?.row ? { ...c, row: { wild_shape: 'null', ...c.row } } : c)),
     };
   },
+  // Schema 17 adds a column to the features of a character: no bonus to the attacks before.
+  16: (data) => {
+    const characters = (data as { characters?: unknown } | null)?.characters;
+    if (!Array.isArray(characters)) return data;
+    return {
+      ...(data as object),
+      characters: characters.map((c: { children?: { character_features?: unknown } }) => {
+        const features = c?.children?.character_features;
+        if (!Array.isArray(features)) return c;
+        return { ...c, children: { ...c.children, character_features: features.map((f: object) => ({ bonus: 'null', ...f })) } };
+      }),
+    };
+  },
 };
 
 export function upgradeData(

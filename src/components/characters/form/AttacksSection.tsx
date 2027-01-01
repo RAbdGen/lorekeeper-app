@@ -15,6 +15,8 @@ import {
   MAX_DAMAGE_DICE,
   MAX_FLAT_DAMAGE,
   formatModifier,
+  WEAPON_GROUPS,
+  weaponGroup,
   weaponsOf,
   type Ability,
   type AttackBuild,
@@ -60,7 +62,13 @@ export function AttacksSection({ draft, update, errorText, derived }: SectionPro
         visible={picking}
         title={t('characterForm.pickWeapon')}
         closeLabel={t('grimoire.close')}
-        options={sortByLabel(weapons, (w) => localized(w.name, locale), locale).map((w) => ({ value: w.id, label: `${localized(w.name, locale)} · ${w.damage.dice}` }))}
+        options={WEAPON_GROUPS.flatMap((group) =>
+          sortByLabel(weapons.filter((w) => weaponGroup(w) === group), (w) => localized(w.name, locale), locale).map((w) => ({
+            value: w.id,
+            label: `${localized(w.name, locale)} · ${w.damage.dice}`,
+            group: t(`characterForm.weaponGroup.${group}`),
+          })),
+        )}
         selected={null}
         onSelect={(id) => {
           const weapon = weapons.find((w) => w.id === id);

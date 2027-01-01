@@ -62,6 +62,7 @@ export default function EditCharacterScreen() {
     <>
       <Stack.Screen options={{ title: t('characterForm.editTitle') }} />
       <CharacterForm
+        characterId={character.id}
         initial={state.draft}
         unit={unit}
         submitLabel={t('characterForm.save')}

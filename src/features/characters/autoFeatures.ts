@@ -9,6 +9,7 @@ import { sortByLabel } from '../../i18n/sortByLabel';
 import { isCustomClassId, isSrdClassId, type ClassId, type SrdClassId } from '../../rules/classes';
 import type { ResourceId } from '../../rules/classResources';
 import { getCustomClasses } from '../../rules/customClasses';
+import type { FeatureBonus } from '../../rules/featureBonus';
 import { featureLimit } from '../../rules/featureLimits';
 import type { RulesEdition } from '../../rules/spellcasting';
 import { findCustom, findSpecies, findSpeciesOption, findSubclass, localized, type OriginLookup } from '../origins/catalog';
@@ -26,6 +27,8 @@ export interface AutoFeature {
   /** Text typed by the user: no tables. */
   custom: boolean;
   /** Its uses, and the points that a feature of the user's own options costs. */
+  /** What a feature of the user's own options adds to the attacks, `gained` levels after the one that gives it. */
+  bonus?: { value: FeatureBonus; gained: number };
   limits?: Pick<CustomFeature, 'maxUses' | 'recovery'> & { oneOnShortRest?: boolean; cost?: { resource: ResourceId; amount: number } };
 }
 
@@ -93,7 +96,9 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
   };
   const userFeatures = (owner: string, features: readonly CustomFeature[], level: number, classId: ClassId | null): AutoFeature[] =>
     features.filter((f) => f.level <= level).flatMap((f) =>
-      make(owner, f, f.level, localized(f.description, locale), { maxUses: f.maxUses, recovery: f.recovery, cost: costOf(f, classId) }),
+      make(owner, f, f.level, localized(f.description, locale), { maxUses: f.maxUses, recovery: f.recovery, cost: costOf(f, classId) }).map((made) =>
+        f.bonus ? { ...made, bonus: { value: f.bonus, gained: level - f.level } } : made,
+      ),
     );
   const customFeatures = (ref: string | null, level: number, classId: ClassId | null = null): AutoFeature[] =>
     userFeatures(ref!, findCustom(lookup, ref)?.features ?? [], level, classId);

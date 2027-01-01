@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { BottomSheet, Icon, PressableScale, Text } from '@/components/ui';
@@ -8,6 +9,8 @@ export interface SheetOption<T extends string> {
   label: string;
   /** Small colour marker before the label (school colour). */
   color?: string;
+  /** Title above it and those that follow with the same one. */
+  group?: string;
 }
 
 interface OptionSheetProps<T extends string> {
@@ -55,14 +58,15 @@ export function OptionList<T extends string>({
   return (
     <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
       {allLabel ? <OptionRow label={allLabel} selected={selected === null} onPress={() => onSelect(null)} /> : null}
-      {options.map((option) => (
-        <OptionRow
-          key={option.value}
-          label={option.label}
-          color={option.color}
-          selected={selected === option.value}
-          onPress={() => onSelect(option.value)}
-        />
+      {options.map((option, i) => (
+        <Fragment key={option.value}>
+          {option.group && option.group !== options[i - 1]?.group ? (
+            <Text variant="bodyStrong" color="accent" accessibilityRole="header" style={styles.group}>
+              {option.group}
+            </Text>
+          ) : null}
+          <OptionRow label={option.label} color={option.color} selected={selected === option.value} onPress={() => onSelect(option.value)} />
+        </Fragment>
       ))}
     </ScrollView>
   );
@@ -108,4 +112,5 @@ const styles = StyleSheet.create({
   },
   dot: { width: 10, height: 10, borderRadius: radii.pill },
   rowLabel: { flex: 1 },
+  group: { marginTop: spacing.lg },
 });

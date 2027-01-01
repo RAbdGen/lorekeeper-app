@@ -24,6 +24,7 @@ import type { ClassId } from '../../rules/classes';
 import { feetToMeters, metersToFeet } from '../../rules/combat';
 import { fixedHitPointMax } from '../../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL } from '../../rules/proficiency';
+import type { FeatureBonus } from '../../rules/featureBonus';
 import { SKILL_IDS, type ProficiencyRank, type SkillId } from '../../rules/skills';
 import { MAX_SPELL_LEVEL } from '../../rules/spellcasting';
 
@@ -63,6 +64,8 @@ export interface FeatureDraft {
   recovery: FeatureRecovery | null;
   /** Points of a class resource it spends; `amount` as typed. */
   cost: { resource: ResourceId; amount: string } | null;
+  /** What it adds to the attacks. */
+  bonus: FeatureBonus | null;
 }
 
 export interface AttackDraft {
@@ -152,7 +155,7 @@ export function emptyClassDraft(classId: ClassId | null = null): ClassDraft {
 }
 
 export function emptyFeatureDraft(): FeatureDraft {
-  return { key: newKey('feature'), name: '', description: '', source: 'class', maxUses: '', recovery: null, cost: null };
+  return { key: newKey('feature'), name: '', description: '', source: 'class', maxUses: '', recovery: null, cost: null, bonus: null };
 }
 
 export function emptyAttackDraft(): AttackDraft {
@@ -453,6 +456,7 @@ export function draftFromCharacter(c: Character, unit: SpeedUnit): CharacterDraf
       maxUses: text(f.maxUses),
       recovery: f.recovery,
       cost: f.cost && { resource: f.cost.resource, amount: String(f.cost.amount) },
+      bonus: f.bonus,
     })),
     attacks: c.attacks.map((a) => ({
       key: newKey('attack'),
@@ -641,7 +645,7 @@ export function validateDraft(draft: CharacterDraft, unit: SpeedUnit): DraftResu
 
   // Lists: a row left completely empty is dropped, a started one needs a name.
   const features = draft.features.flatMap((f, i) => {
-    const blank = f.name.trim() === '' && f.description.trim() === '' && f.maxUses.trim() === '';
+    const blank = f.name.trim() === '' && f.description.trim() === '' && f.maxUses.trim() === '' && !f.bonus;
     if (blank) return [];
     if (f.name.trim() === '') v.errors[`features.${i}.name`] = { code: 'required' };
     const maxUses = v.int(`features.${i}.maxUses`, f.maxUses, 1, 99);
@@ -654,6 +658,7 @@ export function validateDraft(draft: CharacterDraft, unit: SpeedUnit): DraftResu
         maxUses,
         recovery: maxUses === null ? null : f.recovery,
         cost: f.cost && { resource: f.cost.resource, amount: v.int(`features.${i}.cost`, f.cost.amount, 1, 99, true) },
+        bonus: f.bonus,
       },
     ];
   });

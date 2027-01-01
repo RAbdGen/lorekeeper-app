@@ -6,6 +6,7 @@ import {
   getCharacter,
   getClassResources,
   getFeatureUses,
+  getSpell,
   getSpellSlots,
   listCharacterSpells,
   listCharacters,
@@ -64,6 +65,8 @@ export interface CharacterSheetData {
   spells: CharacterSpell[];
   /** Those, and the ones its subclasses give: what the sheet and the play mode show. */
   sheetSpells: CharacterSpell[];
+  /** The texts of those the user wrote or imported, by slug: what they add to an attack is read in them. */
+  spellTexts: Record<string, string>;
   slots: SpellSlotState;
   resources: ResourceState[];
   /** Uses spent of the features of the user's own options, by feature key. */
@@ -83,7 +86,9 @@ export function useCharacterSheet(characterId: number, locale: Locale) {
       getFeatureUses(db, characterId),
     ]);
     const sheetSpells = await withSubclassSpells(db, character, spells, locale);
-    return { character, spells, sheetSpells, slots, resources, featureUses };
+    const typed = await Promise.all(sheetSpells.filter((s) => s.spell.source !== 'srd').map((s) => getSpell(db, s.spellId, locale)));
+    const spellTexts = Object.fromEntries(typed.flatMap((s) => (s ? [[s.slug, s.description]] : [])));
+    return { character, spells, sheetSpells, spellTexts, slots, resources, featureUses };
   }, [db, characterId, locale]);
   return useFocusedLoad<CharacterSheetData>(load);
 }

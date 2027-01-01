@@ -19,6 +19,7 @@ export type SectionId =
   | 'saves'
   | 'skills'
   | 'spellcasting'
+  | 'spells'
   | 'features'
   | 'attacks'
   | 'proficiencies'

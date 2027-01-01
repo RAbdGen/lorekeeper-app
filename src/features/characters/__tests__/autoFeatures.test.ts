@@ -26,7 +26,7 @@ const sheet = (classes: Row[], extra: Partial<Character> = {}) => ({
   classes: classes.map((c, id) => ({ id, subclass: null, subclassRef: null, hitDiceUsed: 0, spellSaveDcOverride: null, spellAttackOverride: null, ...c })),
 });
 const own = (name: string, extra: Partial<CharacterFeature> = {}): CharacterFeature => ({
-  id: 7, name, description: 'À moi.', source: 'class', maxUses: null, usesSpent: 0, recovery: null, pinned: false, cost: null, ...extra,
+  id: 7, name, description: 'À moi.', source: 'class', maxUses: null, usesSpent: 0, recovery: null, pinned: false, cost: null, bonus: null, ...extra,
 });
 const keys = (character: ReturnType<typeof sheet>) => autoFeatures(character, lookup, 'fr').flatMap((g) => g.features.map((f) => f.key));
 
