@@ -13,11 +13,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
-    id: 'custom-options-indent',
+    id: 'alphabetical-lists',
     date: '2026-12-31',
     changes: {
-      fr: ['Mes options perso : les options d’une espèce sont alignées avec le reste de la page.'],
-      en: ['My custom options: the options of a species now line up with the rest of the page.'],
+      fr: [
+        'Les compétences, écoles de magie, langues, lignages et options de classe sont maintenant dans l’ordre alphabétique partout.',
+        'Mes options perso : les options d’une espèce sont alignées avec le reste de la page.',
+      ],
+      en: [
+        'Skills, schools of magic, languages, lineages and class options are now in alphabetical order everywhere.',
+        'My custom options: the options of a species now line up with the rest of the page.',
+      ],
     },
   },
   {

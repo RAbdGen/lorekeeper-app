@@ -25,7 +25,7 @@ import { useBottomInset } from '@/hooks/useBottomInset';
 import { useCustomClasses } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useScreenExit } from '@/hooks/useScreenExit';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import { ABILITIES, HIT_DICE, MAX_CHARACTER_LEVEL, SKILL_IDS, customClassId, type CasterProgression } from '@/rules';
 import { colors, hitTarget, screenGutter, spacing } from '@/theme';
 
@@ -198,7 +198,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
           />
           <Field label={t('wiki.class.skills')} hint={t('customClass.skillsHint')}>
             <View style={styles.chips}>
-              {SKILL_IDS.map((skill) => (
+              {sortByLabel(SKILL_IDS, (s) => t(`skill.${s}`), locale).map((skill) => (
                 <Chip
                   key={skill}
                   label={t(`skill.${skill}`)}

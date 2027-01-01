@@ -31,7 +31,7 @@ export function useSummaryLines(): (entry: OriginEntry) => string[] {
           s.abilities.map((a) => t(`ability.${a}.abbr`)).join(' · '),
           s.feat ? t('origins.featLine', { feat: s.feat }) : null,
         ].filter((x): x is string => !!x);
-        return [first.join(' · '), s.skills.map((skill) => t(`skill.${skill}`)).join(', ')].filter((line) => line !== '');
+        return [first.join(' · '), s.skills.map((skill) => t(`skill.${skill}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ')].filter((line) => line !== '');
       }
       case 'subclass':
         return [t('origins.subclassLine', { category: s.category, level: s.firstLevel })];

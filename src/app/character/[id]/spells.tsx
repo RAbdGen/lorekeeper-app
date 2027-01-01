@@ -32,7 +32,7 @@ import { useBottomInset } from '@/hooks/useBottomInset';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useSpellEntries } from '@/hooks/useSpellEntries';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import { isSrdClassId, type ClassId } from '@/rules';
 import { colors, schoolColors, screenGutter, spacing } from '@/theme';
 
@@ -96,8 +96,8 @@ export default function CharacterSpellsScreen() {
   }, []);
   const patch = useCallback((change: Partial<SpellFilters>) => setFilters((f) => ({ ...f, ...change })), []);
   const schoolOptions = useMemo<SheetOption<SpellSchool>[]>(
-    () => SPELL_SCHOOLS.map((value) => ({ value, label: t(`school.${value}`), color: schoolColors[value] })),
-    [t],
+    () => sortByLabel(SPELL_SCHOOLS.map((value) => ({ value, label: t(`school.${value}`), color: schoolColors[value] })), (o) => o.label, locale),
+    [t, locale],
   );
 
   const renderItem = useCallback(

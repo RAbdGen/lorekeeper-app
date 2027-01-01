@@ -25,7 +25,7 @@ import {
 import { localized, subclassEntries } from '@/features/origins';
 import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import { SKILL_IDS, isSrdClassId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
 import { OriginChoices } from './OriginChoices';
@@ -140,7 +140,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
           <Heading>{t('creation.guide.classChoices.acquiredTitle')}</Heading>
           {acquired.map(({ source, skills }) => (
             <Text key={source} variant="body">
-              {t(`creation.guide.classChoices.acquired.${source}`, { list: skills.map((s) => t(`skill.${s}`)).join(', ') })}
+              {t(`creation.guide.classChoices.acquired.${source}`, { list: skills.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ') })}
             </Text>
           ))}
         </View>
@@ -152,7 +152,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
             {t('creation.guide.classChoices.raceSkillsCount', { picked: raceSkills.length, count: race.pick })}
           </Text>
           <View style={styles.chips} accessibilityLabel={t('creation.guide.classChoices.raceSkillsTitle')}>
-            {raceOffered.map((skill) => (
+            {sortByLabel(raceOffered, (s) => t(`skill.${s}`), locale).map((skill) => (
               <Chip
                 key={skill}
                 label={t(`skill.${skill}`)}
@@ -168,7 +168,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
         {t('creation.guide.classChoices.skillsCount', { picked: classSkills.length, count: skills.count })}
       </Text>
       <View style={styles.chips} accessibilityLabel={t('creation.guide.classChoices.skillsTitle')}>
-        {offered.map((skill) => (
+        {sortByLabel(offered, (s) => t(`skill.${s}`), locale).map((skill) => (
           <Chip
             key={skill}
             label={t(`skill.${skill}`)}
@@ -185,7 +185,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
             <Text variant="small" color="textMuted">
               {t('creation.guide.classChoices.pickCount', { count: spec.count, picked: picked.length })}
             </Text>
-            {spec.options.map((option) => {
+            {sortByLabel(spec.options, (o) => localized(o.name, locale), locale).map((option) => {
               const selected = picked.includes(option.id);
               return (
                 <OptionChoice

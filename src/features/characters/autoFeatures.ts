@@ -5,6 +5,7 @@ import type { Character, CharacterFeature } from '../../db/characters';
 import type { CustomFeature } from '../../db/customOrigins';
 import { featureKey } from '../../db/featureKeys';
 import type { Locale } from '../../db/spells';
+import { sortByLabel } from '../../i18n/sortByLabel';
 import { isSrdClassId, type SrdClassId } from '../../rules/classes';
 import type { ResourceId } from '../../rules/classResources';
 import { getCustomClasses } from '../../rules/customClasses';
@@ -264,7 +265,7 @@ const metamagicList = (edition: RulesEdition): ListedOption[] =>
 export function metamagicChoices(edition: RulesEdition, level: number, locale: Locale): MetamagicChoices | null {
   const allowed = METAMAGIC_KNOWN[edition].find(([from]) => level >= from)?.[1];
   if (allowed === undefined) return null;
-  const options = metamagicList(edition).map((o) => ({
+  const options = sortByLabel(metamagicList(edition), (o) => localized(o.name, locale), locale).map((o) => ({
     id: o.id,
     power: {
       key: `metamagic/${o.id}`,

@@ -26,7 +26,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import type { ClassId } from '@/rules';
 import { colors, radii, screenGutter, spacing } from '@/theme';
 
@@ -89,7 +89,7 @@ export default function ManageCustomOriginsScreen() {
     { value: 'class', label: t('customClass.kind') },
   ];
   const classOptions: SheetOption<ClassId>[] = classIds.map((value) => ({ value, label: classLabel(value) }));
-  const speciesOptions: SheetOption<string>[] = speciesEntries(lookup, locale).map((e) => ({
+  const speciesOptions: SheetOption<string>[] = sortByLabel(speciesEntries(lookup, locale), (e) => e.name, locale).map((e) => ({
     value: e.ref,
     label:
       e.tier === 'custom'

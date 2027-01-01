@@ -70,7 +70,7 @@ describe('species picker rows', () => {
   it('lists the options of a species with the user’s own ones, and those of a custom species', () => {
     const list = rows('2024');
     const elfOptions = list.filter((r) => r.type === 'option' && r.entry.ref === 'srd:2024:elf').map((r) => r.key);
-    expect(elfOptions).toEqual(['option:srd:2024:elf/drow', 'option:srd:2024:elf/high-elf', 'option:srd:2024:elf/wood-elf', 'option:custom:1']);
+    expect(elfOptions).toEqual(['option:srd:2024:elf/drow', 'option:srd:2024:elf/wood-elf', 'option:srd:2024:elf/high-elf', 'option:custom:1']);
     expect(list.find((r) => r.key === 'family:srd:2024:elf')).toMatchObject({ optionCount: 4, expanded: true });
     expect(keys(list)).toContain('option:custom:3');
   });

@@ -17,7 +17,7 @@ import {
   type BoostChoice,
 } from '@/features/creation';
 import { localized } from '@/features/origins';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import { ABILITIES, type Ability } from '@/rules';
 import { spacing } from '@/theme';
 import { Heading, Intro, ScoreStepper } from './parts';
@@ -83,7 +83,7 @@ export function LanguagesStep({ ctx, update }: StepProps) {
       </OptionChoice>
       <Heading>{t('creation.guide.languages.count', { picked: languages.length, count: LANGUAGE_PICKS })}</Heading>
       <View style={styles.chips}>
-        {STANDARD_LANGUAGES.map((language) => (
+        {sortByLabel(STANDARD_LANGUAGES, (l) => localized(l.name, locale), locale).map((language) => (
           <Chip
             key={language.id}
             label={localized(language.name, locale)}

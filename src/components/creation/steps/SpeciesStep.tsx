@@ -8,7 +8,7 @@ import { Text } from '@/components/ui';
 import { backgroundSkills, chooseSpecies, chooseSpeciesOption, speciesSkillChoice } from '@/features/creation';
 import { findCustom, speciesEntries, speciesWithOption, type OriginEntry } from '@/features/origins';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import { spacing } from '@/theme';
 import { DigestView } from '../DigestView';
 import { OriginChoices } from './OriginChoices';
@@ -76,6 +76,7 @@ function Options({ entry, ctx, update }: Pick<StepProps, 'ctx' | 'update'> & { e
 /** The skill the species lets pick (Elf, Human): the ones the background already gives are not offered (the class comes after). */
 function SkillPick({ ctx, update }: Pick<StepProps, 'ctx' | 'update'>) {
   const { t } = useT();
+  const { locale } = useLocale();
   const from = speciesSkillChoice(ctx);
   if (!from) return null;
   const { speciesSkill } = ctx.choices;
@@ -87,7 +88,7 @@ function SkillPick({ ctx, update }: Pick<StepProps, 'ctx' | 'update'>) {
         {t('creation.species.skillHint')}
       </Text>
       <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('creation.species.skillTitle')}>
-        {from
+        {sortByLabel(from, (s) => t(`skill.${s}`), locale)
           .filter((s) => !taken.includes(s))
           .map((skill) => (
             <Chip

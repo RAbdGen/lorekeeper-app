@@ -48,10 +48,11 @@ export default function WikiClassScreen() {
 /** "Choose 2 from: Arcana, History", or any skill. */
 function useSkillsText(): (count: number, from: readonly SkillId[]) => string {
   const { t } = useT();
+  const { locale } = useLocale();
   return (count, from) =>
     from.length === 0 || from.length >= SKILL_IDS.length
       ? t('wiki.class.skillsAny', { count })
-      : t('wiki.class.skillsFrom', { count, list: from.map((s) => t(`skill.${s}`)).join(', ') });
+      : t('wiki.class.skillsFrom', { count, list: from.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ') });
 }
 
 /** The subclasses of the chosen edition (both: 2024 first, then 2014), SRD then the index's then the user's own. */
