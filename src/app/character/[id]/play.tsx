@@ -653,6 +653,11 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         <PowerSheet
           power={power}
           available={resources.find((r) => r.id === power.resource)?.available ?? 0}
+          useLabel={
+            power.cost === 1 && (power.resource === 'channel_divinity' || power.resource === 'paladin_channel_divinity')
+              ? t('play.uses.spend', { name: resources.find((r) => r.id === power.resource)?.name[locale] ?? power.name })
+              : undefined
+          }
           onClose={() => setPower(null)}
           onUse={(cost) => {
             setPower(null);

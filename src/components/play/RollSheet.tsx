@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
 import { BottomSheet, Button, Icon, PressableScale, Text } from '@/components/ui';
-import type { SheetNumbers } from '@/features/characters';
+import { skillGroups, type SheetNumbers } from '@/features/characters';
 import { useClassName } from '@/hooks/useClassName';
 import { useLocale, useT } from '@/i18n';
 import {
@@ -344,20 +344,26 @@ function AbilityMenu({ numbers, ability, onPick }: PickProps & { ability: Abilit
   );
 }
 
-/** The skills, all or those of one ability (none for Constitution). */
+/** The skills by ability, all or those of one ability (none for Constitution). */
 function Skills({ numbers, ability, onPick }: PickProps & { ability?: Ability }) {
   const { t } = useT();
   const { locale } = useLocale();
-  const skills = numbers.skills
-    .filter((s) => ability === undefined || s.ability === ability)
-    .map((s) => ({ id: s.skill, name: t(`skill.${s.skill}`), bonus: s.bonus.value }))
-    .sort((a, b) => a.name.localeCompare(b.name, locale));
-  if (skills.length === 0) return null;
+  const groups = skillGroups((s) => t(`skill.${s}`), locale).filter((g) => ability === undefined || g.ability === ability);
+  if (groups.length === 0) return null;
   return (
     <>
       <Heading>{t('sheet.skills')}</Heading>
-      {skills.map((s) => (
-        <RollLine key={s.id} name={s.name} bonus={s.bonus} onPick={onPick} />
+      {groups.map((g) => (
+        <View key={g.ability}>
+          {ability === undefined ? (
+            <Text variant="label" color="textMuted" accessibilityRole="header" style={styles.group}>
+              {t(`ability.${g.ability}.name`)}
+            </Text>
+          ) : null}
+          {g.skills.map((skill) => (
+            <RollLine key={skill} name={t(`skill.${skill}`)} bonus={numbers.skills.find((s) => s.skill === skill)!.bonus.value} onPick={onPick} />
+          ))}
+        </View>
       ))}
     </>
   );
@@ -456,6 +462,7 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   step: { width: hitTarget, height: hitTarget, alignItems: 'center', justifyContent: 'center' },
   heading: { marginTop: spacing.md },
+  group: { marginTop: spacing.sm },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: hitTarget },
   value: {
     minWidth: 76,

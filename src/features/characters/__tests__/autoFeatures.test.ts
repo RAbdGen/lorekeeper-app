@@ -120,6 +120,26 @@ describe('powers', () => {
     expect(ki(20)).toHaveLength(8);
   });
 
+  it.each(['fr', 'en'] as const)('lists the effects of Channel Divinity (%s)', (locale) => {
+    const of = (edition: '2014' | '2024', classId: 'cleric' | 'paladin', level: number, subclass: string) =>
+      resourcePowers(sheet([{ classId, level, subclassRef: `srd:${edition}:${subclass}` }], { edition }), lookup, locale);
+    const names = (powers: ReturnType<typeof of>) => powers.map((p) => p.name);
+    const fr = locale === 'fr';
+    const cleric14 = of('2014', 'cleric', 2, 'life-domain');
+    expect(names(cleric14)).toEqual(fr ? ['Renvoi des morts-vivants', 'Survivance'] : ['Turn Undead', 'Preserve Life']);
+    // Its second paragraph as well.
+    expect(cleric14[0].text.split('\n')).toHaveLength(2);
+    expect(of('2014', 'cleric', 1, 'life-domain')).toEqual([]);
+    expect(names(of('2024', 'cleric', 3, 'life-domain'))).toEqual(
+      fr ? ['Étincelle divine', 'Renvoi des morts-vivants', 'Survivance'] : ['Divine Spark', 'Turn Undead', 'Preserve Life'],
+    );
+    const paladin14 = of('2014', 'paladin', 3, 'oath-of-devotion');
+    expect(names(paladin14)).toEqual(fr ? ['Arme sacrée', 'Renvoi des impies'] : ['Sacred Weapon', 'Turn the Unholy']);
+    expect(paladin14.map((p) => p.text.split('\n').length)).toEqual([2, 2]);
+    expect(of('2024', 'paladin', 9, 'oath-of-devotion')).toHaveLength(3);
+    expect([...cleric14, ...paladin14].every((p) => p.cost === 1 && p.resource.endsWith('channel_divinity'))).toBe(true);
+  });
+
   it('adds the features of a custom subclass that cost points, unless the sheet has its own with a cost', () => {
     const strike = {
       id: 'f1', level: 3, name: { fr: 'Frappe test', en: '' }, description: { fr: 'Texte.', en: '' }, maxUses: 2, recovery: 'short_rest' as const,

@@ -19,11 +19,11 @@ import {
   formatSpeedValue,
   groupByLevel,
   outOfMode,
+  skillGroups,
   spellEditionBadgeMode,
   type AutoFeatureGroup,
   type SheetNumbers,
 } from '@/features/characters';
-import { normalizeText } from '@/features/spells';
 import { useAttackLine } from '@/hooks/useAttackLine';
 import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
@@ -178,31 +178,26 @@ export function DeathSaveRow({ label, count, tone, last }: { label: string; coun
 
 export function SkillsTab({ numbers, locale }: TabProps) {
   const { t } = useT();
-  const skills = useMemo(
-    () =>
-      [...numbers.skills].sort((a, b) => {
-        const x = normalizeText(t(`skill.${a.skill}`));
-        const y = normalizeText(t(`skill.${b.skill}`));
-        return x < y ? -1 : x > y ? 1 : 0;
-      }),
-    // The translated names change with the locale.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [numbers.skills, locale, t],
-  );
+  const groups = skillGroups((s) => t(`skill.${s}`), locale);
   return (
     <View style={styles.tab}>
-      <SheetSection title={t('sheet.skills')}>
-        {skills.map((s, i) => (
-          <ValueRow
-            key={s.skill}
-            label={`${t(`skill.${s.skill}`)}  ·  ${t(`ability.${s.ability}.abbr`)}`}
-            value={formatModifier(s.bonus.value)}
-            computed={s.bonus}
-            mark={<RankMark rank={s.rank} />}
-            last={i === skills.length - 1}
-          />
-        ))}
-      </SheetSection>
+      {groups.map(({ ability, skills }) => (
+        <SheetSection key={ability} title={t(`ability.${ability}.name`)}>
+          {skills.map((skill, i) => {
+            const { bonus, rank } = numbers.skills.find((s) => s.skill === skill)!;
+            return (
+              <ValueRow
+                key={skill}
+                label={t(`skill.${skill}`)}
+                value={formatModifier(bonus.value)}
+                computed={bonus}
+                mark={<RankMark rank={rank} />}
+                last={i === skills.length - 1}
+              />
+            );
+          })}
+        </SheetSection>
+      ))}
       <View style={styles.legend}>
         <RankMark rank={1} />
         <Text variant="caption" color="textMuted">

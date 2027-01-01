@@ -14,6 +14,8 @@ export const RESOURCE_IDS = [
   'wild_shape',
   'arcane_recovery',
   'natural_recovery',
+  'channel_divinity',
+  'paladin_channel_divinity',
 ] as const;
 export type SrdResourceId = (typeof RESOURCE_IDS)[number];
 /** The resource of one of the user's own classes has the id of the class: each has one at most. */
@@ -139,6 +141,26 @@ const SPECS: readonly Spec[] = [
     max2014: (level) => (level >= 2 ? 1 : 0),
     max2024: (level) => (level >= 6 ? 1 : 0),
     recovery: { 2024: { short: 'none', long }, 2014: { short: 'none', long } },
+  },
+  // shortcut: a 2014 Cleric/Paladin gets both counters, where the SRD 5.1 (Multiclassing) gives no additional use;
+  // merge them if someone plays it. In 2024 each class has its own uses.
+  {
+    id: 'channel_divinity',
+    classId: 'cleric',
+    column: 'channel-divinity',
+    kind: 'pips',
+    // SRD 5.1, Cleric, "Channel Divinity": once between rests from level 2, twice from 6, three times from 18.
+    max2014: (level) => (level >= 18 ? 3 : level >= 6 ? 2 : level >= 2 ? 1 : 0),
+    recovery: { 2024: { short: 'one', long }, 2014: { short: 'all', long } },
+  },
+  {
+    id: 'paladin_channel_divinity',
+    classId: 'paladin',
+    column: 'channel-divinity',
+    kind: 'pips',
+    // SRD 5.1, Paladin, "Sacred Oath": once between rests, from level 3.
+    max2014: (level) => (level >= 3 ? 1 : 0),
+    recovery: { 2024: { short: 'one', long }, 2014: { short: 'all', long } },
   },
 ];
 

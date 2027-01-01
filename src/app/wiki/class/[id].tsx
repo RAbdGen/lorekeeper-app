@@ -23,6 +23,8 @@ import {
 import { Button, Text } from '@/components/ui';
 import { FeatureDrawer, useAbilityList } from '@/components/wiki';
 import { loadSrdClass, type SrdClass } from '@/data/classes';
+import { loadSrd51Class } from '@/data/classes51';
+import type { OriginEdition } from '@/data/origins';
 import { customOriginName, type CustomClass } from '@/db';
 import { filterOriginEntries, localized, otherLocale, subclassEntries, type OriginEntry } from '@/features/origins';
 import { classFeaturesByLevel } from '@/features/wiki';
@@ -35,12 +37,13 @@ import { useLocale, useT } from '@/i18n';
 import { SKILL_IDS, isCustomClassId, isSrdClassId, proficiencyBonus, type Ability, type ClassId, type SkillId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
 
-/** Wiki: one class, of the SRD (2024) or of the user: key figures, subclasses, then its features level by level. */
+/** Wiki: one class, of the SRD (`edition`, by default the one of the grimoire) or of the user: key figures, subclasses, then its features level by level. */
 export default function WikiClassScreen() {
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const params = useLocalSearchParams<{ id?: string | string[]; edition?: string | string[] }>();
   const id = stringParam(params.id);
+  const [chosen] = useGrimoireEdition();
   const classes = useCustomClasses();
-  if (id && isSrdClassId(id)) return <ClassPage classId={id} />;
+  if (id && isSrdClassId(id)) return <ClassPage classId={id} edition={(stringParam(params.edition) ?? chosen) === '2014' ? '2014' : '2024'} />;
   const custom = id && isCustomClassId(id) ? classes.get(id) : undefined;
   return custom ? <CustomClassPage cls={custom} /> : <OriginMissing loading={false} />;
 }
@@ -55,18 +58,19 @@ function useSkillsText(): (count: number, from: readonly SkillId[]) => string {
       : t('wiki.class.skillsFrom', { count, list: from.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ') });
 }
 
-/** The subclasses of the chosen edition (both: 2024 first, then 2014), SRD then the index's then the user's own. */
-function useSubclasses(classId: ClassId): OriginEntry[] {
+/** The subclasses of `only`, or of the chosen edition (both: 2024 first, then 2014), SRD then the index's then the user's own. */
+function useSubclasses(classId: ClassId, only?: OriginEdition): OriginEntry[] {
   const { locale } = useLocale();
   const { lookup } = useOriginLookup();
-  const [edition] = useGrimoireEdition();
+  const [chosen] = useGrimoireEdition();
+  const edition = only ?? chosen;
   return useMemo(
     () => filterOriginEntries(subclassEntries(lookup, classId, locale), { edition: edition === '2014' ? '2014' : '2024', includeOtherEdition: edition === 'both', query: '' }),
     [lookup, classId, locale, edition],
   );
 }
 
-function SubclassCards({ entries }: { entries: readonly OriginEntry[] }) {
+function SubclassCards({ entries, edition = '2024' }: { entries: readonly OriginEntry[]; edition?: OriginEdition }) {
   const router = useRouter();
   const guard = useNavigationGuard();
   const summaryLines = useSummaryLines();
@@ -76,7 +80,7 @@ function SubclassCards({ entries }: { entries: readonly OriginEntry[] }) {
         <OriginCard
           key={entry.ref}
           entry={entry}
-          characterEdition="2024"
+          characterEdition={edition}
           current={false}
           lines={summaryLines(entry)}
           onPress={() => guard(() => openOriginDetail(router, 'subclass', { ref: entry.ref }))}
@@ -209,21 +213,23 @@ function CustomClassPage({ cls }: { cls: CustomClass }) {
   );
 }
 
-function ClassPage({ classId }: { classId: SrdClass['id'] }) {
+function ClassPage({ classId, edition }: { classId: SrdClass['id']; edition: OriginEdition }) {
   const { t } = useT();
   const { locale } = useLocale();
   const bottom = useBottomInset(spacing.xxl);
   const abilities = useAbilityList();
   const skillsText = useSkillsText();
-  const subclasses = useSubclasses(classId);
-  const cls = useMemo(() => loadSrdClass(classId), [classId]);
+  const subclasses = useSubclasses(classId, edition);
+  // The SRD 5.1 has neither a primary ability nor an introduction.
+  const srd2024 = edition === '2024' ? loadSrdClass(classId) : null;
+  const cls = srd2024 ?? loadSrd51Class(classId);
   const groups = useMemo(() => classFeaturesByLevel(cls), [cls]);
   const name = localized(cls.name, locale);
   const otherName = localized(cls.name, otherLocale(locale));
 
   const facts = [
     { label: t('wiki.class.hitDie'), value: `d${cls.hitDie}` },
-    { label: t('wiki.class.primaryAbility'), value: abilities(cls.primaryAbility) },
+    ...(srd2024 ? [{ label: t('wiki.class.primaryAbility'), value: abilities(srd2024.primaryAbility) }] : []),
     { label: t('wiki.class.savingThrows'), value: cls.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') },
     { label: t('wiki.class.skills'), value: skillsText(cls.skills.count, cls.skills.from) },
     { label: t('wiki.class.weapons'), value: localized(cls.weapons.text, locale) },
@@ -252,15 +258,15 @@ function ClassPage({ classId }: { classId: SrdClass['id'] }) {
             {otherName}
           </Text>
         ) : null}
-        <OriginBadges tier="srd" edition="2024" mode="always" />
+        <OriginBadges tier="srd" edition={edition} mode="always" />
       </View>
 
       <FactCard rows={facts} />
-      <Markup text={localized(cls.intro, locale)} />
+      {srd2024 ? <Markup text={localized(srd2024.intro, locale)} /> : null}
 
       {subclasses.length > 0 ? (
         <DetailSection title={t('wiki.class.subclasses')}>
-          <SubclassCards entries={subclasses} />
+          <SubclassCards entries={subclasses} edition={edition} />
         </DetailSection>
       ) : null}
 
@@ -303,7 +309,7 @@ function ClassPage({ classId }: { classId: SrdClass['id'] }) {
         ))}
       </DetailSection>
 
-      <SrdFooter edition="2024" />
+      <SrdFooter edition={edition} />
     </ScrollView>
   );
 }

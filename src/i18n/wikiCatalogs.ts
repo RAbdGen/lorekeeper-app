@@ -18,7 +18,6 @@ export interface WikiCatalogText {
     searchPlaceholder: string;
     searchLabel: string;
     /** Shown on the class list when the 2014 rules are chosen: the SRD classes are the 2024 ones. */
-    classes2014Note: string;
     noResultBody: string;
     or: string;
     and: string;
@@ -74,7 +73,7 @@ export const enWiki: WikiCatalogText = {
       spells: { title: 'Spells', body: 'The grimoire, with its filters.' },
     },
     intros: {
-      classes: 'The 12 classes of the SRD 5.2.1, and your own. Their subclasses are on each class page.',
+      classes: 'The 12 classes of the SRD, and your own. Their subclasses are on each class page.',
       species: 'Every species with its lineages and legacies. Tap a card to read it.',
       race: 'Every race with its subraces. Tap a card to read it.',
       background: 'Every background. Tap a card to read it.',
@@ -83,7 +82,6 @@ export const enWiki: WikiCatalogText = {
     searchPlaceholder: 'Search by name',
     searchLabel: 'Search by name, in English or French',
     noResultBody: 'Try another name.',
-    classes2014Note: 'The class pages follow the 2024 rules (SRD 5.2.1). Subclasses are listed for the edition you chose.',
     or: ' or ',
     and: ' and ',
     class: {
@@ -131,7 +129,7 @@ export const frWiki: WikiCatalogText = {
       spells: { title: 'Sorts', body: 'Le grimoire, avec ses filtres.' },
     },
     intros: {
-      classes: 'Les 12 classes du SRD 5.2.1, et les vôtres. Leurs sous-classes sont sur la page de chaque classe.',
+      classes: 'Les 12 classes du SRD, et les vôtres. Leurs sous-classes sont sur la page de chaque classe.',
       species: 'Toutes les espèces avec leurs lignées et héritages. Touchez une carte pour la lire.',
       race: 'Toutes les races avec leurs sous-races. Touchez une carte pour la lire.',
       background: 'Tous les historiques. Touchez une carte pour le lire.',
@@ -140,7 +138,6 @@ export const frWiki: WikiCatalogText = {
     searchPlaceholder: 'Rechercher par nom',
     searchLabel: 'Rechercher par nom, en français ou en anglais',
     noResultBody: 'Essayez un autre nom.',
-    classes2014Note: 'Les pages de classe suivent les règles 2024 (SRD 5.2.1). Les sous-classes sont celles de l’édition choisie.',
     or: ' ou ',
     and: ' et ',
     class: {

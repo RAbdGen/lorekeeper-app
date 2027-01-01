@@ -167,8 +167,14 @@ interface PowerSpec {
   cost: number;
 }
 
+interface ResourceSpec {
+  classId: SrdClassId;
+  resource: ResourceId;
+  powers: Record<RulesEdition, readonly PowerSpec[]>;
+}
+
 /** What Focus Points (SRD 5.2.1) and Ki Points (SRD 5.1) pay for. The texts and the levels come from the features themselves. */
-const FOCUS_POWERS: Record<RulesEdition, readonly PowerSpec[]> = {
+const FOCUS_POWERS: ResourceSpec['powers'] = {
   2024: [
     { feature: 'class:monk#monks-focus', option: 'flurry-of-blows', cost: 1 },
     { feature: 'class:monk#monks-focus', option: 'patient-defense', cost: 1 },
@@ -191,13 +197,46 @@ const FOCUS_POWERS: Record<RulesEdition, readonly PowerSpec[]> = {
   ],
 };
 
+/** The effects of Channel Divinity, those of the SRD subclasses included. */
+const CLERIC_CHANNEL: ResourceSpec['powers'] = {
+  2024: [
+    { feature: 'class:cleric#channel-divinity', option: 'divine-spark', cost: 1 },
+    { feature: 'class:cleric#channel-divinity', option: 'turn-undead', cost: 1 },
+    { feature: 'srd:2024:life-domain#preserve-life', cost: 1 },
+  ],
+  2014: [
+    { feature: 'class:cleric#channel-divinity', paragraph: { en: 'Turn Undead', fr: 'Renvoi des morts-vivants' }, cost: 1 },
+    { feature: 'srd:2014:life-domain#channel-divinity-preserve-life', cost: 1 },
+  ],
+};
+const PALADIN_CHANNEL: ResourceSpec['powers'] = {
+  2024: [
+    { feature: 'class:paladin#channel-divinity', option: 'divine-sense', cost: 1 },
+    { feature: 'srd:2024:oath-of-devotion#sacred-weapon', cost: 1 },
+    { feature: 'class:paladin#abjure-foes', cost: 1 },
+  ],
+  2014: [
+    { feature: 'srd:2014:oath-of-devotion#channel-divinity', paragraph: { en: 'Sacred Weapon', fr: 'Arme sacrée' }, cost: 1 },
+    { feature: 'srd:2014:oath-of-devotion#channel-divinity', paragraph: { en: 'Turn the Unholy', fr: 'Renvoi des impies' }, cost: 1 },
+  ],
+};
+
+const RESOURCE_POWERS: readonly ResourceSpec[] = [
+  { classId: 'monk', resource: 'focus_points', powers: FOCUS_POWERS },
+  { classId: 'cleric', resource: 'channel_divinity', powers: CLERIC_CHANNEL },
+  { classId: 'paladin', resource: 'paladin_channel_divinity', powers: PALADIN_CHANNEL },
+];
+
+/** "Channel Divinity: Turn Undead" (SRD 5.1), already under the name of the resource. */
+const withoutChannel = (text: string) => text.replace(/^(Conduit divin : |Channel Divinity: )/, '');
+
 const ownPower = (f: CharacterFeature): ResourcePower | null =>
   f.cost && { key: `own:${f.id}`, resource: f.cost.resource, name: f.name, cost: f.cost.amount, text: f.description, custom: true };
 
 type PowerSheet = Omit<Sheet, 'features'> & Pick<Character, 'features' | 'metamagic'>;
 
 /**
- * The powers of the character: those of the Monk it has at its level, the features of the user's own options with a
+ * The powers of the character: those of the Monk, the Cleric and the Paladin it has at its level, the features of the user's own options with a
  * cost, its Metamagic options, then its own features with a cost.
  */
 export function resourcePowers(
@@ -205,30 +244,38 @@ export function resourcePowers(
   lookup: OriginLookup,
   locale: Locale,
 ): ResourcePower[] {
-  const monk = character.classes.find((c) => c.classId === 'monk');
+  const { edition } = character;
+  const specs = RESOURCE_POWERS.flatMap(({ classId, resource, powers }) => {
+    const row = character.classes.find((c) => c.classId === classId);
+    return row ? [{ resource, level: row.level, cls: classData(edition, classId), list: powers[edition] }] : [];
+  });
   // Without the own features: a power keeps its cost even when the sheet has a note of the same name.
   const known = new Map(
-    monk ? autoFeatures({ ...character, features: [] }, lookup, locale).flatMap((g) => g.features.map((f) => [f.key, f] as const)) : [],
+    specs.length > 0 ? autoFeatures({ ...character, features: [] }, lookup, locale).flatMap((g) => g.features.map((f) => [f.key, f] as const)) : [],
   );
-  const cls = monk ? classData(character.edition, 'monk') : null;
-  const powers = FOCUS_POWERS[character.edition].flatMap<ResourcePower>(({ feature: key, option: optionId, paragraph, cost }) => {
-    const feature = known.get(key);
-    if (!feature) return [];
-    const base = { resource: 'focus_points' as const, cost, custom: false };
-    if (paragraph) {
-      const name = localized(paragraph, locale);
-      const start = `${name}. `;
-      const text = feature.text.split('\n').find((line) => line.startsWith(start));
-      return text ? [{ ...base, key: `${key}/${paragraph.en}`, name, text: text.slice(start.length) }] : [];
-    }
-    if (!optionId) return [{ ...base, key, name: feature.name, text: feature.text }];
-    // A later feature may improve the same option (Heightened Focus).
-    const versions = cls!.features
-      .filter((f) => f.levels[0] <= monk!.level)
-      .flatMap((f) => f.options?.list.filter((o) => o.id === optionId) ?? []);
-    if (versions.length === 0) return [];
-    return [{ ...base, key: `${key}/${optionId}`, name: localized(versions[0].name, locale), text: versions.map((v) => localized(v.text, locale)).join('\n') }];
-  });
+  const powers = specs.flatMap(({ resource, level, cls, list }) =>
+    list.flatMap<ResourcePower>(({ feature: key, option: optionId, paragraph, cost }) => {
+      const feature = known.get(key);
+      if (!feature) return [];
+      const base = { resource, cost, custom: false };
+      if (paragraph) {
+        // Its paragraph, and those that follow up to the next power of the same feature.
+        const startOf = (name: LocalizedText) => `${localized(name, locale)}. `;
+        const others = list.flatMap((p) => (p.feature === key && p.paragraph && p.paragraph !== paragraph ? [startOf(p.paragraph)] : []));
+        const lines = feature.text.split('\n').map(withoutChannel);
+        const from = lines.findIndex((line) => line.startsWith(startOf(paragraph)));
+        if (from < 0) return [];
+        const next = lines.findIndex((line, i) => i > from && others.some((start) => line.startsWith(start)));
+        const text = lines.slice(from, next < 0 ? undefined : next).join('\n').slice(startOf(paragraph).length);
+        return [{ ...base, key: `${key}/${paragraph.en}`, name: localized(paragraph, locale), text }];
+      }
+      if (!optionId) return [{ ...base, key, name: withoutChannel(feature.name), text: feature.text }];
+      // A later feature may improve the same option (Heightened Focus).
+      const versions = cls.features.filter((f) => f.levels[0] <= level).flatMap((f) => f.options?.list.filter((o) => o.id === optionId) ?? []);
+      if (versions.length === 0) return [];
+      return [{ ...base, key: `${key}/${optionId}`, name: localized(versions[0].name, locale), text: versions.map((v) => localized(v.text, locale)).join('\n') }];
+    }),
+  );
   // A feature typed on the sheet with a cost replaces the one of the same name; a plain note does not.
   const paid = autoFeatures({ ...character, features: character.features.filter((f) => f.cost) }, lookup, locale);
   for (const { key, name, text, limits } of paid.flatMap((g) => g.features)) {

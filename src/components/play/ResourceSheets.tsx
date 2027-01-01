@@ -144,8 +144,8 @@ export function ConvertSheet({ character, points, slots, onClose, onCreate, onCo
   );
 }
 
-/** A way to spend points: its text, and the button that spends them. Mounted only while open. */
-export function PowerSheet({ power, available, onClose, onUse }: { power: ResourcePower; available: number; onClose: () => void; onUse: (cost: number) => void }) {
+/** A way to spend points: its text, and the button that spends them (`useLabel` instead of "Spend 1 point"). Mounted only while open. */
+export function PowerSheet({ power, available, useLabel, onClose, onUse }: { power: ResourcePower; available: number; useLabel?: string; onClose: () => void; onUse: (cost: number) => void }) {
   const { t } = useT();
   const { cost } = power;
   const sent = useRef(false);
@@ -159,7 +159,7 @@ export function PowerSheet({ power, available, onClose, onUse }: { power: Resour
           </Text>
         ) : (
           <Button
-            label={t(cost > 1 ? 'play.power.useMany' : 'play.power.useOne', { cost })}
+            label={useLabel ?? t(cost > 1 ? 'play.power.useMany' : 'play.power.useOne', { cost })}
             variant="primary"
             disabled={available < cost}
             onPress={() => {

@@ -13,6 +13,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'skills-by-ability',
+    date: '2027-01-01',
+    changes: {
+      fr: [
+        'Compétences : elles sont groupées par caractéristique sur la fiche, dans sa modification et dans les jets de dés.',
+        'Clerc et paladin : le Conduit divin est une jauge du mode Jeu, avec ses effets à utiliser. Une capacité de sous-classe perso peut en coûter.',
+        'Wiki : les classes s’ouvrent enfin dans les règles 2014 quand vous les choisissez.',
+      ],
+      en: [
+        'Skills: they are grouped by ability on the sheet, in its edit form and in the dice rolls.',
+        'Cleric and Paladin: Channel Divinity is a gauge of play mode, with its effects to use. A feature of a custom subclass can cost some.',
+        'Wiki: the classes now open in the 2014 rules when you choose them.',
+      ],
+    },
+  },
+  {
     id: 'alphabetical-lists',
     date: '2026-12-31',
     changes: {
