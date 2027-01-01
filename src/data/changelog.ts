@@ -27,6 +27,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Attaques : choisissez une arme, le reste se remplit. La création guidée les propose aussi.',
         'Jets de dégâts : ajoutez l’attaque sournoise, la rage ou le châtiment divin au moment du jet. Les valeurs suivent votre niveau.',
         'Sous-classes perso : elles peuvent donner des sorts toujours préparés selon le niveau, et permettre à une classe qui ne lance pas de sorts d’en lancer.',
+        'Druide : prenez une forme sauvage depuis le mode Jeu. La fiche prend les caractéristiques, la CA et les attaques de l’animal, puis revient à la normale.',
       ],
       en: [
         'Skills: they are grouped by ability on the sheet, in its edit form and in the dice rolls.',
@@ -39,6 +40,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Attacks: choose a weapon and the rest is filled in. Guided creation offers them too.',
         'Damage rolls: add Sneak Attack, Rage or Divine Smite as you roll. The numbers follow your level.',
         'Custom subclasses: they can give spells always prepared by level, and let a class that does not cast spells cast some.',
+        'Druid: take a Wild Shape from play mode. The sheet takes the scores, the AC and the attacks of the animal, then goes back to normal.',
       ],
     },
   },
