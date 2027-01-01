@@ -13,6 +13,40 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'armor-class',
+    date: '2027-01-01',
+    changes: {
+      fr: [
+        'Mode Jeu : touchez la classe d’armure pour prendre un bouclier, appliquer Armure du mage, Bouclier de la foi, Peau d’écorce…, ou ajouter votre propre effet.',
+        'Modifier : choisissez votre armure dans une liste, la Dextérité est comptée selon son type. La création guidée 2024 équipe celle de votre lot de départ.',
+        'L’attaque à mains nues est dans la liste des armes, et suit le niveau du moine.',
+        'Espèces, races et sous-races perso : ajoutez des sorts accordés et, en 2014, des bonus aux caractéristiques.',
+        'Les listes de choix ont un élément par ligne, et les alignements sont dans un tableau.',
+        'Création guidée : le score final de chaque caractéristique est affiché en grand.',
+        'Grimoire : un filtre « Perso » montre seulement vos sorts. Ils apparaissent aussi dans Réglages > Mes options perso.',
+        'En 2014, « Impact divin » du clerc s’appelle « Frappe divine ».',
+      ],
+      en: [
+        'Play mode: tap the Armor Class to take a shield, apply Mage Armor, Shield of Faith, Barkskin…, or add your own effect.',
+        'Edit: choose your armor in a list, Dexterity counts as its type allows. The 2024 guided creation puts on the one of your starting package.',
+        'The Unarmed Strike is in the list of weapons, and follows the level of a Monk.',
+        'Your own species, races and subraces: add the spells they grant and, in 2014, ability increases.',
+        'Lists of choices have one item per line, and the alignments are in a table.',
+        'Guided creation: the final score of each ability is shown large.',
+        'Grimoire: a "Custom" filter shows only your own spells. They are also in Settings > My options.',
+        'In French, the 2014 Divine Strike of the cleric has its usual name.',
+      ],
+    },
+  },
+  {
+    id: 'undo-kept',
+    date: '2027-01-01',
+    changes: {
+      fr: ['Mode Jeu : vous pouvez encore annuler vos dernières actions après avoir quitté l’écran ou fermé l’appli, tant que la fiche n’a pas été changée ailleurs.'],
+      en: ['Play mode: you can still undo your last actions after leaving the screen or closing the app, as long as the sheet was not changed elsewhere.'],
+    },
+  },
+  {
     id: 'all-attack-bonuses',
     date: '2027-01-01',
     changes: {

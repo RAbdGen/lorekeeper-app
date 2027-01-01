@@ -91,7 +91,7 @@ const nameErrors = ({ choices }: StepContext): StepError[] => (filled(choices.na
 const alignmentText = ({ choices }: StepContext, t: TFunction) => (choices.alignment ? t(`alignment.${choices.alignment}`) : null);
 const line = (...parts: (string | null)[]): string | null => parts.filter(Boolean).join(' · ') || null;
 
-const names = <T extends string>(ids: readonly T[], text: (id: T) => string) => (ids.length > 0 ? ids.map(text).join(', ') : null);
+const names = <T extends string>(ids: readonly T[], text: (id: T) => string) => (ids.length > 0 ? ids.map(text).join('\n') : null);
 
 /**
  * Steps of the 2024 plan whose rules are the 2024 ones: they have no 2014 counterpart yet (no 2014 equipment or
@@ -136,7 +136,7 @@ const CLASS_STEPS = {
         }),
       );
       const skill = (s: GuidedChoices['classSkills'][number]) => t(`skill.${s}`);
-      return line(names(ctx.choices.raceSkills, skill), names(ctx.choices.classSkills, skill), picked.join(', ') || null);
+      return names([...ctx.choices.raceSkills.map(skill), ...ctx.choices.classSkills.map(skill), ...picked], (name) => name);
     },
   },
   subclass: {

@@ -19,13 +19,13 @@ export function setCustomClasses(list: readonly CustomClass[]): void {
   for (const listener of [...listeners]) listener();
 }
 
-let subclasses: ReadonlyMap<string, CustomOrigin> = new Map();
+let options: ReadonlyMap<string, CustomOrigin> = new Map();
 
-/** The user's own subclasses, by ref (`custom:<id>`), kept in memory as the classes are (`src/db/customOrigins.ts`). */
-export const getCustomSubclasses = (): ReadonlyMap<string, CustomOrigin> => subclasses;
+/** The user's own subclasses, species and the like, by ref (`custom:<id>`), kept in memory as the classes are (`src/db/customOrigins.ts`). */
+export const getCustomOptions = (): ReadonlyMap<string, CustomOrigin> => options;
 
-export function setCustomSubclasses(list: readonly CustomOrigin[]): void {
-  subclasses = new Map(list.map((o) => [o.ref, o]));
+export function setCustomOptions(list: readonly CustomOrigin[]): void {
+  options = new Map(list.map((o) => [o.ref, o]));
 }
 
 /** Spellcasting of a class as a character has it, its subclass included. */
@@ -41,7 +41,7 @@ const NO_SPELLCASTING: ClassSpellcasting = { progression: 'none', ability: null 
 /** Spellcasting of any class; none for one of the user's own that no longer exists. That of a subclass counts only when the class has none. */
 export function spellcastingOf(classId: ClassId, subclassRef?: string | null): CharacterSpellcasting {
   const own = isSrdClassId(classId) ? CLASS_SPELLCASTING[classId] : (getCustomClasses().get(classId)?.spellcasting ?? NO_SPELLCASTING);
-  const subclass = own.progression === 'none' && subclassRef ? subclasses.get(subclassRef) : undefined;
+  const subclass = own.progression === 'none' && subclassRef ? options.get(subclassRef) : undefined;
   return subclass?.spellcasting && subclass.classId === classId ? { progression: 'third', ...subclass.spellcasting } : own;
 }
 

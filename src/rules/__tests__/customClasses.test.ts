@@ -5,7 +5,8 @@ import { customClassInput } from '../../test-utils/backupFixture';
 import { customClassId, customClassNumber, isClassId, type CasterProgression } from '../classes';
 import { getCustomClasses, onCustomClassesChange, setCustomClasses, spellcastingOf } from '../customClasses';
 import { classResources } from '../classResources';
-import { armorClass, unarmoredDefenses } from '../combat';
+import { unarmoredDefenses } from '../combat';
+import { NO_DEFENSES, armorClass } from '../defenses';
 import { fixedHitPointMax, hitDie } from '../hitPoints';
 import { defaultSlotTable, maxSpellSlots } from '../spellcasting';
 
@@ -92,7 +93,7 @@ it('computes the Armor Class without armor from the classes, in both editions', 
   setCustomClasses([{ ...cls(1, 'none'), unarmoredDefense: { base: 12, abilities: ['charisma'] } }, cls(2, 'none')]);
   const scores = { strength: 10, dexterity: 16, constitution: 14, intelligence: 10, wisdom: 18, charisma: 20 };
   const ac = (edition: '2024' | '2014', ...classes: Parameters<typeof unarmoredDefenses>[1]) =>
-    armorClass(scores, null, unarmoredDefenses(edition, classes)).value;
+    armorClass({ edition, scores, override: null, unarmored: unarmoredDefenses(edition, classes), defenses: NO_DEFENSES }).value;
   expect(ac('2014', { classId: 'fighter', level: 1 })).toBe(13);
   expect(ac('2014', { classId: 'monk', level: 4 })).toBe(17);
   expect(ac('2024', { classId: 'barbarian', level: 1 })).toBe(15);
@@ -105,7 +106,7 @@ it('computes the Armor Class without armor from the classes, in both editions', 
   expect(ac('2024', { classId: 'custom-2', level: 1 })).toBe(13);
   // The best one, and a total typed on the sheet wins.
   expect(ac('2024', { classId: 'barbarian', level: 1 }, { classId: 'monk', level: 1 })).toBe(17);
-  expect(armorClass(scores, 12, unarmoredDefenses('2024', [{ classId: 'monk', level: 1 }]))).toEqual({ value: 12, computed: 17, overridden: true });
+  expect(armorClass({ edition: '2024', scores, override: 12, unarmored: unarmoredDefenses('2024', [{ classId: 'monk', level: 1 }]), defenses: NO_DEFENSES })).toMatchObject({ value: 12, computed: 17, overridden: true });
 });
 
 it('gives the points of a class of the user from its level on', () => {

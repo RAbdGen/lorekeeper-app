@@ -1,13 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useMemo, useRef, useState } from 'react';
+import Storage from 'expo-sqlite/kv-store';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AmountSheet,
+  ArmorClassSheet,
   BeastEntries,
   BloodOverlay,
   CastBurst,
@@ -28,6 +30,7 @@ import {
 import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
+  changeDefenses,
   changeRuleFeatureUses,
   changeFeatureUses,
   changeVitals,
@@ -52,13 +55,12 @@ import {
   takeWildShape,
   type CharacterSpell,
   type FeatureRecovery,
-  type PlaySnapshot,
   type ResourceState,
   type SlotRecoveryId,
 } from '@/db';
 import { attackTarget, autoFeatures, formatInteger, groupByLevel, limitedFeatures, metamagicOf, resourcePowers, sheetAttackBonuses, sheetNumbers, type AutoFeature, type ResourcePower } from '@/features/characters';
 import { localized } from '@/features/origins';
-import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
+import { MAX_UNDO, bloodIntensity, isCritical, readUndo, saveUndo, type CastMode, type UndoStep } from '@/features/play';
 import { useAttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
@@ -81,8 +83,6 @@ import {
   type BonusTarget,
 } from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
-
-const MAX_UNDO = 30;
 
 export default function PlayScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -141,6 +141,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [power, setPower] = useState<ResourcePower | null>(null);
   const [shaping, setShaping] = useState(false);
   const [xpOpen, setXpOpen] = useState(false);
+  const [armorOpen, setArmorOpen] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
   const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
   /** Ids of the bonuses left on from one attack to the next: a Rage lasts. */
@@ -149,7 +150,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
-  const history = useRef<PlaySnapshot[]>([]);
+  const history = useRef<UndoStep[]>([]);
   // One action at a time: each snapshot must hold the result of the action before it.
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -190,6 +191,23 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   });
   const shownSlots = slots.slots.filter((s) => s.max > 0);
 
+  // What was done before the screen was left can still be undone. In the queue, ahead of any action.
+  useEffect(() => {
+    queue.current = queue.current
+      .then(async () => {
+        history.current = readUndo(Storage, own.id, await takePlaySnapshot(db, own.id));
+        setUndoCount(history.current.length);
+        setMessage((shown) => shown ?? history.current.at(-1)?.text ?? null);
+      })
+      // Nothing to undo then, as on a first opening.
+      .catch(() => undefined);
+  }, [db, own.id]);
+
+  const remember = async (steps: UndoStep[]) => {
+    history.current = steps;
+    void saveUndo(Storage, { characterId: own.id, steps, after: await takePlaySnapshot(db, own.id) });
+  };
+
   const enqueue = (task: () => Promise<string>) => {
     queue.current = queue.current
       .then(task)
@@ -220,18 +238,18 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         await restorePlaySnapshot(db, character.id, before);
         throw e;
       }
-      history.current = [...history.current, before].slice(-MAX_UNDO);
+      await remember([...history.current, { text, before }].slice(-MAX_UNDO));
       onDone?.();
       return text;
     });
 
   const undo = () =>
     enqueue(async () => {
-      const before = history.current.at(-1);
-      if (!before) return t('play.done.nothing');
-      await restorePlaySnapshot(db, character.id, before);
-      history.current = history.current.slice(0, -1);
-      return t('play.done.undone');
+      const last = history.current.at(-1);
+      if (!last) return t('play.done.nothing');
+      await restorePlaySnapshot(db, character.id, last.before);
+      await remember(history.current.slice(0, -1));
+      return t('play.done.undone', { name: last.text });
     });
 
   const feel = (kind: Feel) => {
@@ -428,7 +446,13 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         ) : null}
 
         <TileRow>
-          <StatTile label={t('sheet.armorClass')} value={String(numbers.armorClass.value)} computed={beast ? undefined : numbers.armorClass} />
+          <StatTile
+            label={t('sheet.armorClass')}
+            value={String(numbers.armorClass.value)}
+            computed={beast ? undefined : numbers.armorClass}
+            hint={t('play.armor.hint')}
+            onPress={() => setArmorOpen(true)}
+          />
           <StatTile
             label={t('sheet.initiative')}
             value={formatModifier(numbers.initiative)}
@@ -612,11 +636,11 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         {!beast && character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
             {character.attacks.map((a) => {
-              const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
+              const line = attackLine(a, character, numbers.proficiencyBonus);
               return (
                 <PressableScale
                   key={a.id}
-                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls, cumulative: a.build !== null, extras: attackExtras(attackTarget(a, character.edition)) } })}
+                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls, cumulative: a.build !== null, extras: attackExtras(attackTarget(a, character)) } })}
                   // Neither a bonus nor dice: nothing to roll.
                   disabled={line.bonus === null && line.rolls.length === 0}
                   pressedScale={0.985}
@@ -803,6 +827,15 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
             if (natural === 20) feel('cast');
             if (natural === 1) feel('hit');
           }}
+        />
+      ) : null}
+      {armorOpen ? (
+        <ArmorClassSheet
+          edition={character.edition}
+          armorClass={numbers.armorClass}
+          defenses={character.defenses}
+          onClose={() => setArmorOpen(false)}
+          onChange={(name, on, change) => act(t(on ? 'play.armor.on' : 'play.armor.off', { name }), () => changeDefenses(db, own.id, change))}
         />
       ) : null}
       {xpOpen ? (

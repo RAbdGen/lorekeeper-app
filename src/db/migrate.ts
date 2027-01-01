@@ -1,5 +1,5 @@
 import { loadCustomClasses } from './customClasses';
-import { loadCustomSubclasses } from './customOrigins';
+import { loadCustomOptions } from './customOrigins';
 import { DataError } from './errors';
 import { MIGRATIONS, type Migration } from './migrations';
 import { seedEmbeddedSrdSpells } from './seedSrdSpells';
@@ -99,6 +99,6 @@ export async function migrateDatabase(
 export async function initDatabase(db: SqlDatabase): Promise<void> {
   await migrateDatabase(db);
   await loadCustomClasses(db);
-  await loadCustomSubclasses(db);
+  await loadCustomOptions(db);
   await seedEmbeddedSrdSpells(db);
 }

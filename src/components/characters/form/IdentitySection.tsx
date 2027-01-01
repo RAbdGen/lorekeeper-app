@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { OriginField, openPicker } from '@/components/origins';
-import { Chip, OptionSheet, type SheetOption } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { Segmented, Text, TextField } from '@/components/ui';
-import { ALIGNMENTS, CHARACTER_EDITIONS, SPELL_RULESETS, type CharacterEdition, type SpellRuleset } from '@/db';
+import { CHARACTER_EDITIONS, SPELL_RULESETS, type CharacterEdition, type SpellRuleset } from '@/db';
 import {
   clearDraftBackground,
   clearDraftSpecies,
@@ -21,6 +21,7 @@ import { resolveBackground, resolveSpecies } from '@/features/origins';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useLocale, useT } from '@/i18n';
 
+import { AlignmentGrid } from '../AlignmentGrid';
 import { Hint } from './parts';
 import { styles } from './styles';
 import type { SectionProps } from './types';
@@ -29,7 +30,6 @@ export function IdentitySection({ draft, update, errorText, lookup, request }: S
   const { t } = useT();
   const { locale } = useLocale();
   const router = useRouter();
-  const [picker, setPicker] = useState(false);
   const species = resolveSpecies(lookup, draft, locale);
   const background = resolveBackground(lookup, draft, locale);
   const offered = useMemo(() => offeredOriginals(draft, lookup), [draft, lookup]);
@@ -58,10 +58,6 @@ export function IdentitySection({ draft, update, errorText, lookup, request }: S
       text: draft.originals.background ?? (draft.backgroundRef ? null : draft.background),
     });
   };
-  const alignmentOptions = useMemo<SheetOption<(typeof ALIGNMENTS)[number]>[]>(
-    () => ALIGNMENTS.map((value) => ({ value, label: t(`alignment.${value}`) })),
-    [t],
-  );
   const editions = CHARACTER_EDITIONS.map((value) => ({ value, label: t(`edition.${value}`) }));
   const rulesets = SPELL_RULESETS.map((value) => ({ value, label: t(`spellRuleset.${value}`) }));
   return (
@@ -98,14 +94,10 @@ export function IdentitySection({ draft, update, errorText, lookup, request }: S
         <Text variant="label" color="textMuted">
           {t('characterForm.alignment')}
         </Text>
-        <View style={styles.chipLine}>
-          <Chip
-            dropdown
-            label={draft.alignment ? t(`alignment.${draft.alignment}`) : t('characterForm.alignmentNone')}
-            selected={draft.alignment !== null}
-            onPress={() => setPicker(true)}
-          />
-        </View>
+        <AlignmentGrid value={draft.alignment} onChange={(alignment) => update((d) => ({ ...d, alignment }))} />
+        <ChipList>
+          <Chip label={t('characterForm.alignmentNone')} selected={draft.alignment === null} onPress={() => update((d) => ({ ...d, alignment: null }))} />
+        </ChipList>
       </View>
       <View style={styles.field}>
         <Text variant="label" color="textMuted">
@@ -131,16 +123,6 @@ export function IdentitySection({ draft, update, errorText, lookup, request }: S
         />
         <Hint>{t(`spellRuleset.hint.${draft.spellRuleset}`)}</Hint>
       </View>
-      <OptionSheet
-        visible={picker}
-        title={t('characterForm.alignment')}
-        allLabel={t('characterForm.alignmentNone')}
-        closeLabel={t('grimoire.close')}
-        options={alignmentOptions}
-        selected={draft.alignment}
-        onSelect={(alignment) => update((d) => ({ ...d, alignment }))}
-        onClose={() => setPicker(false)}
-      />
     </>
   );
 }

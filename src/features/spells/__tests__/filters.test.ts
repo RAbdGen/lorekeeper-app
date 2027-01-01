@@ -186,3 +186,13 @@ describe('shortCastingTime', () => {
     expect(shortCastingTime('Action Bonus, que vous entreprenez aussitôt')).toBe('Action Bonus');
   });
 });
+
+describe('custom filter', () => {
+  it('keeps only the spells the user created, and counts as a filter', () => {
+    const mine: SpellEntry = { ...entries[0], id: -1, slug: 'custom-test', source: 'custom' };
+    const imported: SpellEntry = { ...entries[0], id: -2, slug: 'imported-test', source: 'imported' };
+    const filters = { ...EMPTY_FILTERS, custom: true };
+    expect(filterSpells([...entries, mine, imported], filters)).toEqual([mine]);
+    expect(countActiveFilters(filters)).toBe(1);
+  });
+});

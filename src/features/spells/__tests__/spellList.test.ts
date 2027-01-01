@@ -51,7 +51,7 @@ describe('buildSpellList: indices always match the data', () => {
                 [false, true],
                 [true, true],
               ] as const) {
-                const filters: SpellFilters = { search, level, school, classId, ritual, concentration };
+                const filters: SpellFilters = { search, level, school, classId, ritual, concentration, custom: false };
                 expectConsistent(buildSpellList(entries, filters, locale));
                 combinations += 1;
               }

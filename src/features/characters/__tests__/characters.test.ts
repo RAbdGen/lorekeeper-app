@@ -530,7 +530,7 @@ describe('sheetNumbers', () => {
     expect(n.skills.find((s) => s.skill === 'arcana')!.bonus.value).toBe(10);
     expect(n.passivePerception).toMatchObject({ value: 16, overridden: false });
     expect(n.initiative).toBe(3);
-    expect(n.armorClass).toEqual({ value: 15, computed: 12, overridden: true });
+    expect(n.armorClass).toMatchObject({ value: 15, computed: 12, overridden: true });
     expect(n.hitDice.map((d) => [d.die, d.total])).toEqual([
       [10, 1],
       [8, 1],

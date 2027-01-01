@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DigestCard, Markup, OptionChoice, UserText } from '@/components/origins';
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { PressableScale, Segmented, Text } from '@/components/ui';
 import { useClassCardLine } from '@/components/wiki';
 import { indexKey } from '@/data/officialIndex';
@@ -28,7 +28,7 @@ import { localized, otherLocale, subclassEntries } from '@/features/origins';
 import { useClassName, useCustomClasses } from '@/hooks/useClassName';
 import { useClassIds } from '@/hooks/useClassIds';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
-import { sortByLabel, useLocale, useT } from '@/i18n';
+import { bulletList, sortByLabel, useLocale, useT } from '@/i18n';
 import { SKILL_IDS, isSrdClassId, type ClassId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
 import { OriginChoices } from './OriginChoices';
@@ -173,7 +173,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
           <Heading>{t('creation.guide.classChoices.acquiredTitle')}</Heading>
           {acquired.map(({ source, skills }) => (
             <Text key={source} variant="body">
-              {t(`creation.guide.classChoices.acquired.${source}`, { list: skills.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ') })}
+              {t(`creation.guide.classChoices.acquired.${source}`, { list: bulletList(skills.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale))) })}
             </Text>
           ))}
         </View>
@@ -184,7 +184,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
           <Text variant="small" color="textMuted">
             {t('creation.guide.classChoices.raceSkillsCount', { picked: raceSkills.length, count: race.pick })}
           </Text>
-          <View style={styles.chips} accessibilityLabel={t('creation.guide.classChoices.raceSkillsTitle')}>
+          <ChipList accessibilityLabel={t('creation.guide.classChoices.raceSkillsTitle')}>
             {sortByLabel(raceOffered, (s) => t(`skill.${s}`), locale).map((skill) => (
               <Chip
                 key={skill}
@@ -193,7 +193,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
                 onPress={() => update((c) => ({ ...c, raceSkills: toggled(c.raceSkills, skill, race.pick) }))}
               />
             ))}
-          </View>
+          </ChipList>
         </>
       ) : null}
       {count > 0 || classSkills.length > 0 ? (
@@ -202,7 +202,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
           <Text variant="small" color="textMuted">
             {t('creation.guide.classChoices.skillsCount', { picked: classSkills.length, count })}
           </Text>
-          <View style={styles.chips} accessibilityLabel={t('creation.guide.classChoices.skillsTitle')}>
+          <ChipList accessibilityLabel={t('creation.guide.classChoices.skillsTitle')}>
             {sortByLabel(offered, (s) => t(`skill.${s}`), locale).map((skill) => (
               <Chip
                 key={skill}
@@ -211,7 +211,7 @@ export function ClassChoicesStep({ ctx, update }: StepProps) {
                 onPress={() => update((c) => ({ ...c, classSkills: toggled(c.classSkills, skill, count) }))}
               />
             ))}
-          </View>
+          </ChipList>
         </>
       ) : (
         <Text variant="small" color="textMuted">
@@ -290,7 +290,6 @@ export function SubclassStep({ ctx, update, optionsFailed, retryOptions }: StepP
 
 const styles = StyleSheet.create({
   list: { gap: spacing.md },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   acquired: {
     gap: spacing.sm,
     padding: spacing.lg,

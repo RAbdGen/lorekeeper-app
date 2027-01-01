@@ -41,7 +41,7 @@ it('a bonus of the sheet and one of a subclass reach the attack, at the level of
     const lookup = makeLookup(getOriginCatalog(), await listCustomOrigins(db));
     const read = async (who: number) => {
       const c = (await getCharacter(db, who))!;
-      return sheetAttackBonuses(c, [], {}, attackTarget(c.attacks[0], c.edition), lookup, 'fr').bonuses.slice(0, 2)
+      return sheetAttackBonuses(c, [], {}, attackTarget(c.attacks[0], c), lookup, 'fr').bonuses.slice(0, 2)
         .map((b) => [b.name.fr, formatFormula(b.attack ?? b.damage!), b.type, b.mode]);
     };
     const expected = [['Visée test', '1', undefined, 'always'], ['Lame test', '3d6', 'fire', 'lasting']];

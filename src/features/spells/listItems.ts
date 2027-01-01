@@ -80,5 +80,6 @@ export function spellListKey(filters: SpellFilters, locale: Locale): string {
     filters.classId,
     filters.ritual,
     filters.concentration,
+    filters.custom,
   ]);
 }

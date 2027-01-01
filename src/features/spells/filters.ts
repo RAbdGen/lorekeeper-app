@@ -14,6 +14,8 @@ export interface SpellFilters {
   ritual: boolean;
   /** Only concentration spells. */
   concentration: boolean;
+  /** Only the spells the user created. */
+  custom: boolean;
 }
 
 export const EMPTY_FILTERS: SpellFilters = {
@@ -23,6 +25,7 @@ export const EMPTY_FILTERS: SpellFilters = {
   classId: null,
   ritual: false,
   concentration: false,
+  custom: false,
 };
 
 /** Number of active filters, search excluded (it has its own clear button). */
@@ -32,7 +35,8 @@ export function countActiveFilters(filters: SpellFilters): number {
     (filters.school !== null ? 1 : 0) +
     (filters.classId !== null ? 1 : 0) +
     (filters.ritual ? 1 : 0) +
-    (filters.concentration ? 1 : 0)
+    (filters.concentration ? 1 : 0) +
+    (filters.custom ? 1 : 0)
   );
 }
 
@@ -61,6 +65,7 @@ export function filterSpells(entries: readonly SpellEntry[], filters: SpellFilte
       (filters.classId === null || entry.classes.includes(filters.classId)) &&
       (!filters.ritual || entry.ritual) &&
       (!filters.concentration || entry.concentration) &&
+      (!filters.custom || entry.source === 'custom') &&
       matchesSearch(entry, tokens),
   );
 }

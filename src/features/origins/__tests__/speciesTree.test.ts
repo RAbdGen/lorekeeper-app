@@ -25,6 +25,7 @@ function custom(partial: Partial<CustomOrigin> & Pick<CustomOrigin, 'id' | 'kind
     skills: [],
     spells: [],
     spellcasting: null,
+    abilityBonuses: {},
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...partial,

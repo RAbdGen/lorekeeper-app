@@ -455,7 +455,7 @@ export function FeaturesTab({ character, numbers, locale, resources, featureUses
           </Text>
         ) : (
           character.attacks.map((a, i) => {
-            const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
+            const line = attackLine(a, character, numbers.proficiencyBonus);
             return (
               <View key={a.id} style={[styles.entry, i < character.attacks.length - 1 && styles.rule]}>
                 <View style={styles.entryHead}>
@@ -496,13 +496,11 @@ export function ProfileTab({ character, locale }: TabProps) {
                 {t('sheet.noProficiencies')}
               </Text>
             ) : (
-              <View style={styles.chips}>
-                {character.proficiencies[kind].map((name) => (
-                  <View key={name} style={styles.chip}>
-                    <Text variant="label">{name}</Text>
-                  </View>
-                ))}
-              </View>
+              character.proficiencies[kind].map((name) => (
+                <Text key={name} variant="body">
+                  {name}
+                </Text>
+              ))
             )}
           </View>
         ))}
@@ -569,13 +567,6 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: radii.pill },
   entry: { gap: spacing.xs, paddingVertical: spacing.md },
   entryHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceRaised,
-  },
   coins: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: spacing.md },
   coin: { alignItems: 'center', flex: 1, gap: spacing.xxs },
 });

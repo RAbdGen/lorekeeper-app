@@ -37,6 +37,12 @@ export interface PlayCatalogText {
     restNeedsHp: string;
     undo: string;
     ready: string;
+    /** The sheet of the Armor Class. `{{name}}`, `{{value}}`, `{{min}}`, `{{max}}`. */
+    armor: Record<
+      | 'hint' | 'where' | 'spells' | 'spellsHint' | 'mageArmor' | 'noEffect' | 'minimum' | 'shieldSpell' | 'custom' | 'name' | 'namePlaceholder'
+      | 'kind' | 'kindBonus' | 'kindMinimum' | 'valueError' | 'add' | 'remove' | 'on' | 'off',
+      string
+    > & { part: Record<'typed' | 'unarmored' | 'heldShield', string> };
     /** Last action. `{{amount}}`. */
     done: Amounts & {
       deathSave: string;
@@ -45,6 +51,7 @@ export interface PlayCatalogText {
       castFree: string;
       shortRest: string;
       longRest: string;
+      /** `{{name}}`: the message of the action. */
       undone: string;
       nothing: string;
     };
@@ -209,6 +216,28 @@ export const enPlay: PlayCatalogText = {
     restHint: 'Short: Pact slots, class resources that come back and short-rest features. Long: Hit Points, every slot and resource, features and Hit Dice.',
     restNeedsHp: 'You need at least 1 Hit Point to rest.',
     undo: 'Undo',
+    armor: {
+      hint: 'Shield and effects',
+      where: 'The armor worn is chosen in "Edit", under Combat.',
+      part: { typed: 'Total typed on the sheet', unarmored: 'Without armor', heldShield: 'Shield (held)' },
+      spells: 'Spells on you',
+      spellsHint: 'Cast by you or by an ally. They end with a Long Rest.',
+      mageArmor: '13 + Dexterity',
+      noEffect: 'no effect, armor worn',
+      minimum: '{{value}} minimum',
+      shieldSpell: '{{name}} (spell)',
+      custom: 'Other effects',
+      name: 'Name of the effect',
+      namePlaceholder: 'Ring of Protection, cover…',
+      kind: 'Type of effect',
+      kindBonus: 'Bonus to AC',
+      kindMinimum: 'Minimum AC',
+      valueError: 'A whole number from {{min}} to {{max}}, not 0.',
+      add: 'Add the effect',
+      remove: 'Remove {{name}}',
+      on: 'Armor Class: {{name}} on',
+      off: 'Armor Class: {{name}} off',
+    },
     ready: 'Every action can be undone here.',
     done: {
       damage: 'Damage taken: {{amount}}',
@@ -221,7 +250,7 @@ export const enPlay: PlayCatalogText = {
       castFree: '{{spell}} cast',
       shortRest: 'Short Rest taken',
       longRest: 'Long Rest taken',
-      undone: 'Last action undone',
+      undone: 'Undone: {{name}}',
       nothing: 'Nothing to change',
     },
     error: 'This action could not be saved.',
@@ -347,7 +376,7 @@ export const enPlay: PlayCatalogText = {
       toHitAndDamage: '{{value}} to hit and damage',
       onCritical: '{{value}} on a critical',
       typeChoice: '(type of your choice)',
-      included: 'Already counted: {{list}}.',
+      included: 'Already counted: {{list}}',
       more: 'Other bonuses',
       moreOn: 'Other bonuses ({{count}} on)',
       freeAttack: 'Bonus to hit',
@@ -427,6 +456,28 @@ export const frPlay: PlayCatalogText = {
     restHint: 'Court : emplacements de pacte, ressources de classe qui reviennent et capacités de repos court. Long : PV, tous les emplacements et ressources, capacités et dés de vie.',
     restNeedsHp: 'Il vous faut au moins 1 PV pour vous reposer.',
     undo: 'Annuler',
+    armor: {
+      hint: 'Bouclier et effets',
+      where: 'L’armure portée se choisit dans « Modifier », section Combat.',
+      part: { typed: 'Total saisi sur la fiche', unarmored: 'Sans armure', heldShield: 'Bouclier (en main)' },
+      spells: 'Sorts sur vous',
+      spellsHint: 'Lancés par vous ou par un allié. Un repos long y met fin.',
+      mageArmor: '13 + Dextérité',
+      noEffect: 'sans effet, armure portée',
+      minimum: '{{value}} minimum',
+      shieldSpell: '{{name}} (sort)',
+      custom: 'Autres effets',
+      name: 'Nom de l’effet',
+      namePlaceholder: 'Anneau de protection, abri…',
+      kind: 'Type d’effet',
+      kindBonus: 'Bonus à la CA',
+      kindMinimum: 'CA minimale',
+      valueError: 'Un nombre entier de {{min}} à {{max}}, sauf 0.',
+      add: 'Ajouter l’effet',
+      remove: 'Retirer {{name}}',
+      on: 'Classe d’armure : {{name}} activé',
+      off: 'Classe d’armure : {{name}} désactivé',
+    },
     ready: 'Chaque action peut être annulée ici.',
     done: {
       damage: 'Dégâts subis : {{amount}}',
@@ -439,7 +490,7 @@ export const frPlay: PlayCatalogText = {
       castFree: '{{spell}} lancé',
       shortRest: 'Repos court terminé',
       longRest: 'Repos long terminé',
-      undone: 'Dernière action annulée',
+      undone: 'Annulé : {{name}}',
       nothing: 'Rien à changer',
     },
     error: 'Cette action n’a pas pu être enregistrée.',
@@ -565,7 +616,7 @@ export const frPlay: PlayCatalogText = {
       toHitAndDamage: '{{value}} toucher et dégâts',
       onCritical: '{{value}} en critique',
       typeChoice: '(type au choix)',
-      included: 'Déjà compté : {{list}}.',
+      included: 'Déjà compté : {{list}}',
       more: 'Autres bonus',
       moreOn: 'Autres bonus ({{count}} actifs)',
       freeAttack: 'Bonus pour toucher',

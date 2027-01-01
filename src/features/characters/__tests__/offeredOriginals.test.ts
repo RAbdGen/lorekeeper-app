@@ -68,6 +68,7 @@ describe('the originals the form offers back', () => {
       skills: [],
       spells: [],
       spellcasting: null,
+      abilityBonuses: {},
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     };

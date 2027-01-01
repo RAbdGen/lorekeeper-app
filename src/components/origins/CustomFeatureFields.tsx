@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Chip } from '@/components/spells';
-import { Button, ChipRow, Segmented, Text, TextField } from '@/components/ui';
+import { Chip, ChipList } from '@/components/spells';
+import { Button, Segmented, Text, TextField } from '@/components/ui';
 import { ORIGIN_EDITIONS, type CustomFeature, type Locale, type OriginEdition } from '@/db';
 import { useCustomClasses } from '@/hooks/useClassName';
 import { useLocale, useT } from '@/i18n';
@@ -174,7 +174,7 @@ function FeatureCard({ feature, showErrors, payable, onChange, onRemove }: Featu
           <Text variant="label" color="textMuted">
             {t('characterForm.featureCost')}
           </Text>
-          <ChipRow gutter={false}>
+          <ChipList>
             <Chip label={t('characterForm.featureCostNone')} selected={!cost} onPress={() => onChange({ cost: undefined })} />
             {payable.map((r) => (
               <Chip
@@ -184,7 +184,7 @@ function FeatureCard({ feature, showErrors, payable, onChange, onRemove }: Featu
                 onPress={() => onChange({ cost: { resource: r.id, amount: toCount(amount) ?? 1 } })}
               />
             ))}
-          </ChipRow>
+          </ChipList>
           {cost ? (
             <TextField
               label={t('characterForm.featureCostAmount')}

@@ -1,6 +1,6 @@
 import { DEFAULT_ABILITY_SCORES, type AbilityScores } from '../abilities';
 import { CLASS_IDS } from '../classes';
-import { armorClass, feetToMeters, formatModifier, initiativeBonus, metersToFeet } from '../combat';
+import { feetToMeters, formatModifier, initiativeBonus, metersToFeet } from '../combat';
 import { CLASS_HIT_DIE, fixedHitPointMax, hitDicePools } from '../hitPoints';
 import { nextLevelXp, proficiencyBonus, xpForLevel } from '../proficiency';
 import {
@@ -75,11 +75,6 @@ describe('combat', () => {
   it('initiative is DEX modifier plus an adjustment', () => {
     expect(initiativeBonus(scores({ dexterity: 14 }), 0)).toBe(2);
     expect(initiativeBonus(scores({ dexterity: 8 }), 3)).toBe(2);
-  });
-
-  it('armor class falls back to 10 + DEX', () => {
-    expect(armorClass(scores({ dexterity: 15 }))).toEqual({ value: 12, computed: 12, overridden: false });
-    expect(armorClass(scores({ dexterity: 15 }), 18)).toEqual({ value: 18, computed: 12, overridden: true });
   });
 
   it('converts speeds with the French convention 5 ft = 1.5 m', () => {

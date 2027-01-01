@@ -195,5 +195,9 @@ export function loadSrdOrigins(): SrdOriginsFile {
       `srd-origins.json (${file.version}) and srd-origins.meta.json (${SRD_ORIGINS_VERSION}) differ: run "npm run srd:origins"`,
     );
   }
+  // The French SRD 5.1 prints "Impact divin", the name of the 2024 one; the 2014 books say "Frappe divine", as players do.
+  const life = file.subclasses.find((s) => s.edition === '2014' && s.id === 'life-domain');
+  const strike = life?.features.find((f) => f.name.en === 'Divine Strike');
+  if (strike) strike.name.fr = 'Frappe divine';
   return file;
 }

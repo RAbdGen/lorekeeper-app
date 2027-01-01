@@ -6,19 +6,23 @@ import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CustomFeatureFields, SubclassMagicFields, editionParam, intParam, stringParam, usePickFlow } from '@/components/origins';
-import { Chip } from '@/components/spells';
+import { ScoreStepper } from '@/components/creation/steps/parts';
+import { Chip, ChipList } from '@/components/spells';
 import { BottomSheet, Button, Segmented, Text, TextField } from '@/components/ui';
 import {
   CUSTOM_ORIGIN_KINDS,
+  MAX_ABILITY_BONUS,
   customOriginName,
   getCustomOrigin,
   getCustomOriginUsage,
+  isSpeciesKind,
   type CustomFeature,
   type CustomOrigin,
   type CustomOriginKind,
   type CustomOriginUsage,
   type Locale,
   type OriginEdition,
+  type ScoreBonuses,
   type SubclassSpell,
   type SubclassSpellcasting,
 } from '@/db';
@@ -28,7 +32,7 @@ import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { sortByLabel, useLocale, useT } from '@/i18n';
-import { SKILL_IDS, isClassId, type ClassId, type SkillId } from '@/rules';
+import { ABILITIES, SKILL_IDS, isClassId, type ClassId, type SkillId } from '@/rules';
 import { colors, screenGutter, spacing } from '@/theme';
 
 type EditionChoice = OriginEdition | 'both';
@@ -41,6 +45,7 @@ interface Draft {
   skills: SkillId[];
   spells: readonly SubclassSpell[];
   spellcasting: SubclassSpellcasting | null;
+  abilityBonuses: ScoreBonuses;
 }
 
 const isKind = (value: string | undefined): value is CustomOriginKind =>
@@ -102,6 +107,7 @@ export default function CustomOriginScreen() {
         skills: existing.skills,
         spells: existing.spells,
         spellcasting: existing.spellcasting,
+        abilityBonuses: existing.abilityBonuses,
       }
     : {
         name: { fr: locale === 'fr' ? prefill : '', en: locale === 'en' ? prefill : '' },
@@ -111,6 +117,7 @@ export default function CustomOriginScreen() {
         skills: [],
         spells: [],
         spellcasting: null,
+        abilityBonuses: {},
       };
 
   return (
@@ -174,6 +181,9 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
   const parentSrd = parentRef ? findSpecies(lookup.catalog, parentRef) : null;
   const parentCustom = parentRef ? findCustom(lookup, parentRef) : null;
   const parentKind = parentSrd?.options[0]?.kind;
+  const parentEdition = parentSrd?.edition ?? parentCustom?.edition ?? null;
+  // 2024: the increases come from the background.
+  const givesScores = isSpeciesKind({ kind }) && (kind === 'species' ? draft.edition : parentEdition) !== '2024';
   // "Wizard subclass", "Lineage: Elf", or the kind.
   const context =
     kind === 'subclass' && classId
@@ -212,7 +222,9 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
       edition,
       features,
       skills: draft.skills,
-      ...(kind === 'subclass' && { spells: draft.spells, spellcasting: draft.spellcasting }),
+      ...(kind !== 'background' && { spells: draft.spells }),
+      ...(kind === 'subclass' && { spellcasting: draft.spellcasting }),
+      ...(isSpeciesKind({ kind }) && { abilityBonuses: draft.abilityBonuses }),
     };
     try {
       if (existing) {
@@ -283,7 +295,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
               <Text variant="label" color="textMuted">
                 {t('origins.customForm.skills')}
               </Text>
-              <View style={styles.chips}>
+              <ChipList>
                 {sortByLabel(SKILL_IDS, (s) => t(`skill.${s}`), locale).map((skill) => {
                   const selected = draft.skills.includes(skill);
                   return (
@@ -295,7 +307,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
                     />
                   );
                 })}
-              </View>
+              </ChipList>
               <Text variant="caption" color="textFaint">
                 {t('origins.customForm.skillsHint')}
               </Text>
@@ -309,10 +321,39 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
               onChange={(change) => setDraft((d) => ({ ...d, features: change(d.features) }))}
             />
           )}
-          {kind === 'subclass' && classId ? (
+          {givesScores ? (
+            <View style={styles.field}>
+              <Text variant="headline" color="accent" accessibilityRole="header">
+                {t('origins.magic.bonuses')}
+              </Text>
+              <Text variant="caption" color="textFaint">
+                {t('origins.magic.bonusesHint')}
+              </Text>
+              {ABILITIES.map((ability) => {
+                const name = t(`ability.${ability}.name`);
+                const value = draft.abilityBonuses[ability] ?? 0;
+                return (
+                  <ScoreStepper
+                    key={ability}
+                    label={name}
+                    value={value}
+                    increase={{ label: t('creation.guide.raceBonuses.increase', { name }), enabled: value < MAX_ABILITY_BONUS }}
+                    decrease={{ label: t('creation.guide.raceBonuses.decrease', { name }), enabled: value > 0 }}
+                    onStep={(delta) =>
+                      setDraft((d) => {
+                        const { [ability]: now = 0, ...rest } = d.abilityBonuses;
+                        return { ...d, abilityBonuses: now + delta > 0 ? { ...rest, [ability]: now + delta } : rest };
+                      })
+                    }
+                  />
+                );
+              })}
+            </View>
+          ) : null}
+          {(kind === 'subclass' && classId) || isSpeciesKind({ kind }) ? (
             <SubclassMagicFields
               classId={classId}
-              edition={draft.edition}
+              edition={kind === 'species_option' ? (parentEdition ?? 'both') : draft.edition}
               spells={draft.spells}
               spellcasting={draft.spellcasting}
               onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
@@ -505,7 +546,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: screenGutter, paddingTop: spacing.sm, paddingBottom: spacing.xxl, gap: spacing.md },
   flex: { flex: 1 },
   field: { gap: spacing.xs },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   deleteLine: { flexDirection: 'row', marginTop: spacing.lg },
   footer: {
     gap: spacing.sm,

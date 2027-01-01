@@ -22,6 +22,7 @@ import { DEFAULT_ATTACK_BUILD, inferAttackBuild, type AttackBuild } from '../../
 import type { ResourceId } from '../../rules/classResources';
 import type { ClassId } from '../../rules/classes';
 import { feetToMeters, metersToFeet } from '../../rules/combat';
+import { NO_DEFENSES, type Defenses } from '../../rules/defenses';
 import { fixedHitPointMax } from '../../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL } from '../../rules/proficiency';
 import type { FeatureBonus } from '../../rules/featureBonus';
@@ -117,6 +118,8 @@ export interface CharacterDraft {
   attacks: AttackDraft[];
   /** Metamagic options it knows, by SRD id. */
   metamagic: string[];
+  /** What it wears; the effects are changed on the play screen. */
+  defenses: Defenses;
   coins: Record<Coin, string>;
   /** Index 0 = level 1 slots. */
   slotOverrides: string[];
@@ -169,6 +172,22 @@ export function typedAttackBuild(attack: AttackDraft, scores: AbilityScores, pro
   return { build, magicBonus: build.attackBonus === 0 ? '' : String(build.attackBonus) };
 }
 
+/** The classes chosen so far, as the rules read them. */
+export const draftLevels = (draft: Pick<CharacterDraft, 'classes'>): { classId: ClassId; level: number; subclassRef: string | null }[] =>
+  draft.classes.flatMap((c) => (c.classId ? [{ classId: c.classId, level: parseInteger(c.level) || 1, subclassRef: c.subclassRef }] : []));
+
+/** An armor chosen replaces the total typed, and the other way round. */
+export const setDraftArmor = (draft: CharacterDraft, armor: string | null): CharacterDraft => ({
+  ...draft,
+  armorClassOverride: armor === null ? draft.armorClassOverride : '',
+  defenses: { ...draft.defenses, armor },
+});
+export const setDraftArmorClass = (draft: CharacterDraft, armorClassOverride: string): CharacterDraft => ({
+  ...draft,
+  armorClassOverride,
+  defenses: armorClassOverride.trim() === '' ? draft.defenses : { ...draft.defenses, armor: null },
+});
+
 /** The other way: the current numbers, to type over. */
 export function fixAttackDraft(bonus: number | null, damage: string): Partial<AttackDraft> {
   return { build: null, magicBonus: '', attackBonus: bonus === null ? '' : String(bonus), damage, damageType: '' };
@@ -202,6 +221,7 @@ export function emptyDraft(unit: SpeedUnit): CharacterDraft {
     features: [],
     attacks: [],
     metamagic: [],
+    defenses: NO_DEFENSES,
     coins: { cp: '', sp: '', ep: '', gp: '', pp: '' },
     slotOverrides: Array.from({ length: MAX_SPELL_LEVEL }, () => ''),
     pactSlotsMax: '',
@@ -470,6 +490,7 @@ export function draftFromCharacter(c: Character, unit: SpeedUnit): CharacterDraf
       magicBonus: a.build && a.build.attackBonus !== 0 ? String(a.build.attackBonus) : '',
     })),
     metamagic: c.metamagic,
+    defenses: c.defenses,
     coins: Object.fromEntries(COINS.map((coin) => [coin, c.coins[coin] === 0 ? '' : String(c.coins[coin])])) as Record<
       Coin,
       string
@@ -724,6 +745,7 @@ export function validateDraft(draft: CharacterDraft, unit: SpeedUnit): DraftResu
       features,
       attacks,
       metamagic: draft.metamagic,
+      defenses: draft.defenses,
       coins,
       slotOverrides: {
         slots,

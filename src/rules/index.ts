@@ -5,6 +5,7 @@ export * from './classes';
 export * from './attackBonuses';
 export * from './combat';
 export * from './customClasses';
+export * from './defenses';
 export * from './dice';
 export * from './featureBonus';
 export * from './hitPoints';

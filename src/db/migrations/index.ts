@@ -16,6 +16,7 @@ import { migration014ClassSpellSlots } from './014_class_spell_slots';
 import { migration015SubclassSpells } from './015_subclass_spells';
 import { migration016WildShape } from './016_wild_shape';
 import { migration017FeatureBonus } from './017_feature_bonus';
+import { migration018DefensesSpecies } from './018_defenses_species';
 
 export interface Migration {
   /** Target `user_version`. Must be 1, 2, 3… in list order. */
@@ -46,4 +47,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration015SubclassSpells,
   migration016WildShape,
   migration017FeatureBonus,
+  migration018DefensesSpecies,
 ];

@@ -1,5 +1,6 @@
 import { loadSrdBeasts, type Beast } from '../data/beasts';
 import { ABILITIES, abilityModifier, type Ability, type AbilityScores } from './abilities';
+import type { Defenses } from './defenses';
 import { proficiencyBonus } from './proficiency';
 import { SKILL_ABILITY, SKILL_IDS, checkBonus, type ProficiencyRank, type SkillId } from './skills';
 import type { RulesEdition } from './spellcasting';
@@ -71,6 +72,7 @@ interface ShapedSheet {
   level: number;
   abilities: AbilityScores;
   armorClassOverride: number | null;
+  defenses: Defenses;
   skills: Record<SkillId, { rank: ProficiencyRank; override: number | null }>;
   savingThrows: Record<Ability, { proficient: boolean; override: number | null }>;
 }
@@ -95,6 +97,8 @@ export function shapedSheet<T extends ShapedSheet>(sheet: T, beast: Beast): T {
     ...sheet,
     abilities,
     armorClassOverride: beast.ac,
+    // What is worn melds into the form; the spells stay.
+    defenses: { ...sheet.defenses, armor: null, shield: false },
     skills: Object.fromEntries(
       SKILL_IDS.map((s) => [s, { ...sheet.skills[s], override: best(SKILL_ABILITY[s], sheet.skills[s].rank, sheet.skills[s].override, beast.skills[s]) }]),
     ) as T['skills'],

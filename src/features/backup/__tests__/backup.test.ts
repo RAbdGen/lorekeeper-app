@@ -7,7 +7,7 @@ import { createCustomClass, deleteCustomClass, listCustomClasses, updateCustomCl
 import { createCustomOrigin, deleteCustomOrigin, listCustomOrigins, updateCustomOrigin } from '../../../db/customOrigins';
 import { latestSchemaVersion } from '../../../db/migrate';
 import { createCustomSpell, getSpellBySlug, updateUserSpell } from '../../../db/spells';
-import { getCustomSubclasses } from '../../../rules/customClasses';
+import { getCustomOptions } from '../../../rules/customClasses';
 import { maxSpellSlots } from '../../../rules/spellcasting';
 import { customClassInput, dump, emptyBackupDb, fillBackupDb } from '../../../test-utils/backupFixture';
 import type { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
@@ -362,7 +362,7 @@ describe('spells of a subclass of the user', () => {
     expect(branch.spells).toEqual([{ slug: 'custom-sort-test-2', level: 3 }, { slug: 'test-bolt', level: 5 }]);
     expect(branch.spellcasting).toEqual({ ability: 'charisma', list: branch.classId });
     // The rules know them at once, and a second import recognizes everything.
-    expect(getCustomSubclasses().get(branch.ref)).toEqual(branch);
+    expect(getCustomOptions().get(branch.ref)).toEqual(branch);
     const plan = await planImport(target, backup);
     expect([plan.customOrigins, plan.spells]).toEqual([{ total: 6, known: 6 }, { total: 2, known: 2 }]);
     expect(plan.characters.map((c) => c.status)).toEqual(['identical', 'identical']);

@@ -41,7 +41,7 @@ The species, backgrounds, Origin feats and subclasses embedded in the app (`src/
 - `SRD_CC_v5.1.pdf`, SHA-256 `2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0`
 - `SRD_CC_v5.1_FR.pdf`, SHA-256 `f5cdd4d34c8e61f9c2db5cbaeaf7c75f245a3de001136b7e9037a653c7aa1ccc`
 
-Changes made to the material: the text was extracted from the PDFs by `scripts/srd/origins/` and reformatted for display (hyphenation at line ends removed, paragraphs, tables and lists marked up as plain text, sidebars of the 2014 classes left out, one typo of the French SRD 5.1 corrected (the heading "Vision ans le noir" of the Elf), other typos kept as printed). Structured fields (ability scores, speed, skills, spells granted, class level of each feature) are derived from the text. No other attribution to Wizards of the Coast is given, as the SRD asks.
+Changes made to the material: the text was extracted from the PDFs by `scripts/srd/origins/` and reformatted for display (hyphenation at line ends removed, paragraphs, tables and lists marked up as plain text, sidebars of the 2014 classes left out, one typo of the French SRD 5.1 corrected (the heading "Vision ans le noir" of the Elf), other typos kept as printed; the French name of the 2014 Life Domain's "Divine Strike", printed "Impact divin", is shown as "Frappe divine", its usual name in the 2014 rules). Structured fields (ability scores, speed, skills, spells granted, class level of each feature) are derived from the text. No other attribution to Wizards of the Coast is given, as the SRD asks.
 
 ## Classes and feats (`src/data/srd-classes.index.json`, `src/data/srd-classes/`, `src/data/srd-feats.json`)
 

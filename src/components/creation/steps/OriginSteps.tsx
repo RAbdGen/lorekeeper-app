@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Markup, OptionChoice } from '@/components/origins';
-import { Chip } from '@/components/spells';
+import { Chip, ChipList } from '@/components/spells';
 import { Text, TextField } from '@/components/ui';
 import {
   COMMON_LANGUAGE,
@@ -17,7 +17,7 @@ import {
   type BoostChoice,
 } from '@/features/creation';
 import { localized } from '@/features/origins';
-import { sortByLabel, useLocale, useT } from '@/i18n';
+import { bulletList, sortByLabel, useLocale, useT } from '@/i18n';
 import { ABILITIES, type Ability } from '@/rules';
 import { spacing } from '@/theme';
 import { Heading, Intro, ScoreStepper } from './parts';
@@ -82,7 +82,7 @@ export function LanguagesStep({ ctx, update }: StepProps) {
         </Text>
       </OptionChoice>
       <Heading>{t('creation.guide.languages.count', { picked: languages.length, count: LANGUAGE_PICKS })}</Heading>
-      <View style={styles.chips}>
+      <ChipList>
         {sortByLabel(STANDARD_LANGUAGES, (l) => localized(l.name, locale), locale).map((language) => (
           <Chip
             key={language.id}
@@ -91,7 +91,7 @@ export function LanguagesStep({ ctx, update }: StepProps) {
             onPress={() => update((c) => ({ ...c, languages: toggled(c.languages, language.id, LANGUAGE_PICKS) }))}
           />
         ))}
-      </View>
+      </ChipList>
     </>
   );
 }
@@ -139,11 +139,11 @@ export function BoostsStep({ ctx, update }: StepProps) {
           {(['plusTwo', 'plusOne'] as const).map((slot) => (
             <View key={slot} style={styles.list}>
               <Heading>{t(`creation.guide.boosts.${slot}`)}</Heading>
-              <View style={styles.chips}>
+              <ChipList>
                 {options.map((ability) => (
                   <Chip key={ability} label={name(ability)} selected={boost[slot] === ability} onPress={() => pick(slot, ability)} />
                 ))}
-              </View>
+              </ChipList>
             </View>
           ))}
         </>
@@ -178,7 +178,7 @@ export function RaceBonusesStep({ ctx, update }: StepProps) {
     <>
       <Intro text={t('creation.guide.raceBonuses.intro')} />
       <Heading>{t('creation.guide.raceBonuses.fixedTitle')}</Heading>
-      <Text variant="body">{given.length > 0 ? t('creation.guide.raceBonuses.fixed', { list: given.join(', ') }) : t('creation.guide.raceBonuses.noFixed')}</Text>
+      <Text variant="body">{given.length > 0 ? t('creation.guide.raceBonuses.fixed', { list: bulletList(given).trim() }) : t('creation.guide.raceBonuses.noFixed')}</Text>
       {pick ? (
         <>
           <Heading>{t('creation.guide.raceBonuses.pickTitle', { count: pick.count, amount: pick.amount, picked })}</Heading>
@@ -187,7 +187,7 @@ export function RaceBonusesStep({ ctx, update }: StepProps) {
               {t('creation.guide.raceBonuses.pickExcept', { except: pick.except.map(name).join(', ') })}
             </Text>
           ) : null}
-          <View style={styles.chips}>
+          <ChipList>
             {ABILITIES.filter((a) => !pick.except.includes(a)).map((ability) => (
               <Chip
                 key={ability}
@@ -199,7 +199,7 @@ export function RaceBonusesStep({ ctx, update }: StepProps) {
                 }}
               />
             ))}
-          </View>
+          </ChipList>
         </>
       ) : null}
       {free ? (
@@ -229,5 +229,4 @@ export function RaceBonusesStep({ ctx, update }: StepProps) {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

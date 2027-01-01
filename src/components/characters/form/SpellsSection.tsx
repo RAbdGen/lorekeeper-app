@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { Button, Text } from '@/components/ui';
 import { useCharacterSheet } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
-import { useLocale, useT } from '@/i18n';
+import { bulletList, useLocale, useT } from '@/i18n';
 import { Hint } from './parts';
 import { styles } from './styles';
 
@@ -25,7 +25,7 @@ function SavedSpells({ characterId }: { characterId: number }) {
     <>
       {sheet.status === 'ready' ? (
         <Text variant="body" color={names.length > 0 ? 'text' : 'textMuted'}>
-          {names.length > 0 ? names.join(', ') : t('characterForm.spellsNone')}
+          {names.length > 0 ? bulletList(names).trim() : t('characterForm.spellsNone')}
         </Text>
       ) : null}
       <View style={styles.inlineStart}>

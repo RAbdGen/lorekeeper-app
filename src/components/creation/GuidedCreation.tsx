@@ -29,7 +29,7 @@ import { useGuidedDraft } from '@/hooks/useGuidedDraft';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useScreenExit } from '@/hooks/useScreenExit';
-import { useLocale, useT } from '@/i18n';
+import { bulletList, useLocale, useT } from '@/i18n';
 import { colors, screenGutter, spacing } from '@/theme';
 import { ExitSheet } from './ExitSheet';
 import { StepProgress } from './StepProgress';
@@ -283,7 +283,7 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
           ))}
           {incomplete.length > 0 ? (
             <Text variant="small" color="danger" accessibilityLiveRegion="polite">
-              {`${t('creation.recap.incomplete')} ${incomplete.map((id) => titleOf(id, edition)).join(', ')}`}
+              {`${t('creation.recap.incomplete')} ${bulletList(incomplete.map((id) => titleOf(id, edition)))}`}
             </Text>
           ) : null}
           {createFailed ? (

@@ -3,6 +3,7 @@ import { isResourceId } from '../../rules/classResources';
 import { parseFeatureBonus } from '../../rules/featureBonus';
 import { HIT_DICE } from '../../rules/hitPoints';
 import { SKILL_IDS } from '../../rules/skills';
+import { parseDefenses } from '../../rules/defenses';
 import { parseWildShape } from '../../rules/wildShape';
 import { CHARACTER_SPELL_STATUSES } from '../characterSpells';
 import {
@@ -22,6 +23,7 @@ import {
   parseCustomFeatures,
   parseSkills,
   parseSubclassSpellcasting,
+  parseAbilityBonuses,
   parseSubclassSpells,
 } from '../customOrigins';
 import { isFeatureKey, parseFeatureKeys, parseMetamagic } from '../featureKeys';
@@ -125,6 +127,7 @@ export const CHARACTERS: TableSpec = {
     notes: text,
     pinned_features: json((v) => parseFeatureKeys(v) !== null),
     metamagic: json((v) => parseMetamagic(v) !== null),
+    defenses: json((v) => parseDefenses(v) !== undefined),
     wild_shape: json((v) => parseWildShape(v) !== undefined),
     created_at: time,
     updated_at: time,
@@ -282,6 +285,7 @@ export const CUSTOM_ORIGINS: TableSpec = {
     skills: json((v) => parseSkills(v) !== null),
     spells: json((v) => parseSubclassSpells(v) !== null),
     spellcasting: json((v) => parseSubclassSpellcasting(v) !== undefined),
+    ability_bonuses: json((v) => parseAbilityBonuses(v) !== null),
     created_at: time,
     updated_at: time,
   },

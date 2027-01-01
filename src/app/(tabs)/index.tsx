@@ -158,6 +158,7 @@ export default function GrimoireScreen() {
         ))}
       </ChipRow>
       <ChipRow>
+        <Chip label={t('badge.custom')} selected={filters.custom} onPress={() => patch({ custom: !filters.custom })} />
         <Chip
           dropdown
           label={filters.school ? t(`school.${filters.school}`) : t('grimoire.filterSchool')}

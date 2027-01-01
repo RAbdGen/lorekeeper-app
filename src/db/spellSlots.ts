@@ -186,11 +186,12 @@ export async function startNewSession(db: SqlDatabase, characterId: number): Pro
 }
 
 async function recoverAll(db: SqlDatabase, characterId: number): Promise<void> {
-  const { edition, classes } = await requireLoaded(db, characterId);
+  const { edition, classes, defenses } = await requireLoaded(db, characterId);
   await db.runAsync(
-    `UPDATE characters SET hp_current = hp_max, hp_temp = 0, wild_shape = 'null', pact_slots_used = 0, death_save_successes = 0,
+    `UPDATE characters SET hp_current = hp_max, hp_temp = 0, wild_shape = 'null', defenses = ?, pact_slots_used = 0, death_save_successes = 0,
             death_save_failures = 0, updated_at = ${NOW_SQL} WHERE id = ?`,
-    [characterId],
+    // No spell on the Armor Class lasts longer.
+    [JSON.stringify({ ...defenses, spells: [] }), characterId],
   );
   await db.runAsync('DELETE FROM character_spell_slots WHERE character_id = ?', [characterId]);
   await recoverClassResources(db, characterId, 'long');

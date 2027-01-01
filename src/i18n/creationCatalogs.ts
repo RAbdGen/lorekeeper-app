@@ -408,7 +408,7 @@ export const enCreation: CreationCatalog = {
       },
       attacks: {
         intro: 'Choose the weapons your character uses: each one becomes an attack, worked out from their scores. You can change them on the sheet.',
-        given: 'Already there, from your equipment: {{list}}.',
+        given: 'Already there, from your equipment: {{list}}',
       },
       equipment: {
         intro: 'Your class and your background each offer a choice: a package of items with a little gold, or gold only to buy your own gear.',
@@ -680,7 +680,7 @@ export const frCreation: CreationCatalog = {
       },
       attacks: {
         intro: 'Choisissez les armes de votre personnage : chacune devient une attaque, calculée selon ses caractéristiques. Vous pourrez les modifier sur la fiche.',
-        given: 'Déjà ajoutées, d’après votre équipement : {{list}}.',
+        given: 'Déjà ajoutées, d’après votre équipement : {{list}}',
       },
       equipment: {
         intro: 'Votre classe et votre historique proposent chacun un choix : un lot d’objets avec un peu d’or, ou de l’or seulement pour acheter votre propre matériel.',

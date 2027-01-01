@@ -176,6 +176,13 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
     const { features } = (await getCharacter(db, other.id))!;
     await updateCharacter(db, other.id, { features: features.map((f) => ({ id: f.id, name: f.name, bonus: { ...DEFAULT_BONUS, every: 2, type: 'fire' } })) });
   }
+  if (version!.user_version >= 18) {
+    await updateCharacter(db, hero.id, {
+      defenses: { armor: 'chain-shirt', shield: true, spells: ['shield-of-faith'], effects: [{ name: 'Anneau test', kind: 'bonus', value: 1, on: true }] },
+    });
+    const people = (await listCustomOrigins(db)).find((o) => o.name.fr === 'Peuple test')!;
+    await updateCustomOrigin(db, people.id, { abilityBonuses: { strength: 2, wisdom: 1 }, spells: [{ slug: 'test-bolt', level: 1 }] });
+  }
   if (version!.user_version >= 12) await updateCharacter(db, hero.id, { metamagic: ['quickened-spell', 'subtle-spell'] });
   return { hero: hero.id, other: other.id };
 }

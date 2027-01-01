@@ -112,7 +112,7 @@ describe('spellcasting of a subclass', () => {
     ]) {
       await expect(updateCustomOrigin(db, made.id, bad)).rejects.toMatchObject({ code: 'invalid_input' });
     }
-    await expect(createCustomOrigin(db, { kind: 'species', name: { fr: 'X' }, spells: [] })).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(createCustomOrigin(db, { kind: 'species', name: { fr: 'X' }, spellcasting })).rejects.toMatchObject({ code: 'invalid_input' });
     expect(await getCustomOrigin(db, made.id)).toMatchObject({ spellcasting, spells: made.spells });
   });
 
@@ -123,5 +123,15 @@ describe('spellcasting of a subclass', () => {
     await expect(deleteCustomClass(db, cls.id)).rejects.toMatchObject({ code: 'class_in_use' });
     await updateCustomOrigin(db, made.id, { spellcasting });
     await deleteCustomClass(db, cls.id);
+  });
+
+  it('come from a species and its option too, by the level of the character', async () => {
+    const species = await createCustomOrigin(db, { kind: 'species', name: { fr: 'Peuple test' }, spells: [{ slug: 'test-bolt', level: 3 }] });
+    await makeSpell('Aube', 1);
+    const option = await createCustomOrigin(db, { kind: 'species_option', parentRef: species.ref, name: { fr: 'Lignée test' }, spells: [{ slug: 'custom-aube', level: 1 }] });
+    const { id } = await createCharacter(db, { name: 'Testeur', speciesRef: species.ref, speciesOptionRef: option.ref, classes: [{ classId: 'fighter', level: 2 }] });
+    expect((await shown(id)).map((s) => [s.spell.slug, s.status, s.sourceClass, s.subclass])).toEqual([['custom-aube', 'always_prepared', null, 'Lignée test']]);
+    await updateCharacter(db, id, { classes: [{ classId: 'fighter', level: 2 }, { classId: 'monk', level: 1 }] });
+    expect((await slugs(id)).sort()).toEqual(['custom-aube', 'test-bolt']);
   });
 });

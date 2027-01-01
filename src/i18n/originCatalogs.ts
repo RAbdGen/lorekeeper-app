@@ -195,6 +195,8 @@ export interface OriginCatalogText {
       species: string;
       backgrounds: string;
       subclasses: string;
+      spell: string;
+      spells: string;
       unknownSpecies: string;
       unused: string;
       used: CountText;
@@ -213,6 +215,10 @@ export interface OriginCatalogText {
       slotsFrom: string;
       spells: string;
       spellsHint: string;
+      speciesSpells: string;
+      speciesSpellsHint: string;
+      bonuses: string;
+      bonusesHint: string;
       addSpell: string;
       /** `{{name}}`. */
       removeSpell: string;
@@ -405,7 +411,7 @@ export const enOrigins: OriginCatalogText = {
     manage: {
       title: 'My options',
       settingsSection: 'Content',
-      settingsHint: 'Species, backgrounds, classes and subclasses you created',
+      settingsHint: 'Species, backgrounds, classes, subclasses and spells you created',
       intro: 'The options you created, for all your characters. Tap one to edit or delete it.',
       create: 'Create an option',
       chooseKind: 'What do you want to create?',
@@ -414,11 +420,13 @@ export const enOrigins: OriginCatalogText = {
       species: 'Species and their options',
       backgrounds: 'Backgrounds',
       subclasses: 'Subclasses',
+      spell: 'Spell',
+      spells: 'Spells',
       unknownSpecies: 'Species no longer in the catalog',
       unused: 'Not used by any character',
       used: { one: 'Used by 1 character', many: 'Used by {{count}} characters' },
       emptyTitle: 'No option yet',
-      emptyBody: 'Create what the SRD does not include: a species, a background, a class, a subclass. You can then choose it for any character.',
+      emptyBody: 'Create what the SRD does not include: a species, a background, a class, a subclass, a spell. You can then choose it for any character.',
       noResultBody: 'Try another name.',
     },
     magic: {
@@ -433,6 +441,10 @@ export const enOrigins: OriginCatalogText = {
       spells: 'Spells always prepared',
       spellsHint:
         'The subclass gives each one at a class level, like the spells of a domain or an oath. They appear on their own on the sheet and in play mode, and do not count among the prepared spells.',
+      speciesSpells: 'Spells granted',
+      speciesSpellsHint: 'They appear on the sheet and in play mode once the character has the level, without counting in the prepared spells.',
+      bonuses: 'Ability increases',
+      bonusesHint: 'The 2014 guided creation applies them. With none, it asks the player to type them.',
       addSpell: 'Add a spell',
       removeSpell: 'Remove {{name}}',
     },
@@ -627,7 +639,7 @@ export const frOrigins: OriginCatalogText = {
     manage: {
       title: 'Mes options perso',
       settingsSection: 'Contenu',
-      settingsHint: 'Les espèces, historiques, classes et sous-classes que vous avez créés',
+      settingsHint: 'Les espèces, historiques, classes, sous-classes et sorts que vous avez créés',
       intro: 'Les options que vous avez créées, pour tous vos personnages. Touchez-en une pour la modifier ou la supprimer.',
       create: 'Créer une option',
       chooseKind: 'Que voulez-vous créer ?',
@@ -636,12 +648,14 @@ export const frOrigins: OriginCatalogText = {
       species: 'Espèces et leurs options',
       backgrounds: 'Historiques',
       subclasses: 'Sous-classes',
+      spell: 'Sort',
+      spells: 'Sorts',
       unknownSpecies: 'Espèce absente du catalogue',
       unused: 'Utilisée par aucun personnage',
       used: { one: 'Utilisée par 1 personnage', many: 'Utilisée par {{count}} personnages' },
       emptyTitle: 'Aucune option pour l’instant',
       emptyBody:
-        'Créez ce que le SRD ne contient pas : une espèce, un historique, une classe, une sous-classe. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
+        'Créez ce que le SRD ne contient pas : une espèce, un historique, une classe, une sous-classe, un sort. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
       noResultBody: 'Essayez un autre nom.',
     },
     magic: {
@@ -656,6 +670,10 @@ export const frOrigins: OriginCatalogText = {
       spells: 'Sorts toujours préparés',
       spellsHint:
         'La sous-classe donne chacun à un niveau de la classe, comme les sorts d’un domaine ou d’un serment. Ils apparaissent d’eux-mêmes sur la fiche et dans le mode Jeu, et ne comptent pas parmi les sorts préparés.',
+      speciesSpells: 'Sorts accordés',
+      speciesSpellsHint: 'Ils apparaissent sur la fiche et dans le mode Jeu dès que le personnage a le niveau, sans compter dans les sorts préparés.',
+      bonuses: 'Bonus aux caractéristiques',
+      bonusesHint: 'La création guidée 2014 les applique. Sans aucun bonus, elle demande au joueur de les saisir.',
       addSpell: 'Ajouter un sort',
       removeSpell: 'Retirer {{name}}',
     },

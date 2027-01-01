@@ -212,6 +212,17 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       }),
     };
   },
+  // Schema 18 adds what a character wears and the ability increases of the user's own species: none before.
+  17: (data) => {
+    const { characters, customOrigins } = (data ?? {}) as { characters?: unknown; customOrigins?: unknown };
+    if (!Array.isArray(characters) || !Array.isArray(customOrigins)) return data;
+    const withRow = (item: { row?: object }, defaults: object) => (item?.row ? { ...item, row: { ...defaults, ...item.row } } : item);
+    return {
+      ...(data as object),
+      characters: characters.map((c) => withRow(c, { defenses: 'null' })),
+      customOrigins: customOrigins.map((o) => withRow(o, { ability_bonuses: '{}' })),
+    };
+  },
 };
 
 export function upgradeData(

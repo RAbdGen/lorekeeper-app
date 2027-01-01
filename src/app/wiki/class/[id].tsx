@@ -34,7 +34,7 @@ import { useGrimoireEdition } from '@/hooks/useGrimoireEdition';
 import { useHideNonSrd } from '@/hooks/useHideNonSrd';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
-import { useLocale, useT } from '@/i18n';
+import { bulletList, useLocale, useT } from '@/i18n';
 import { SKILL_IDS, isCustomClassId, isSrdClassId, proficiencyBonus, type Ability, type ClassId, type SkillId } from '@/rules';
 import { colors, radii, spacing } from '@/theme';
 
@@ -56,7 +56,7 @@ function useSkillsText(): (count: number, from: readonly SkillId[]) => string {
   return (count, from) =>
     from.length === 0 || from.length >= SKILL_IDS.length
       ? t('wiki.class.skillsAny', { count })
-      : t('wiki.class.skillsFrom', { count, list: from.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ') });
+      : t('wiki.class.skillsFrom', { count, list: bulletList(from.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale))) });
 }
 
 /** The subclasses of `only`, or of the chosen edition (both: 2024 first, then 2014), SRD then the index's then the user's own. */
@@ -126,7 +126,7 @@ function CustomClassPage({ cls }: { cls: CustomClass }) {
   const levels = [...new Set(cls.features.map((f) => f.level))];
   const { ability, progression, slots } = cls.spellcasting;
   const { unarmoredDefense: defense, resource } = cls;
-  const abilityNames = (list: readonly Ability[]) => list.map((a) => t(`ability.${a}.name`)).join(', ');
+  const abilityNames = (list: readonly Ability[]) => bulletList(list.map((a) => t(`ability.${a}.name`))).trim();
   const facts = [
     { label: t('wiki.class.hitDie'), value: `d${cls.hitDie}` },
     { label: t('wiki.class.primaryAbility'), value: abilityNames(cls.primaryAbilities) },
@@ -232,7 +232,7 @@ function ClassPage({ classId, edition }: { classId: SrdClass['id']; edition: Ori
   const facts = [
     { label: t('wiki.class.hitDie'), value: `d${cls.hitDie}` },
     ...(srd2024 ? [{ label: t('wiki.class.primaryAbility'), value: abilities(srd2024.primaryAbility) }] : []),
-    { label: t('wiki.class.savingThrows'), value: cls.savingThrows.map((a) => t(`ability.${a}.name`)).join(', ') },
+    { label: t('wiki.class.savingThrows'), value: bulletList(cls.savingThrows.map((a) => t(`ability.${a}.name`))).trim() },
     { label: t('wiki.class.skills'), value: skillsText(cls.skills.count, cls.skills.from) },
     { label: t('wiki.class.weapons'), value: localized(cls.weapons.text, locale) },
     { label: t('wiki.class.armor'), value: localized(cls.armor.text, locale) },

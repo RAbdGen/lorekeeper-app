@@ -1,5 +1,6 @@
 import { damageShaped, findBeast, healShaped, parseWildShape, type WildShape } from '../rules/wildShape';
 import { applyDamage, applyDeathSave, applyHealing, gainTempHp, type DeathSaveOutcome, type Vitals } from '../rules/vitals';
+import { NO_DEFENSES, parseDefenses, type Defenses } from '../rules/defenses';
 import { NOW_SQL, getCharacter } from './characters';
 import { changeResource } from './classResources';
 import { invalid, notFound } from './errors';
@@ -88,6 +89,17 @@ export async function leaveWildShape(db: SqlDatabase, characterId: number): Prom
   return run.changes > 0;
 }
 
+/** What is worn or cast on it, worked out from what is stored: quick taps add up. */
+export async function changeDefenses(db: SqlDatabase, characterId: number, change: (defenses: Defenses) => Defenses): Promise<void> {
+  await transaction(db, async () => {
+    const row = await db.getFirstAsync<{ defenses: string }>('SELECT defenses FROM characters WHERE id = ?', [characterId]);
+    if (!row) throw notFound('Character', characterId);
+    const json = JSON.stringify(change(parseDefenses(row.defenses) ?? NO_DEFENSES));
+    if (!parseDefenses(json)) throw invalid('Invalid defenses');
+    await db.runAsync(`UPDATE characters SET defenses = ?, updated_at = ${NOW_SQL} WHERE id = ?`, [json, characterId]);
+  });
+}
+
 export async function setInspiration(db: SqlDatabase, characterId: number, on: boolean): Promise<void> {
   const run = await db.runAsync(`UPDATE characters SET inspiration = ?, updated_at = ${NOW_SQL} WHERE id = ?`, [toSqlBool(on), characterId]);
   if (run.changes === 0) throw notFound('Character', characterId);
@@ -118,7 +130,7 @@ export async function changeFeatureUses(db: SqlDatabase, characterId: number, fe
 
 /** Everything a play action can change, to undo it exactly. */
 export interface PlaySnapshot {
-  character: { hp: number; temp: number; successes: number; failures: number; pact: number; inspiration: number; xp: number; wildShape: string };
+  character: { hp: number; temp: number; successes: number; failures: number; pact: number; inspiration: number; xp: number; wildShape: string; defenses: string };
   slots: { level: number; used: number }[];
   hitDice: { id: number; used: number }[];
   features: { id: number; used: number }[];
@@ -128,7 +140,7 @@ export interface PlaySnapshot {
 export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Promise<PlaySnapshot> {
   const character = await db.getFirstAsync<PlaySnapshot['character']>(
     `SELECT hp_current AS hp, hp_temp AS temp, death_save_successes AS successes, death_save_failures AS failures,
-            pact_slots_used AS pact, inspiration, xp, wild_shape AS wildShape FROM characters WHERE id = ?`,
+            pact_slots_used AS pact, inspiration, xp, wild_shape AS wildShape, defenses FROM characters WHERE id = ?`,
     [characterId],
   );
   if (!character) throw notFound('Character', characterId);
@@ -142,12 +154,12 @@ export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Pr
 }
 
 export async function restorePlaySnapshot(db: SqlDatabase, characterId: number, snapshot: PlaySnapshot): Promise<void> {
-  const { hp, temp, successes, failures, pact, inspiration, xp, wildShape } = snapshot.character;
+  const { hp, temp, successes, failures, pact, inspiration, xp, wildShape, defenses } = snapshot.character;
   await transaction(db, async () => {
     const run = await db.runAsync(
       `UPDATE characters SET hp_current = ?, hp_temp = ?, death_save_successes = ?, death_save_failures = ?,
-              pact_slots_used = ?, inspiration = ?, xp = ?, wild_shape = ?, updated_at = ${NOW_SQL} WHERE id = ?`,
-      [hp, temp, successes, failures, pact, inspiration, xp, wildShape, characterId],
+              pact_slots_used = ?, inspiration = ?, xp = ?, wild_shape = ?, defenses = ?, updated_at = ${NOW_SQL} WHERE id = ?`,
+      [hp, temp, successes, failures, pact, inspiration, xp, wildShape, defenses, characterId],
     );
     if (run.changes === 0) throw notFound('Character', characterId);
     await db.runAsync('DELETE FROM character_spell_slots WHERE character_id = ?', [characterId]);

@@ -17,6 +17,7 @@ import {
   type LocalizedPair,
   type OriginEdition,
 } from '@/db';
+import { EMPTY_FILTERS, filterSpells, type SpellEntry } from '@/features/spells';
 import { customOriginGroups, excerpt, localized, speciesEntries } from '@/features/origins';
 import { matchesName } from '@/features/wiki';
 import { useBottomInset } from '@/hooks/useBottomInset';
@@ -26,6 +27,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
+import { useSpellEntries } from '@/hooks/useSpellEntries';
 import { sortByLabel, useLocale, useT } from '@/i18n';
 import type { ClassId } from '@/rules';
 import { colors, radii, screenGutter, spacing } from '@/theme';
@@ -73,7 +75,10 @@ export default function ManageCustomOriginsScreen() {
   const custom = useCustomClasses();
   // In the order of their names, as every list of classes.
   const classes = classIds.flatMap((id) => custom.get(id) ?? []).filter((c) => matchesName(c.name, search));
-  const empty = lookup.customs.size + custom.size === 0;
+  const { status: spellStatus, entries } = useSpellEntries();
+  const mySpells = filterSpells(entries, { ...EMPTY_FILTERS, custom: true });
+  const spells = sortByLabel(filterSpells(mySpells, { ...EMPTY_FILTERS, search }), (s) => s.text[locale].name, locale);
+  const empty = spellStatus !== 'loading' && lookup.customs.size + custom.size + mySpells.length === 0;
 
   const edit = (origin: CustomOrigin) => guard(() => openCustomForm(router, { kind: origin.kind, id: origin.id, depth: 1 }));
   const create = (kind: CustomOriginKind, extra: { classId?: ClassId; parentRef?: string } = {}) =>
@@ -84,9 +89,10 @@ export default function ManageCustomOriginsScreen() {
     then();
   };
 
-  const kindOptions: SheetOption<CustomOriginKind | 'class'>[] = [
+  const kindOptions: SheetOption<CustomOriginKind | 'class' | 'spell'>[] = [
     ...CUSTOM_ORIGIN_KINDS.map((value) => ({ value, label: t(`origins.customForm.kind.${value}`) })),
     { value: 'class', label: t('customClass.kind') },
+    { value: 'spell', label: t('origins.manage.spell') },
   ];
   const classOptions: SheetOption<ClassId>[] = classIds.map((value) => ({ value, label: classLabel(value) }));
   const speciesOptions: SheetOption<string>[] = sortByLabel(speciesEntries(lookup, locale), (e) => e.name, locale).map((e) => ({
@@ -140,7 +146,7 @@ export default function ManageCustomOriginsScreen() {
               <View style={styles.createLine}>
                 <Button label={t('origins.manage.create')} icon="plus" compact onPress={() => setStep('kind')} />
               </View>
-              {groups.count + classes.length === 0 ? <EmptyState title={t('origins.noResultTitle')} body={t('origins.manage.noResultBody')} /> : null}
+              {groups.count + classes.length + spells.length === 0 ? <EmptyState title={t('origins.noResultTitle')} body={t('origins.manage.noResultBody')} /> : null}
               {groups.species.length > 0 ? (
                 <Section title={t('origins.manage.species')}>
                   {groups.species.map((group) => (
@@ -189,6 +195,17 @@ export default function ManageCustomOriginsScreen() {
                   ))}
                 </Section>
               ) : null}
+              {spells.length > 0 ? (
+                <Section title={t('origins.manage.spells')}>
+                  {spells.map((spell) => (
+                    <SpellCard
+                      key={spell.id}
+                      spell={spell}
+                      onPress={() => guard(() => router.push({ pathname: '/spell/[slug]', params: { slug: spell.slug } }))}
+                    />
+                  ))}
+                </Section>
+              ) : null}
             </>
           ) : null}
         </ScrollView>
@@ -210,6 +227,7 @@ export default function ManageCustomOriginsScreen() {
               if (kind === 'subclass') setStep('class');
               else if (kind === 'species_option') setStep('species');
               else if (kind === 'class') close(() => guard(() => openClassForm(router)));
+              else if (kind === 'spell') close(() => guard(() => router.push({ pathname: '/spell/custom', params: { back: '1' } })));
               else if (kind) close(() => create(kind));
             }}
           />
@@ -299,6 +317,27 @@ function OptionCard({
         ) : null}
       </View>
       <Icon name="edit" color={colors.textMuted} size={18} />
+    </PressableScale>
+  );
+}
+
+/** One of the user's spells. Opens its page, which has the edit and delete buttons. */
+function SpellCard({ spell, onPress }: { spell: SpellEntry; onPress: () => void }) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  return (
+    <PressableScale onPress={onPress} pressedScale={0.985} accessibilityRole="button" style={styles.card}>
+      <View style={styles.cardBody}>
+        <Text variant="item" numberOfLines={2}>
+          {spell.text[locale].name}
+        </Text>
+        <Text variant="small" color="textMuted">
+          {spell.level === 0
+            ? t(`spell.cantripOf.${spell.school}`)
+            : t('spell.levelOf', { level: spell.level, school: t(`school.${spell.school}`) })}
+        </Text>
+      </View>
+      <Icon name="chevron-right" color={colors.textMuted} size={18} />
     </PressableScale>
   );
 }

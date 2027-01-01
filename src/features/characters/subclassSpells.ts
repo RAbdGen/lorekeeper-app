@@ -3,25 +3,32 @@ import type { CharacterSpell } from '../../db/characterSpells';
 import { customOriginName } from '../../db/customOrigins';
 import { listSpells, srdCounterpartSlug, type Locale } from '../../db/spells';
 import type { SqlDatabase } from '../../db/types';
-import { getCustomSubclasses } from '../../rules/customClasses';
+import type { ClassId } from '../../rules/classes';
+import { getCustomOptions } from '../../rules/customClasses';
 import { preferredSpellSlug } from '../spells/edition';
 
 /**
- * The spells of the sheet: those the character has (`own`) and those the user's subclasses give at its class levels.
+ * The spells of the sheet: those the character has (`own`) and those the user's subclasses and species give at its levels.
  * The latter are worked out here, never stored, and shown in the version of the character's mode. A spell it already
  * has, in either edition, is there once; one deleted since is left out.
  */
 export async function withSubclassSpells(
   db: SqlDatabase,
-  { id: characterId, classes, spellRuleset }: Pick<Character, 'id' | 'classes' | 'spellRuleset'>,
+  { id: characterId, classes, level: total, speciesRef, speciesOptionRef, spellRuleset }: Pick<Character, 'id' | 'classes' | 'level' | 'speciesRef' | 'speciesOptionRef' | 'spellRuleset'>,
   own: readonly CharacterSpell[],
   locale: Locale,
 ): Promise<CharacterSpell[]> {
-  const given = classes.flatMap(({ classId, subclassRef, level }) => {
-    const subclass = getCustomSubclasses().get(subclassRef ?? '');
-    if (subclass?.classId !== classId) return [];
-    return subclass.spells.filter((s) => s.level <= level).map(({ slug }) => ({ slug, classId, name: customOriginName(subclass, locale) }));
-  });
+  const options = getCustomOptions();
+  const from = (ref: string | null, classId: ClassId | null, level: number) => {
+    const option = options.get(ref ?? '');
+    if (!option || option.classId !== classId) return [];
+    return option.spells.filter((s) => s.level <= level).map(({ slug }) => ({ slug, classId, name: customOriginName(option, locale) }));
+  };
+  const given = [
+    ...from(speciesRef, null, total),
+    ...from(speciesOptionRef, null, total),
+    ...classes.flatMap(({ classId, subclassRef, level }) => from(subclassRef, classId, level)),
+  ];
   if (given.length === 0) return [...own];
   const found = await listSpells(db, { locale, slugs: given.flatMap(({ slug }) => [slug, srdCounterpartSlug(slug)]) });
   const bySlug = new Map(found.map((s) => [s.slug, s]));
