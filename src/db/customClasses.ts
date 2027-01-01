@@ -1,6 +1,6 @@
 import { ABILITIES, type Ability } from '../rules/abilities';
 import type { CustomResource } from '../rules/classResources';
-import { customClassId, type CasterProgression, type ClassSpellcasting, type CustomClassId } from '../rules/classes';
+import { customClassId, type CasterProgression, type ClassSpellcasting, type CustomClassId, type SlotTable } from '../rules/classes';
 import type { UnarmoredDefense } from '../rules/combat';
 import { setCustomClasses } from '../rules/customClasses';
 import { HIT_DICE, type HitDie } from '../rules/hitPoints';
@@ -78,6 +78,8 @@ interface CustomClassRow {
   /** Missing before schema 13 (tests of the older migrations). */
   unarmored_defense?: string;
   resource?: string;
+  /** Missing before schema 14. */
+  spell_slots?: string;
   created_at: string;
   updated_at: string;
 }
@@ -116,6 +118,12 @@ export const parseResource = (json: string | undefined) =>
       (r.recovery === 'short_rest' || r.recovery === 'long_rest'),
   );
 
+export const parseSlotTable = (json: string | undefined) =>
+  parseNullable<SlotTable>(
+    json,
+    (rows) => Array.isArray(rows) && rows.length === MAX_CHARACTER_LEVEL && rows.every((r) => typeof r === 'string' && /^[0-9]{0,9}$/.test(r)),
+  );
+
 function mapRow(row: CustomClassRow): CustomClass {
   return {
     id: row.id,
@@ -129,7 +137,7 @@ function mapRow(row: CustomClassRow): CustomClass {
     weapons: row.weapons,
     armor: row.armor,
     tools: row.tools,
-    spellcasting: { progression: row.progression, ability: row.spell_ability },
+    spellcasting: { progression: row.progression, ability: row.spell_ability, slots: parseSlotTable(row.spell_slots) ?? null },
     subclassLevel: row.subclass_level,
     features: parseCustomFeatures(row.features) ?? [],
     unarmoredDefense: parseUnarmoredDefense(row.unarmored_defense) ?? null,
@@ -145,8 +153,8 @@ function abilitiesJson(abilities: readonly Ability[]): string {
   return json;
 }
 
-/** Columns of schema 13, each only when given. */
-function extras({ unarmoredDefense: d, resource: r }: CustomClassInput): Record<string, SqlValue> {
+/** Columns of schemas 13 and 14, each only when given. */
+function extras({ unarmoredDefense: d, resource: r, spellcasting: { progression, slots } }: CustomClassInput): Record<string, SqlValue> {
   const values: Record<string, SqlValue> = {};
   if (d !== undefined) {
     values.unarmored_defense = JSON.stringify(d && { base: d.base, abilities: d.abilities });
@@ -156,6 +164,10 @@ function extras({ unarmoredDefense: d, resource: r }: CustomClassInput): Record<
     const { amount, perLevel, level, recovery } = r ?? {};
     values.resource = JSON.stringify(r && { name: { fr: r.name.fr.trim(), en: r.name.en.trim() }, amount, perLevel, level, recovery });
     if (parseResource(values.resource) === undefined) throw invalid('Invalid resource');
+  }
+  if (slots !== undefined) {
+    values.spell_slots = JSON.stringify(progression === 'half' || progression === 'full' ? slots : null);
+    if (parseSlotTable(values.spell_slots) === undefined) throw invalid('Invalid spell slots');
   }
   return values;
 }

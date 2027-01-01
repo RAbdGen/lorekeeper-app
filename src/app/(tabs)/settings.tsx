@@ -21,6 +21,7 @@ import {
 } from '@/data/attribution';
 import { CHANGELOG } from '@/data/changelog';
 import { getSchemaVersion } from '@/db';
+import { useHideNonSrd } from '@/hooks/useHideNonSrd';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
 import { LOCALE_PREFERENCES, useLocale, useT } from '@/i18n';
@@ -33,6 +34,7 @@ export default function SettingsScreen() {
   const { t } = useT();
   const { locale, preference, setPreference } = useLocale();
   const [playEffects, setPlayEffects] = usePlayEffects();
+  const [hideNonSrd, setHideNonSrd] = useHideNonSrd();
   const insets = useSafeAreaInsets();
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [schemaVersion, setSchemaVersion] = useState<number | null>(null);
@@ -147,6 +149,21 @@ export default function SettingsScreen() {
           </View>
           <Icon name="chevron-right" color={colors.textMuted} size={20} />
         </PressableScale>
+        <View style={[styles.card, styles.navCard]}>
+          <View style={styles.navText}>
+            <Text variant="bodyStrong">{t('origins.official.hide')}</Text>
+            <Text variant="small" color="textMuted">
+              {t('origins.official.hideHint')}
+            </Text>
+          </View>
+          <Switch
+            value={hideNonSrd}
+            onValueChange={setHideNonSrd}
+            accessibilityLabel={t('origins.official.hide')}
+            trackColor={{ false: colors.borderStrong, true: colors.accent }}
+            thumbColor={colors.switchThumb}
+          />
+        </View>
       </View>
 
       <BackupSettingsCard />

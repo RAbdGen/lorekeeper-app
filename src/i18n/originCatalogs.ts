@@ -129,6 +129,8 @@ export interface OriginCatalogText {
       fullTextTitle: string;
       fullTextSlot: string;
       /** Filter by tier, shown when a list is long. */
+      hide: string;
+      hideHint: string;
       filter: { label: string; all: string; srd: string; index: string; custom: string };
     };
     detail: {
@@ -339,6 +341,8 @@ export const enOrigins: OriginCatalogText = {
       fullTextTitle: 'Full text',
       fullTextSlot:
         'The rules text of this option is not included in Lorekeeper. A way to add it from your own sources is planned.',
+      hide: 'Hide the non-SRD options',
+      hideHint: 'Official options the app only has the name and a summary of, without their features. What a character already has stays.',
       filter: { label: 'Show', all: 'All', srd: 'SRD', index: 'Non-SRD', custom: 'Mine' },
     },
     detail: {
@@ -544,6 +548,8 @@ export const frOrigins: OriginCatalogText = {
       fullTextTitle: 'Texte complet',
       fullTextSlot:
         'Le texte de règles de cette option n’est pas inclus dans Lorekeeper. Un moyen de l’ajouter depuis vos propres sources est prévu.',
+      hide: 'Masquer les options hors SRD',
+      hideHint: 'Options officielles dont l’appli n’a que le nom et un résumé, sans les capacités. Ce qu’un personnage a déjà reste.',
       filter: { label: 'Afficher', all: 'Tout', srd: 'SRD', index: 'Hors SRD', custom: 'Perso' },
     },
     detail: {

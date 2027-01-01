@@ -16,6 +16,13 @@ export interface CustomClassCatalogText {
     freeTextHint: string;
     progression: Record<CasterProgression, string>;
     progressionHint: Record<CasterProgression, string>;
+    slots: string;
+    slotsHint: string;
+    slotsOwnHint: string;
+    slotsUsual: string;
+    slotsOwn: string;
+    /** On the page of the class. */
+    slotsOwnOf: string;
     spellAbility: string;
     spellAbilityRequired: string;
     unarmored: string;
@@ -72,6 +79,13 @@ export const enCustomClass: CustomClassCatalogText = {
       full: 'Spell slots of a Wizard or a Cleric.',
       pact: 'Pact Magic slots, as a Warlock: they come back on a Short Rest.',
     },
+    slots: 'Spell slots',
+    slotsHint: 'Choose "My own" to edit them level by level.',
+    slotsOwnHint:
+      'At each class level, one digit per spell level: 432 is 4 slots of level 1, 3 of level 2 and 2 of level 3. The Half table already starts at level 1, as the Artificer’s. With another class that has spell slots, the multiclass table applies.',
+    slotsUsual: 'Usual',
+    slotsOwn: 'My own',
+    slotsOwnOf: 'custom slots',
     spellAbility: 'Spellcasting ability',
     spellAbilityRequired: 'Choose the spellcasting ability.',
     unarmored: 'Unarmored defense',
@@ -127,6 +141,13 @@ export const frCustomClass: CustomClassCatalogText = {
       full: 'Les emplacements de sort d’un magicien ou d’un clerc.',
       pact: 'Les emplacements de magie de pacte, comme un occultiste : ils reviennent après un repos court.',
     },
+    slots: 'Emplacements de sort',
+    slotsHint: 'Choisissez « Personnalisés » pour les modifier niveau par niveau.',
+    slotsOwnHint:
+      'À chaque niveau de classe, un chiffre par niveau de sort : 432 donne 4 emplacements de niveau 1, 3 de niveau 2 et 2 de niveau 3. Le tableau « Demie » commence déjà au niveau 1, comme celui de l’artificier. Avec une autre classe qui a des emplacements, la table de multiclassage s’applique.',
+    slotsUsual: 'Habituels',
+    slotsOwn: 'Personnalisés',
+    slotsOwnOf: 'emplacements personnalisés',
     spellAbility: 'Caractéristique d’incantation',
     spellAbilityRequired: 'Choisissez la caractéristique d’incantation.',
     unarmored: 'Défense sans armure',

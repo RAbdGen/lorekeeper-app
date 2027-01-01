@@ -27,7 +27,7 @@ import { useCustomClasses } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { sortByLabel, useLocale, useT } from '@/i18n';
-import { ABILITIES, HIT_DICE, MAX_CHARACTER_LEVEL, SKILL_IDS, customClassId, type CasterProgression, type UnarmoredDefense } from '@/rules';
+import { ABILITIES, HIT_DICE, MAX_CHARACTER_LEVEL, MAX_SPELL_LEVEL, SKILL_IDS, customClassId, defaultSlotTable, type CasterProgression, type SlotTable, type UnarmoredDefense } from '@/rules';
 import type { CustomResource } from '@/rules/classResources';
 import { colors, hitTarget, screenGutter, spacing } from '@/theme';
 
@@ -64,6 +64,13 @@ export default function CustomClassScreen() {
 
 const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
+/** The table after a change of progression: the usual one of the new progression when it was not edited, none without slots. */
+function slotsFor(next: CasterProgression, from: CasterProgression, slots: SlotTable): SlotTable | null {
+  if (next !== 'half' && next !== 'full') return null;
+  const untouched = (from === 'half' || from === 'full') && slots.join() === defaultSlotTable(from).join();
+  return untouched ? defaultSlotTable(next) : slots;
+}
+
 type FormErrors = { name: boolean; features: boolean; ability: boolean; resource: boolean };
 
 function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: number }) {
@@ -93,7 +100,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
 
   const locales: Locale[] = locale === 'fr' ? ['fr', 'en'] : ['en', 'fr'];
   const set = (change: Partial<CustomClassInput>) => setDraft((d) => ({ ...d, ...change }));
-  const { progression, ability } = draft.spellcasting;
+  const { progression, ability, slots = null } = draft.spellcasting;
   const { unarmoredDefense: defense, resource } = draft;
   const setResource = (change: Partial<CustomResource>) => resource && set({ resource: { ...resource, ...change } });
 
@@ -328,7 +335,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
             <Segmented<CasterProgression>
               options={CASTER_PROGRESSIONS.map((value) => ({ value, label: t(`customClass.progression.${value}`) }))}
               value={progression}
-              onChange={(next) => set({ spellcasting: { progression: next, ability: next === 'none' ? null : ability } })}
+              onChange={(next) => set({ spellcasting: { progression: next, ability: next === 'none' ? null : ability, slots: slots && slotsFor(next, progression, slots) } })}
               accessibilityLabel={t('wiki.class.spellcasting')}
             />
           </Field>
@@ -343,11 +350,45 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
                     key={a}
                     label={t(`ability.${a}.name`)}
                     selected={ability === a}
-                    onPress={() => set({ spellcasting: { progression, ability: a } })}
+                    onPress={() => set({ spellcasting: { progression, ability: a, slots } })}
                   />
                 ))}
               </View>
             </Field>
+          ) : null}
+
+          {progression === 'half' || progression === 'full' ? (
+            <Field label={t('customClass.slots')} hint={t(slots ? 'customClass.slotsOwnHint' : 'customClass.slotsHint')}>
+              <Segmented
+                options={[
+                  { value: 'usual', label: t('customClass.slotsUsual') },
+                  { value: 'own', label: t('customClass.slotsOwn') },
+                ]}
+                value={slots ? 'own' : 'usual'}
+                onChange={(value) => set({ spellcasting: { progression, ability, slots: value === 'usual' ? null : (slots ?? defaultSlotTable(progression)) } })}
+                accessibilityLabel={t('customClass.slots')}
+              />
+            </Field>
+          ) : null}
+          {slots && (progression === 'half' || progression === 'full') ? (
+            <View style={styles.slots}>
+              {slots.map((row, i) => (
+                <TextField
+                  key={i}
+                  label={t('origins.detail.levelHeader', { level: i + 1 })}
+                  value={row}
+                  onChangeText={(text) => {
+                    const digits = text.replace(/[^0-9]/g, '').slice(0, MAX_SPELL_LEVEL);
+                    set({ spellcasting: { progression, ability, slots: slots.map((r, j) => (j === i ? digits : r)) } });
+                  }}
+                  keyboardType="number-pad"
+                  placeholder="0"
+                  numeric
+                  maxLength={MAX_SPELL_LEVEL}
+                  style={styles.slotRow}
+                />
+              ))}
+            </View>
           ) : null}
 
           <NumberRow
@@ -589,6 +630,8 @@ const styles = StyleSheet.create({
   field: { gap: spacing.sm },
   // The row gap leaves room for the hit slop of the chips.
   chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.md },
+  slots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing.md },
+  slotRow: { width: '48%' },
   numberRow: { flexDirection: 'row', alignItems: 'center' },
   number: { minWidth: spacing.xl, textAlign: 'center' },
   step: { width: hitTarget, height: hitTarget, alignItems: 'center', justifyContent: 'center' },

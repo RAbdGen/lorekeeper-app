@@ -138,6 +138,9 @@ export interface CreationCatalog {
         pickExcept: string;
         freeTitle: string;
         freeHelp: string;
+        /** The race is known, its subrace is not. */
+        subraceTitle: string;
+        subraceHelp: string;
         /** `{{name}}`. */
         increase: string;
         decrease: string;
@@ -422,6 +425,8 @@ export const enCreation: CreationCatalog = {
         pickExcept: 'Except {{except}}.',
         freeTitle: 'Increases of your own race',
         freeHelp: 'This race is not in the SRD: type the increases it gives, as written where you found it. Leave them at 0 if you do not know yet.',
+        subraceTitle: 'Increases of your subrace',
+        subraceHelp: 'Those of the race are already counted above. This subrace is not in the SRD: type only the increases it adds, as written where you found it. Leave them at 0 if you do not know yet.',
         increase: 'Raise the increase of {{name}}',
         decrease: 'Lower the increase of {{name}}',
       },
@@ -686,6 +691,8 @@ export const frCreation: CreationCatalog = {
         pickExcept: 'Sauf {{except}}.',
         freeTitle: 'Augmentations de votre race',
         freeHelp: 'Cette race n’est pas dans le SRD : saisissez les augmentations qu’elle donne, telles qu’elles sont écrites là où vous l’avez trouvée. Laissez 0 si vous ne savez pas encore.',
+        subraceTitle: 'Augmentations de votre sous-race',
+        subraceHelp: 'Celles de la race sont déjà comptées ci-dessus. Cette sous-race n’est pas dans le SRD : saisissez seulement les augmentations qu’elle ajoute, telles qu’elles sont écrites là où vous l’avez trouvée. Laissez 0 si vous ne savez pas encore.',
         increase: 'Augmenter le bonus de {{name}}',
         decrease: 'Diminuer le bonus de {{name}}',
       },

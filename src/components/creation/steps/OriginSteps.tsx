@@ -204,9 +204,9 @@ export function RaceBonusesStep({ ctx, update }: StepProps) {
       ) : null}
       {free ? (
         <>
-          <Heading>{t('creation.guide.raceBonuses.freeTitle')}</Heading>
+          <Heading>{t(free === 'race' ? 'creation.guide.raceBonuses.freeTitle' : 'creation.guide.raceBonuses.subraceTitle')}</Heading>
           <Text variant="small" color="textMuted">
-            {t('creation.guide.raceBonuses.freeHelp')}
+            {t(free === 'race' ? 'creation.guide.raceBonuses.freeHelp' : 'creation.guide.raceBonuses.subraceHelp')}
           </Text>
           {ABILITIES.map((ability) => {
             const value = raceBonus[ability] ?? 0;

@@ -704,7 +704,7 @@ describe('versions', () => {
     expect(attacks(backup.data).some((a) => a.build !== 'null')).toBe(true);
     const read = parseBackup(tamper((b) => {
       b.schemaVersion = 10;
-      for (const c of b.data.customClasses) for (const column of ['unarmored_defense', 'resource']) delete c.row[column];
+      for (const c of b.data.customClasses) for (const column of ['unarmored_defense', 'resource', 'spell_slots']) delete c.row[column];
       for (const c of b.data.characters) {
         for (const a of c.children.character_attacks) delete a.build;
         delete c.row.metamagic;
@@ -712,7 +712,7 @@ describe('versions', () => {
     }));
     expect(backup.data.characters.some((c) => c.row.metamagic !== '[]')).toBe(true);
     expect(read.data.characters.every((c) => c.row.metamagic === '[]')).toBe(true);
-    expect(read.data.customClasses.map((c) => [c.row.unarmored_defense, c.row.resource])).toEqual([['null', 'null']]);
+    expect(read.data.customClasses.map((c) => [c.row.unarmored_defense, c.row.resource, c.row.spell_slots])).toEqual([['null', 'null', 'null']]);
     expect(attacks(read.data).every((a) => a.build === 'null')).toBe(true);
     await applyBackup(target, read.data, all(read.data));
     sameUpToIds(await readBackupData(target), read.data);
@@ -790,6 +790,10 @@ describe('versions', () => {
     expect(points(lost.data).used).toHaveLength(1);
     await applyBackup(target, lost.data, { kind: 'replace', expected: restored });
     expect(points(await readBackupData(target))).toMatchObject({ used: [], paid: [{ resource_id: null, resource_cost: null }] });
+    expect(restored.customClasses.some((c) => c.row.spell_slots !== 'null')).toBe(true);
+    for (const bad of ['[]', '["2"]', '{}', '"2"']) {
+      expect(codeOf(() => parseBackup(tamper((b) => (b.data.customClasses[0].row.spell_slots = bad))))).toBe('invalid');
+    }
     for (const bad of ['{"base":99,"abilities":[]}', '{"base":10}', 'x']) {
       expect(codeOf(() => parseBackup(tamper((b) => (b.data.customClasses[0].row.unarmored_defense = bad))))).toBe('invalid');
     }

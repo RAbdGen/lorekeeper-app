@@ -162,7 +162,7 @@ describe('racial increases', () => {
     const s = spec(halfElf(emptyChoices()));
     expect(s.fixed.charisma).toBe(2);
     expect(s.pick).toEqual({ count: 2, amount: 1, except: ['charisma'] });
-    expect(s.free).toBe(false);
+    expect(s.free).toBeNull();
     expect(errors('raceBonuses', halfElf(emptyChoices()))).toEqual(['raceBonusIncomplete']);
     expect(errors('raceBonuses', { ...halfElf(emptyChoices()), raceBonus: { wisdom: 1 } })).toEqual(['raceBonusIncomplete']);
     const done = { ...halfElf(emptyChoices()), raceBonus: { dexterity: 1, wisdom: 1 } };
@@ -180,13 +180,13 @@ describe('racial increases', () => {
 
   it('a race the SRD does not know is typed, and never required', () => {
     const custom = { ...emptyChoices(), species: { ref: 'custom:3', optionRef: null, label: 'Peuple test' } };
-    expect(spec(custom).free).toBe(true);
+    expect(spec(custom).free).toBe('race');
     expect(errors('raceBonuses', custom)).toEqual([]);
     expect(raceBonuses(ctx({ ...custom, raceBonus: { strength: 2, wisdom: 1 } })).strength).toBe(2);
     expect(validRaceBonus(spec(custom), { strength: 5, wisdom: 1, dexterity: 0 })).toEqual({ wisdom: 1 });
     // An own subrace of an SRD race: the race's increases stay, the rest is typed.
     const own = { ...emptyChoices(), species: { ref: 'srd:2014:dwarf', optionRef: 'custom:9', label: 'Nain (X)' } };
-    expect(spec(own)).toMatchObject({ free: true, fixed: { constitution: 2 } });
+    expect(spec(own)).toMatchObject({ free: 'subrace', fixed: { constitution: 2 } });
   });
 
   it('go when the race changes, and when it stays the same they stay', () => {

@@ -26,11 +26,12 @@ import { loadSrdClass, type SrdClass } from '@/data/classes';
 import { loadSrd51Class } from '@/data/classes51';
 import type { OriginEdition } from '@/data/origins';
 import { customOriginName, type CustomClass } from '@/db';
-import { filterOriginEntries, localized, otherLocale, subclassEntries, type OriginEntry } from '@/features/origins';
+import { filterOriginEntries, localized, otherLocale, subclassEntries, withoutNonSrd, type OriginEntry } from '@/features/origins';
 import { classFeaturesByLevel } from '@/features/wiki';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useCustomClasses } from '@/hooks/useClassName';
 import { useGrimoireEdition } from '@/hooks/useGrimoireEdition';
+import { useHideNonSrd } from '@/hooks/useHideNonSrd';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useLocale, useT } from '@/i18n';
@@ -64,9 +65,10 @@ function useSubclasses(classId: ClassId, only?: OriginEdition): OriginEntry[] {
   const { lookup } = useOriginLookup();
   const [chosen] = useGrimoireEdition();
   const edition = only ?? chosen;
+  const [hideNonSrd] = useHideNonSrd();
   return useMemo(
-    () => filterOriginEntries(subclassEntries(lookup, classId, locale), { edition: edition === '2014' ? '2014' : '2024', includeOtherEdition: edition === 'both', query: '' }),
-    [lookup, classId, locale, edition],
+    () => filterOriginEntries(hideNonSrd ? withoutNonSrd(subclassEntries(lookup, classId, locale), []) : subclassEntries(lookup, classId, locale), { edition: edition === '2014' ? '2014' : '2024', includeOtherEdition: edition === 'both', query: '' }),
+    [lookup, classId, locale, edition, hideNonSrd],
   );
 }
 
@@ -122,7 +124,7 @@ function CustomClassPage({ cls }: { cls: CustomClass }) {
   const otherName = customOriginName(cls, otherLocale(locale));
   const description = localized(cls.description, locale);
   const levels = [...new Set(cls.features.map((f) => f.level))];
-  const { ability, progression } = cls.spellcasting;
+  const { ability, progression, slots } = cls.spellcasting;
   const { unarmoredDefense: defense, resource } = cls;
   const abilityNames = (list: readonly Ability[]) => list.map((a) => t(`ability.${a}.name`)).join(', ');
   const facts = [
@@ -146,7 +148,7 @@ function CustomClassPage({ cls }: { cls: CustomClass }) {
     },
     {
       label: t('wiki.class.spellcasting'),
-      value: ability ? `${t(`ability.${ability}.name`)} · ${t(`customClass.progression.${progression}`)}` : t('wiki.class.noSpellcasting'),
+      value: ability ? `${t(`ability.${ability}.name`)} · ${t(slots ? 'customClass.slotsOwnOf' : `customClass.progression.${progression}`)}` : t('wiki.class.noSpellcasting'),
     },
     { label: t('wiki.class.subclass'), value: t('wiki.class.subclassAt', { level: cls.subclassLevel }) },
   ].filter((fact) => fact.value !== '');

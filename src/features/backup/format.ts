@@ -22,6 +22,7 @@ import { latestSchemaVersion } from '../../db/migrate';
 import { customRefId, isValidOriginRef, srdOptionParent } from '../../db/originRefs';
 import { customClassNumber, isClassId } from '../../rules/classes';
 import { LOCALE_PREFERENCES, type LocalePreference } from '../../i18n/locale';
+import { NON_SRD_CHOICES, type NonSrdChoice } from '../origins/nonSrd';
 import { PLAY_EFFECTS, type PlayEffects } from '../play/logic';
 import { GRIMOIRE_EDITIONS, type GrimoireEdition } from '../spells/edition';
 import { THEME_IDS, type ThemeId } from '../../theme/themes';
@@ -38,6 +39,7 @@ export interface BackupSettings {
   grimoireEdition?: GrimoireEdition;
   theme?: ThemeId;
   playEffects?: PlayEffects;
+  nonSrd?: NonSrdChoice;
 }
 
 export interface Backup {
@@ -168,6 +170,15 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
     return {
       ...(data as object),
       customClasses: classes.map((c: { row?: object }) => (c?.row ? { ...c, row: { unarmored_defense: 'null', resource: 'null', ...c.row } } : c)),
+    };
+  },
+  // Schema 14 adds the spell slots of the user's own classes: those of their progression before.
+  13: (data) => {
+    const classes = (data as { customClasses?: unknown } | null)?.customClasses;
+    if (!Array.isArray(classes)) return data;
+    return {
+      ...(data as object),
+      customClasses: classes.map((c: { row?: object }) => (c?.row ? { ...c, row: { spell_slots: 'null', ...c.row } } : c)),
     };
   },
 };
@@ -440,11 +451,13 @@ function settings(value: unknown): BackupSettings {
   const stored = get(source, 'theme');
   const theme = THEME_IDS.find((id) => id === stored);
   const playEffects = PLAY_EFFECTS.find((value) => value === get(source, 'playEffects'));
+  const nonSrd = NON_SRD_CHOICES.find((value) => value === get(source, 'nonSrd'));
   return {
     ...(locale ? { locale } : {}),
     ...(grimoireEdition ? { grimoireEdition } : {}),
     ...(theme ? { theme } : {}),
     ...(playEffects ? { playEffects } : {}),
+    ...(nonSrd ? { nonSrd } : {}),
   };
 }
 

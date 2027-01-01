@@ -12,16 +12,16 @@ export interface RaceBonusSpec {
   /** "Two other abilities of your choice, +1" (Half-Elf): `count` different abilities of +`amount`, not those in `except`. */
   pick: { count: number; amount: number; except: readonly Ability[] } | null;
   /** The SRD does not know the race or the subrace (the user's own option): the increases are typed. */
-  free: boolean;
+  free: 'race' | 'subrace' | null;
 }
 
-const NONE: RaceBonusSpec = { fixed: Object.fromEntries(ABILITIES.map((a) => [a, 0])) as Record<Ability, number>, pick: null, free: false };
+const NONE: RaceBonusSpec = { fixed: Object.fromEntries(ABILITIES.map((a) => [a, 0])) as Record<Ability, number>, pick: null, free: null };
 
 export function raceBonusSpec({ edition, choices: { species }, lookup }: StepContext): RaceBonusSpec {
   if (edition !== '2014' || species === null) return NONE;
   const race = findSpecies(lookup.catalog, species.ref);
   const option = findSpeciesOption(lookup.catalog, species.optionRef)?.option ?? null;
-  const free = race === null || (species.optionRef !== null && option === null);
+  const free = race === null ? 'race' : species.optionRef !== null && option === null ? 'subrace' : null;
   const sources = [race?.abilityBonuses, option?.abilityBonuses].flatMap((b) => b ?? []);
   const fixed = { ...NONE.fixed };
   for (const { fixed: given } of sources) for (const [ability, n] of Object.entries(given)) fixed[ability as Ability] += n;

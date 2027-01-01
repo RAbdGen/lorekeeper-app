@@ -13,7 +13,7 @@ import {
   SPELL_RULESETS,
   parseAttackBuild,
 } from '../characters';
-import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities, parseResource, parseUnarmoredDefense } from '../customClasses';
+import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities, parseResource, parseSlotTable, parseUnarmoredDefense } from '../customClasses';
 import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
 import { isFeatureKey, parseFeatureKeys, parseMetamagic } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
@@ -249,6 +249,7 @@ export const CUSTOM_CLASSES: TableSpec = {
     features: json((v) => parseCustomFeatures(v) !== null),
     unarmored_defense: json((v) => parseUnarmoredDefense(v) !== undefined),
     resource: json((v) => parseResource(v) !== undefined),
+    spell_slots: json((v) => parseSlotTable(v) !== undefined),
     created_at: time,
     updated_at: time,
   },

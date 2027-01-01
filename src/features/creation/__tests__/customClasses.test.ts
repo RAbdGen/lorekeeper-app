@@ -7,6 +7,7 @@ import { migrateDatabase } from '../../../db/migrate';
 import { createCustomSpell, listSpells } from '../../../db/spells';
 import { setCustomClasses } from '../../../rules/customClasses';
 import { SKILL_IDS } from '../../../rules/skills';
+import { defaultSlotTable } from '../../../rules/spellcasting';
 import { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
 import { validateDraft } from '../../characters/form';
 import { getOriginCatalog, makeLookup } from '../../origins/catalog';
@@ -66,6 +67,15 @@ const make = async (over: CustomClassInput = input, level = 1) => {
 };
 
 describe('one of the user’s own classes', () => {
+  it('offers cantrips and spells from level 1 in 2014 when its own slots start there', async () => {
+    const half = { progression: 'half', ability: 'intelligence' } as const;
+    const at1 = async (spellcasting: CustomClassInput['spellcasting']) => spellCountsFor(ctx((await make({ ...caster, spellcasting })).choices, '2014'));
+    expect(await at1(half)).toMatchObject({ cantrips: 0, maxLevel: 0 });
+    const own = await at1({ ...half, slots: defaultSlotTable('half') });
+    expect(own).toMatchObject({ maxLevel: 1, open: true });
+    expect(own.cantrips).toBeGreaterThan(0);
+  });
+
   it.each(['2024', '2014'] as const)('gives the character its hit die, saves, skills and proficiencies (%s)', async (edition) => {
     const { classId, choices } = await make();
     const picked = reconcileChoices(ctx({ ...choices, classSkills: ['arcana', 'stealth'] }, edition));

@@ -7,7 +7,7 @@ import { getCustomClasses, onCustomClassesChange, setCustomClasses, spellcasting
 import { classResources } from '../classResources';
 import { armorClass, unarmoredDefenses } from '../combat';
 import { fixedHitPointMax, hitDie } from '../hitPoints';
-import { maxSpellSlots } from '../spellcasting';
+import { defaultSlotTable, maxSpellSlots } from '../spellcasting';
 
 const cls = (id: number, progression: CasterProgression): CustomClass => ({
   ...customClassInput({ spellcasting: { progression, ability: progression === 'none' ? null : 'wisdom' } }),
@@ -39,6 +39,25 @@ it.each([
       expect(maxSpellSlots(classes(mine), edition)).toEqual(maxSpellSlots(classes(srd), edition));
     }
   }
+});
+
+it('follows its own slots alone, the multiclass table with another caster', () => {
+  const own = (progression: 'half' | 'full', slots = defaultSlotTable(progression)) =>
+    setCustomClasses([{ ...cls(2, progression), spellcasting: { progression, ability: 'intelligence', slots } }]);
+  const first = (edition: '2024' | '2014', ...classes: Parameters<typeof maxSpellSlots>[0][number][]) => maxSpellSlots(classes, edition).slots;
+  own('half');
+  for (const edition of ['2024', '2014'] as const) {
+    // The Artificer: two slots from level 1, where the 2014 Paladin has none.
+    expect(first(edition, { classId: 'custom-2', level: 1 })[0]).toBe(2);
+    for (let level = 2; level <= 20; level += 1) {
+      expect(first(edition, { classId: 'custom-2', level })).toEqual(first(edition, { classId: 'paladin', level }));
+    }
+    // Half rounded up: 3 + 3.
+    expect(first(edition, { classId: 'custom-2', level: 5 }, { classId: 'wizard', level: 3 })).toEqual(first(edition, { classId: 'wizard', level: 6 }));
+  }
+  own('full', defaultSlotTable('full').map((row, i) => (i === 2 ? '9004' : row)));
+  expect(first('2014', { classId: 'custom-2', level: 3 }, { classId: 'fighter', level: 2 }, { classId: 'warlock', level: 1 })).toEqual([9, 0, 0, 4, 0, 0, 0, 0, 0]);
+  expect(defaultSlotTable('full').slice(0, 5)).toEqual(['2', '3', '42', '43', '432']);
 });
 
 it('adds the levels of two classes with Pact Magic', () => {
