@@ -161,6 +161,15 @@ export const BACKUP_STEPS: Readonly<Record<number, BackupStep>> = {
       characters: characters.map((c: { row?: object }) => (c?.row ? { ...c, row: { metamagic: '[]', ...c.row } } : c)),
     };
   },
+  // Schema 13 adds two columns to the user's own classes: neither defense nor resource before.
+  12: (data) => {
+    const classes = (data as { customClasses?: unknown } | null)?.customClasses;
+    if (!Array.isArray(classes)) return data;
+    return {
+      ...(data as object),
+      customClasses: classes.map((c: { row?: object }) => (c?.row ? { ...c, row: { unarmored_defense: 'null', resource: 'null', ...c.row } } : c)),
+    };
+  },
 };
 
 export function upgradeData(

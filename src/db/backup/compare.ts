@@ -60,6 +60,8 @@ function fingerprints(data: BackupData): Map<BackupCharacter, string> {
   const spells = spellKeys(data, classOf);
   const keyOfUse = (value: SqlValue) =>
     isFeatureKey(String(value)) ? remapFeatureKey(String(value), (id) => origins.get(id), (id) => classKeys.get(id)) : value;
+  /** Points of a class deleted since. */
+  const noClass = (value: SqlValue) => isCustomClassId(String(value)) && !classKeys.has(value);
   const ref = (value: Row[string]) => origins.get(customRefId(value as string | null) ?? -1) ?? value;
   return new Map(
     data.characters.map((character) => {
@@ -78,13 +80,14 @@ function fingerprints(data: BackupData): Map<BackupCharacter, string> {
               // As the import does: what belongs to a class or an option deleted since is not copied.
               const lost = (r: Row) =>
                 (table === 'character_original_texts' && isCustomClassId(String(r.class_id)) && !classKeys.has(r.class_id)) ||
-                (table === 'character_resources' && keyOfUse(r.resource_id) === null);
+                (table === 'character_resources' && (keyOfUse(r.resource_id) === null || noClass(r.resource_id)));
               const plain = rows.filter((r) => !lost(r)).map((r) => {
                 if (table === 'character_classes') return { ...r, class: classOf(r.class), subclass_ref: ref(r.subclass_ref) };
                 if (table === 'character_spells') {
                   return { ...r, spell: spells.get(String(r.spell)) ?? r.spell, source_class: classOf(r.source_class) };
                 }
-                if (table === 'character_resources') return { ...r, resource_id: keyOfUse(r.resource_id) };
+                if (table === 'character_resources') return { ...r, resource_id: classOf(keyOfUse(r.resource_id)) };
+                if (table === 'character_features') return noClass(r.resource_id) ? { ...r, resource_id: null, resource_cost: null } : { ...r, resource_id: classOf(r.resource_id) };
                 if (table === 'character_original_texts') return { ...r, class_id: classOf(r.class_id) };
                 return r;
               });

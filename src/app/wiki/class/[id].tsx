@@ -119,6 +119,7 @@ function CustomClassPage({ cls }: { cls: CustomClass }) {
   const description = localized(cls.description, locale);
   const levels = [...new Set(cls.features.map((f) => f.level))];
   const { ability, progression } = cls.spellcasting;
+  const { unarmoredDefense: defense, resource } = cls;
   const abilityNames = (list: readonly Ability[]) => list.map((a) => t(`ability.${a}.name`)).join(', ');
   const facts = [
     { label: t('wiki.class.hitDie'), value: `d${cls.hitDie}` },
@@ -128,6 +129,17 @@ function CustomClassPage({ cls }: { cls: CustomClass }) {
     { label: t('wiki.class.weapons'), value: cls.weapons },
     { label: t('wiki.class.armor'), value: cls.armor },
     { label: t('wiki.class.tools'), value: cls.tools },
+    { label: t('customClass.unarmored'), value: defense ? [defense.base, ...defense.abilities.map((a) => t(`ability.${a}.name`))].join(' + ') : '' },
+    {
+      label: t('customClass.resource'),
+      value: resource
+        ? [
+            localized(resource.name, locale) || localized(resource.name, otherLocale(locale)),
+            t(resource.perLevel ? 'customClass.resourcePerLevelOf' : 'customClass.resourceFixedOf', { amount: resource.amount }),
+            t('origins.detail.levelHeader', { level: resource.level }),
+          ].join(' · ')
+        : '',
+    },
     {
       label: t('wiki.class.spellcasting'),
       value: ability ? `${t(`ability.${ability}.name`)} · ${t(`customClass.progression.${progression}`)}` : t('wiki.class.noSpellcasting'),

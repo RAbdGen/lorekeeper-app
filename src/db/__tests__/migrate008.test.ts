@@ -50,6 +50,6 @@ describe('migration v8 (class resources)', () => {
     await expect(db.runAsync("INSERT INTO character_resources (character_id, resource_id, used) VALUES (9999, 'rage', 1)", [])).rejects.toThrow(/FOREIGN/);
     await db.runAsync('PRAGMA foreign_keys = ON', []);
     await db.runAsync('DELETE FROM characters WHERE id = ?', [hero]);
-    expect(await rows('SELECT * FROM character_resources')).toEqual([]);
+    expect(await rows(`SELECT * FROM character_resources WHERE character_id = ${hero}`)).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { ABILITIES } from '../../rules/abilities';
-import { RESOURCE_IDS } from '../../rules/classResources';
+import { isResourceId } from '../../rules/classResources';
 import { HIT_DICE } from '../../rules/hitPoints';
 import { SKILL_IDS } from '../../rules/skills';
 import { CHARACTER_SPELL_STATUSES } from '../characterSpells';
@@ -13,7 +13,7 @@ import {
   SPELL_RULESETS,
   parseAttackBuild,
 } from '../characters';
-import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities } from '../customClasses';
+import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities, parseResource, parseUnarmoredDefense } from '../customClasses';
 import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
 import { isFeatureKey, parseFeatureKeys, parseMetamagic } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
@@ -41,7 +41,7 @@ export type ColumnSpec =
   | { type: 'class'; nullable?: boolean; empty?: boolean }
   | { type: 'ref'; slot: 'plain' | 'option'; nullable: true }
   /** Any text the check accepts, most often JSON. */
-  | { type: 'json'; check: (json: string) => boolean }
+  | { type: 'json'; nullable?: boolean; check: (json: string) => boolean }
   | { type: 'slug' }
   | { type: 'url'; nullable: true };
 
@@ -165,7 +165,7 @@ export const CHILDREN = {
     orderBy: 'resource_id',
     key: keyOf('resource_id'),
     // A class resource, or the key of a feature of the user's own options.
-    columns: { resource_id: json((v) => (RESOURCE_IDS as readonly string[]).includes(v) || isFeatureKey(v)), used: count },
+    columns: { resource_id: json((v) => isResourceId(v) || isFeatureKey(v)), used: count },
   },
   character_skills: {
     links: ['character_id'],
@@ -196,7 +196,7 @@ export const CHILDREN = {
       uses_spent: count,
       recovery: oneOfOrNull(FEATURE_RECOVERIES),
       pinned: bool,
-      resource_id: oneOfOrNull(RESOURCE_IDS),
+      resource_id: { type: 'json', nullable: true, check: isResourceId },
       resource_cost: intOrNull(1, 99),
       position,
     },
@@ -247,6 +247,8 @@ export const CUSTOM_CLASSES: TableSpec = {
     spell_ability: oneOfOrNull(ABILITIES),
     subclass_level: int(1, 20),
     features: json((v) => parseCustomFeatures(v) !== null),
+    unarmored_defense: json((v) => parseUnarmoredDefense(v) !== undefined),
+    resource: json((v) => parseResource(v) !== undefined),
     created_at: time,
     updated_at: time,
   },

@@ -62,6 +62,18 @@ describe('a class of the user', () => {
     expect(keys(sheet([{ classId: 'custom-3', level: 5 }]))).toEqual(['class:custom-3#f1', 'class:custom-3#f5']);
   });
 
+  it('pays for its features and those of its subclass with its own points, while it has some', () => {
+    const resource = { name: { fr: 'Élan', en: '' }, amount: 1, perLevel: true, level: 1, recovery: 'long_rest' } as const;
+    const paid = (id: string) => ({ id, level: 1, name: { fr: `Coup ${id}`, en: '' }, description: { fr: '', en: '' }, cost: { resource: 'own', amount: 2 } as const });
+    const path = makeLookup(getOriginCatalog(), [custom(4, 'subclass', { classId: 'custom-3', features: [paid('s')] })]);
+    const character = { ...sheet([{ classId: 'custom-3', level: 1, subclassRef: 'custom:4' }]), features: [], metamagic: [] };
+    const powers = () => resourcePowers(character as never, path, 'fr').map((p) => [p.key, p.resource, p.cost]);
+    setCustomClasses([{ ...cls, features: [paid('c')], resource }]);
+    expect(powers()).toEqual([['class:custom-3#c', 'custom-3', 2], ['custom:4#s', 'custom-3', 2]]);
+    setCustomClasses([{ ...cls, features: [paid('c')] }]);
+    expect(powers()).toEqual([]);
+  });
+
   it('that no longer exists gives nothing', () => {
     expect(keys(sheet([{ classId: 'custom-9', level: 5 }]))).toEqual([]);
   });

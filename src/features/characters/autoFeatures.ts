@@ -6,7 +6,7 @@ import type { CustomFeature } from '../../db/customOrigins';
 import { featureKey } from '../../db/featureKeys';
 import type { Locale } from '../../db/spells';
 import { sortByLabel } from '../../i18n/sortByLabel';
-import { isSrdClassId, type SrdClassId } from '../../rules/classes';
+import { isCustomClassId, isSrdClassId, type ClassId, type SrdClassId } from '../../rules/classes';
 import type { ResourceId } from '../../rules/classResources';
 import { getCustomClasses } from '../../rules/customClasses';
 import type { RulesEdition } from '../../rules/spellcasting';
@@ -25,7 +25,7 @@ export interface AutoFeature {
   /** Text typed by the user: no tables. */
   custom: boolean;
   /** Of a feature of the user's own options: its uses and the points it costs. */
-  limits?: Pick<CustomFeature, 'maxUses' | 'recovery' | 'cost'>;
+  limits?: Pick<CustomFeature, 'maxUses' | 'recovery'> & { cost?: { resource: ResourceId; amount: number } };
 }
 
 export interface AutoFeatureGroup {
@@ -83,11 +83,17 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
     isOwn(f.name)
       ? []
       : [{ key: featureKey(owner, f.id), name: localized(f.name, locale), level, text, custom: limits !== undefined, ...(limits && { limits }) }];
-  const userFeatures = (owner: string, features: readonly CustomFeature[], level: number): AutoFeature[] =>
+  /** The cost of a feature, `own` being the resource of its class, when that class still has one. */
+  const costOf = ({ cost }: CustomFeature, classId: ClassId | null) => {
+    if (cost?.resource !== 'own') return cost && { resource: cost.resource, amount: cost.amount };
+    return classId && isCustomClassId(classId) && getCustomClasses().get(classId)?.resource ? { resource: classId, amount: cost.amount } : undefined;
+  };
+  const userFeatures = (owner: string, features: readonly CustomFeature[], level: number, classId: ClassId | null): AutoFeature[] =>
     features.filter((f) => f.level <= level).flatMap((f) =>
-      make(owner, f, f.level, localized(f.description, locale), { maxUses: f.maxUses, recovery: f.recovery, cost: f.cost }),
+      make(owner, f, f.level, localized(f.description, locale), { maxUses: f.maxUses, recovery: f.recovery, cost: costOf(f, classId) }),
     );
-  const customFeatures = (ref: string | null, level: number): AutoFeature[] => userFeatures(ref!, findCustom(lookup, ref)?.features ?? [], level);
+  const customFeatures = (ref: string | null, level: number, classId: ClassId | null = null): AutoFeature[] =>
+    userFeatures(ref!, findCustom(lookup, ref)?.features ?? [], level, classId);
 
   const groups: AutoFeatureGroup[] = [];
   const add = (key: string, title: string, features: AutoFeature[]) => {
@@ -109,7 +115,7 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
     } else {
       // The same in both editions.
       const mine = getCustomClasses().get(classId);
-      if (mine) add(owner, localized(mine.name, locale), userFeatures(owner, mine.features, row.level));
+      if (mine) add(owner, localized(mine.name, locale), userFeatures(owner, mine.features, row.level, classId));
     }
     const ref = row.subclassRef;
     const subclass = findSubclass(lookup.catalog, ref);
@@ -118,7 +124,7 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
       ...(subclass?.classId === row.classId ? subclass.features : [])
         .filter((f) => f.level <= row.level)
         .flatMap((f) => make(ref!, f, f.level, localized(f.text, locale))),
-      ...customFeatures(ref, row.level),
+      ...customFeatures(ref, row.level, classId),
     ]);
   }
 

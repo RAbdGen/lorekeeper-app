@@ -10,6 +10,7 @@ import { BottomSheet, Button, Icon, PressableScale, Segmented, Text, TextField }
 import {
   CASTER_PROGRESSIONS,
   MAX_CLASS_SAVES,
+  MAX_DEFENSE_BASE,
   createCustomClass,
   customOriginName,
   deleteCustomClass,
@@ -26,7 +27,8 @@ import { useCustomClasses } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { sortByLabel, useLocale, useT } from '@/i18n';
-import { ABILITIES, HIT_DICE, MAX_CHARACTER_LEVEL, SKILL_IDS, customClassId, type CasterProgression } from '@/rules';
+import { ABILITIES, HIT_DICE, MAX_CHARACTER_LEVEL, SKILL_IDS, customClassId, type CasterProgression, type UnarmoredDefense } from '@/rules';
+import type { CustomResource } from '@/rules/classResources';
 import { colors, hitTarget, screenGutter, spacing } from '@/theme';
 
 const EMPTY: CustomClassInput = {
@@ -42,7 +44,12 @@ const EMPTY: CustomClassInput = {
   spellcasting: { progression: 'none', ability: null },
   subclassLevel: 3,
   features: [],
+  unarmoredDefense: null,
+  resource: null,
 };
+
+const NEW_DEFENSE: UnarmoredDefense = { base: 10, abilities: ['dexterity'] };
+const NEW_RESOURCE: CustomResource = { name: { fr: '', en: '' }, amount: 1, perLevel: true, level: 1, recovery: 'long_rest' };
 
 /** Create one of the user's own classes, edit it (`id`) or delete it. */
 export default function CustomClassScreen() {
@@ -57,7 +64,7 @@ export default function CustomClassScreen() {
 
 const toggled = <T,>(list: readonly T[], value: T): T[] => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
-type FormErrors = { name: boolean; features: boolean; ability: boolean };
+type FormErrors = { name: boolean; features: boolean; ability: boolean; resource: boolean };
 
 function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: number }) {
   const { t } = useT();
@@ -70,7 +77,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
   const { leave } = useScreenExit();
   const [initial] = useState<CustomClassInput>(existing ?? EMPTY);
   const [draft, setDraft] = useState(initial);
-  const [errors, setErrors] = useState<FormErrors>({ name: false, features: false, ability: false });
+  const [errors, setErrors] = useState<FormErrors>({ name: false, features: false, ability: false, resource: false });
   const [busy, setBusy] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -87,6 +94,8 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
   const locales: Locale[] = locale === 'fr' ? ['fr', 'en'] : ['en', 'fr'];
   const set = (change: Partial<CustomClassInput>) => setDraft((d) => ({ ...d, ...change }));
   const { progression, ability } = draft.spellcasting;
+  const { unarmoredDefense: defense, resource } = draft;
+  const setResource = (change: Partial<CustomResource>) => resource && set({ resource: { ...resource, ...change } });
 
   const save = async () => {
     // A feature left completely empty is dropped, a started one needs a name.
@@ -96,13 +105,15 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
       name: draft.name.fr.trim() === '' && draft.name.en.trim() === '',
       features: features.some((f) => f.name.fr.trim() === '' && f.name.en.trim() === ''),
       ability: progression !== 'none' && ability === null,
+      resource: !!resource && resource.name.fr.trim() === '' && resource.name.en.trim() === '',
     };
     setErrors(found);
     if (Object.values(found).some(Boolean) || saving.current) return;
     saving.current = true;
     setBusy(true);
     setSaveFailed(false);
-    const input = { ...draft, features };
+    // Without a resource, nothing to pay with.
+    const input = { ...draft, features: resource ? features : features.map((f) => ({ ...f, cost: undefined })) };
     try {
       if (existing) await updateCustomClass(db, existing.id, input);
       else await createCustomClass(db, input);
@@ -215,6 +226,104 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
             {t('customClass.freeTextHint')}
           </Text>
 
+          <Field label={t('customClass.unarmored')} hint={t('customClass.unarmoredHint')}>
+            <Segmented
+              options={[
+                { value: 'usual', label: t('customClass.unarmoredUsual') },
+                { value: 'own', label: t('customClass.unarmoredOwn') },
+              ]}
+              value={defense ? 'own' : 'usual'}
+              onChange={(value) => set({ unarmoredDefense: value === 'usual' ? null : (defense ?? NEW_DEFENSE) })}
+              accessibilityLabel={t('customClass.unarmored')}
+            />
+          </Field>
+          {defense ? (
+            <>
+              <NumberRow
+                label={t('customClass.unarmoredBase')}
+                value={defense.base}
+                min={0}
+                max={MAX_DEFENSE_BASE}
+                onChange={(base) => set({ unarmoredDefense: { ...defense, base } })}
+              />
+              <Field label={t('customClass.unarmoredAbilities')}>
+                <View style={styles.chips}>
+                  {ABILITIES.map((a) => (
+                    <Chip
+                      key={a}
+                      label={t(`ability.${a}.name`)}
+                      selected={defense.abilities.includes(a)}
+                      onPress={() => set({ unarmoredDefense: { ...defense, abilities: toggled(defense.abilities, a) } })}
+                    />
+                  ))}
+                </View>
+              </Field>
+            </>
+          ) : null}
+
+          <Field label={t('customClass.resource')} hint={t('customClass.resourceHint')}>
+            <Segmented
+              options={[
+                { value: 'none', label: t('customClass.resourceNone') },
+                { value: 'own', label: t('customClass.resourceOwn') },
+              ]}
+              value={resource ? 'own' : 'none'}
+              onChange={(value) => set({ resource: value === 'none' ? null : (resource ?? NEW_RESOURCE) })}
+              accessibilityLabel={t('customClass.resource')}
+            />
+          </Field>
+          {resource ? (
+            <>
+              {locales.map((l) => (
+                <TextField
+                  key={`resource-${l}`}
+                  label={t(l === 'fr' ? 'customClass.resourceNameFr' : 'customClass.resourceNameEn')}
+                  value={resource.name[l]}
+                  onChangeText={(value) => {
+                    setErrors((e) => ({ ...e, resource: false }));
+                    setResource({ name: { ...resource.name, [l]: value } });
+                  }}
+                  autoCapitalize="sentences"
+                  maxLength={40}
+                  error={errors.resource && l === locale ? t('origins.customForm.nameRequired') : null}
+                />
+              ))}
+              <Field label={t('customClass.resourceMax')}>
+                <Segmented
+                  options={[
+                    { value: 'level', label: t('customClass.resourcePerLevel') },
+                    { value: 'fixed', label: t('customClass.resourceFixed') },
+                  ]}
+                  value={resource.perLevel ? 'level' : 'fixed'}
+                  onChange={(value) => setResource({ perLevel: value === 'level' })}
+                  accessibilityLabel={t('customClass.resourceMax')}
+                />
+              </Field>
+              <NumberRow
+                label={t(resource.perLevel ? 'customClass.resourceAmountPerLevel' : 'customClass.resourceAmount')}
+                value={resource.amount}
+                min={1}
+                max={99}
+                onChange={(amount) => setResource({ amount })}
+              />
+              <NumberRow
+                label={t('customClass.resourceLevel')}
+                value={resource.level}
+                min={1}
+                max={MAX_CHARACTER_LEVEL}
+                onChange={(level) => setResource({ level })}
+              />
+              <Field label={t('characterForm.recovery')}>
+                <Segmented<CustomResource['recovery']>
+                  options={(['short_rest', 'long_rest'] as const).map((value) => ({ value, label: t(`recovery.${value}`) }))}
+                  value={resource.recovery}
+                  onChange={(recovery) => setResource({ recovery })}
+                  accessibilityLabel={t('characterForm.recovery')}
+                />
+              </Field>
+            </>
+          ) : null}
+
           <Field label={t('wiki.class.spellcasting')} hint={t(`customClass.progressionHint.${progression}`)}>
             <Segmented<CasterProgression>
               options={CASTER_PROGRESSIONS.map((value) => ({ value, label: t(`customClass.progression.${value}`) }))}
@@ -251,6 +360,7 @@ function ClassForm({ existing, depth }: { existing: CustomClass | null; depth: n
           <CustomFeatureFields
             features={[...draft.features]}
             showErrors={errors.features}
+            ownResource={resource ? resource.name[locale].trim() || resource.name.fr.trim() || resource.name.en.trim() || t('customClass.resource') : null}
             onChange={(change) => setDraft((d) => ({ ...d, features: change([...d.features]) }))}
           />
           {existing ? (

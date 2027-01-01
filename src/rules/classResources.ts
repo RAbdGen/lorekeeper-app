@@ -1,6 +1,7 @@
 import { loadSrdClass } from '../data/classes';
 import { loadSrdOrigins, type LocalizedText } from '../data/origins';
-import type { ClassId, SrdClassId } from './classes';
+import { isCustomClassId, type ClassId, type CustomClassId, type SrdClassId } from './classes';
+import { getCustomClasses } from './customClasses';
 import { MAX_CHARACTER_LEVEL } from './proficiency';
 import type { RulesEdition } from './spellcasting';
 
@@ -14,7 +15,28 @@ export const RESOURCE_IDS = [
   'arcane_recovery',
   'natural_recovery',
 ] as const;
-export type ResourceId = (typeof RESOURCE_IDS)[number];
+export type SrdResourceId = (typeof RESOURCE_IDS)[number];
+/** The resource of one of the user's own classes has the id of the class: each has one at most. */
+export type ResourceId = SrdResourceId | CustomClassId;
+
+export const isResourceId = (value: string): value is ResourceId =>
+  (RESOURCE_IDS as readonly string[]).includes(value) || isCustomClassId(value);
+
+/** Points that one of the user's own classes gives to spend. */
+export interface CustomResource {
+  /** At least one of the two is not empty. */
+  name: LocalizedText;
+  /** Points at every level, or for each level of the class when `perLevel`. */
+  amount: number;
+  perLevel: boolean;
+  /** Level in the class that gives it. */
+  level: number;
+  /** The rest that gives everything back; a Long Rest always does. */
+  recovery: 'short_rest' | 'long_rest';
+}
+
+/** Above this, the points are spent by any amount rather than shown one by one. */
+const MAX_PIPS = MAX_CHARACTER_LEVEL;
 
 export interface ClassResource {
   id: ResourceId;
@@ -36,7 +58,7 @@ export interface ClassResource {
 
 /** Where the SRD 5.2.1 gives the maximum: a column of the class table, or a rule of the feature. */
 interface Spec {
-  id: ResourceId;
+  id: SrdResourceId;
   classId: SrdClassId;
   column?: string;
   feature?: string;
@@ -121,7 +143,7 @@ const SPECS: readonly Spec[] = [
 ];
 
 /** SRD 5.1 names that differ from the 5.2.1 ones. */
-const NAMES_2014: Partial<Record<ResourceId, LocalizedText>> = {
+const NAMES_2014: Partial<Record<SrdResourceId, LocalizedText>> = {
   focus_points: { en: 'Ki Points', fr: 'Points de ki' },
   arcane_recovery: { en: 'Arcane Recovery', fr: 'Restauration arcanique' },
 };
@@ -146,7 +168,8 @@ function nameOf(spec: Spec, edition: RulesEdition): LocalizedText {
 
 /**
  * The class resources of a character, those its classes and SRD subclasses have at their level (nothing at level 1 for the Monk,
- * Sorcerer and Druid). 2024 maximums come from the SRD class tables; 2014 ones from the SRD 5.1 rules above.
+ * Sorcerer and Druid), then those of the user's own classes. 2024 maximums come from the SRD class tables; 2014 ones from the
+ * SRD 5.1 rules above.
  */
 export function classResources(
   edition: RulesEdition,
@@ -160,6 +183,20 @@ export function classResources(
     const max = edition === '2014' ? spec.max2014(level) : max2024(spec, level);
     if (max <= 0) continue;
     found.push({ id: spec.id, classId: spec.classId, name: nameOf(spec, edition), max, kind: spec.kind, recovery: spec.recovery[edition] });
+  }
+  for (const { classId, level } of classes) {
+    const own = isCustomClassId(classId) ? getCustomClasses().get(classId)?.resource : null;
+    if (!own || level < own.level) continue;
+    const max = own.perLevel ? own.amount * level : own.amount;
+    const { fr, en } = own.name;
+    found.push({
+      id: classId as CustomClassId,
+      classId,
+      name: { fr: fr || en, en: en || fr },
+      max,
+      kind: max > MAX_PIPS ? 'pool' : 'pips',
+      recovery: { short: own.recovery === 'short_rest' ? 'all' : 'none', long },
+    });
   }
   return found;
 }

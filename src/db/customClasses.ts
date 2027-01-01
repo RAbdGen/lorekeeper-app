@@ -1,5 +1,7 @@
 import { ABILITIES, type Ability } from '../rules/abilities';
+import type { CustomResource } from '../rules/classResources';
 import { customClassId, type CasterProgression, type ClassSpellcasting, type CustomClassId } from '../rules/classes';
+import type { UnarmoredDefense } from '../rules/combat';
 import { setCustomClasses } from '../rules/customClasses';
 import { HIT_DICE, type HitDie } from '../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
@@ -34,6 +36,10 @@ export interface CustomClassInput {
   subclassLevel: number;
   /** By level once saved. */
   features: readonly CustomFeature[];
+  /** Null: the usual Armor Class. Missing: left as it is. */
+  unarmoredDefense?: UnarmoredDefense | null;
+  /** Null: none. Missing: left as it is. */
+  resource?: CustomResource | null;
 }
 
 export interface CustomClass extends CustomClassInput {
@@ -69,6 +75,9 @@ interface CustomClassRow {
   spell_ability: Ability | null;
   subclass_level: number;
   features: string;
+  /** Missing before schema 13 (tests of the older migrations). */
+  unarmored_defense?: string;
+  resource?: string;
   created_at: string;
   updated_at: string;
 }
@@ -76,6 +85,36 @@ interface CustomClassRow {
 /** A stored list of abilities, null when the text is not one. */
 export const parseAbilities = (json: string): Ability[] | null =>
   parseList(json, (v): v is Ability => (ABILITIES as readonly unknown[]).includes(v), (a) => a);
+
+const isWithin = (value: unknown, min: number, max: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+/** The JSON of a value that `isValid` accepts, or of null; undefined when the text is neither. */
+function parseNullable<T>(json: string | undefined, isValid: (value: T) => boolean): T | null | undefined {
+  try {
+    const value = JSON.parse(json ?? 'null') as T | null;
+    return value === null || (typeof value === 'object' && isValid(value)) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export const MAX_DEFENSE_BASE = 20;
+
+export const parseUnarmoredDefense = (json: string | undefined) =>
+  parseNullable<UnarmoredDefense>(json, (d) => isWithin(d.base, 0, MAX_DEFENSE_BASE) && parseAbilities(JSON.stringify(d.abilities ?? null)) !== null);
+
+export const parseResource = (json: string | undefined) =>
+  parseNullable<CustomResource>(
+    json,
+    (r) =>
+      typeof r.name?.fr === 'string' &&
+      typeof r.name.en === 'string' &&
+      (r.name.fr.trim() !== '' || r.name.en.trim() !== '') &&
+      isWithin(r.amount, 1, 99) &&
+      typeof r.perLevel === 'boolean' &&
+      isWithin(r.level, 1, MAX_CHARACTER_LEVEL) &&
+      (r.recovery === 'short_rest' || r.recovery === 'long_rest'),
+  );
 
 function mapRow(row: CustomClassRow): CustomClass {
   return {
@@ -93,6 +132,8 @@ function mapRow(row: CustomClassRow): CustomClass {
     spellcasting: { progression: row.progression, ability: row.spell_ability },
     subclassLevel: row.subclass_level,
     features: parseCustomFeatures(row.features) ?? [],
+    unarmoredDefense: parseUnarmoredDefense(row.unarmored_defense) ?? null,
+    resource: parseResource(row.resource) ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -102,6 +143,21 @@ function abilitiesJson(abilities: readonly Ability[]): string {
   const json = JSON.stringify(abilities);
   if (!parseAbilities(json)) throw invalid('Invalid abilities');
   return json;
+}
+
+/** Columns of schema 13, each only when given. */
+function extras({ unarmoredDefense: d, resource: r }: CustomClassInput): Record<string, SqlValue> {
+  const values: Record<string, SqlValue> = {};
+  if (d !== undefined) {
+    values.unarmored_defense = JSON.stringify(d && { base: d.base, abilities: d.abilities });
+    if (parseUnarmoredDefense(values.unarmored_defense) === undefined) throw invalid('Invalid unarmored defense');
+  }
+  if (r !== undefined) {
+    const { amount, perLevel, level, recovery } = r ?? {};
+    values.resource = JSON.stringify(r && { name: { fr: r.name.fr.trim(), en: r.name.en.trim() }, amount, perLevel, level, recovery });
+    if (parseResource(values.resource) === undefined) throw invalid('Invalid resource');
+  }
+  return values;
 }
 
 /** The columns of a class, checked and trimmed. A class that gives more skills than it lists gives them all. */
@@ -135,6 +191,7 @@ function columns(input: CustomClassInput): Record<string, SqlValue> {
     spell_ability: ability,
     subclass_level: level,
     features: featuresJson(input.features),
+    ...extras(input),
   };
 }
 
