@@ -121,7 +121,7 @@ function speciesOptions(lookup: OriginLookup, ref: string, speciesName: Localize
     edition: species!.edition,
     ...names(o.name, locale),
     searchNames: optionSearchNames(speciesName, (l) => localized(o.name, l), aliasesOf(lookup.catalog, 'species_option', `${ref}/${o.id}`)),
-  }));
+  })).sort(byName);
   const index = indexOptionsOf(lookup.catalog, ref)
     .map<OriginOption>(({ ref: optionRef, entry: o }) => ({
       ref: optionRef,

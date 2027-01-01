@@ -675,6 +675,8 @@ describe('versions', () => {
       c.children.character_classes = c.children.character_classes.filter((r: any) => !isOwn(r.class));
       c.children.character_spells = c.children.character_spells.filter((r: any) => !isOwn(r.source_class));
       c.children.character_original_texts = c.children.character_original_texts.filter((r: any) => !isOwn(r.class_id));
+      c.children.character_resources = c.children.character_resources.filter((r: any) => !isOwn(r.resource_id));
+      for (const f of c.children.character_features) if (isOwn(f.resource_id)) Object.assign(f, { resource_id: null, resource_cost: null });
       c.row.pinned_features = remapFeatureKeys(c.row.pinned_features, (id) => id, () => undefined);
       for (const a of c.children.character_attacks) a.build = 'null';
       c.row.metamagic = '[]';
@@ -702,6 +704,7 @@ describe('versions', () => {
     expect(attacks(backup.data).some((a) => a.build !== 'null')).toBe(true);
     const read = parseBackup(tamper((b) => {
       b.schemaVersion = 10;
+      for (const c of b.data.customClasses) for (const column of ['unarmored_defense', 'resource']) delete c.row[column];
       for (const c of b.data.characters) {
         for (const a of c.children.character_attacks) delete a.build;
         delete c.row.metamagic;
@@ -709,6 +712,7 @@ describe('versions', () => {
     }));
     expect(backup.data.characters.some((c) => c.row.metamagic !== '[]')).toBe(true);
     expect(read.data.characters.every((c) => c.row.metamagic === '[]')).toBe(true);
+    expect(read.data.customClasses.map((c) => [c.row.unarmored_defense, c.row.resource])).toEqual([['null', 'null']]);
     expect(attacks(read.data).every((a) => a.build === 'null')).toBe(true);
     await applyBackup(target, read.data, all(read.data));
     sameUpToIds(await readBackupData(target), read.data);
@@ -749,9 +753,9 @@ describe('versions', () => {
   });
 
   it('carries the class resources through a backup, and refuses an unknown one', async () => {
-    // The uses of custom features change key with the ids: see the round trip.
+    // The uses of custom features and the points of custom classes change key with the ids: see the round trip.
     const rows = (data: BackupData) =>
-      data.characters.flatMap((c) => c.children.character_resources).filter((r) => !isFeatureKey(String(r.resource_id)));
+      data.characters.flatMap((c) => c.children.character_resources).filter((r) => !isFeatureKey(String(r.resource_id)) && !String(r.resource_id).startsWith('custom-'));
     expect(rows(backup.data)).toEqual([
       { resource_id: 'lay_on_hands', used: 15 },
       { resource_id: 'rage', used: 2 },
@@ -760,6 +764,35 @@ describe('versions', () => {
     expect(rows(await readBackupData(target))).toEqual(rows(backup.data));
     const bad = tamper((b) => (b.data.characters[0].children.character_resources[0].resource_id = 'mana'));
     expect(codeOf(() => parseBackup(bad))).toBe('invalid');
+  });
+
+  it('carries the defense and the points of a class under its new id, and drops those of a class deleted since', async () => {
+    const points = (data: BackupData) => ({
+      used: data.characters.flatMap((c) => c.children.character_resources).filter((r) => String(r.resource_id).startsWith('custom-')),
+      paid: data.characters.flatMap((c) => c.children.character_features).filter((f) => f.name === 'Paid'),
+    });
+    const other = await createCustomClass(target, customClassInput({ name: { fr: 'Autre', en: '' } }));
+    await applyBackup(target, backup.data, all(backup.data));
+    const restored = await readBackupData(target);
+    const cls = restored.customClasses.find((c) => c.row.resource !== 'null')!;
+    expect(cls.id).not.toBe(other.id);
+    expect(points(restored)).toMatchObject({ used: [{ resource_id: `custom-${cls.id}`, used: 3 }], paid: [{ resource_id: `custom-${cls.id}`, resource_cost: 1 }] });
+    expect(restored.customClasses.map((c) => c.row.unarmored_defense)).toContain('{"base":11,"abilities":["dexterity","wisdom"]}');
+
+    // A character that no longer has the class, in a file without it.
+    const lost = parseBackup(tamper((b) => {
+      const kept = b.data.characters.map((c: any) => ({ ...c.children, character_resources: [...c.children.character_resources], character_features: c.children.character_features.map((f: any) => ({ ...f })) }));
+      withoutClasses(b.data);
+      b.data.characters.forEach((c: any, i: number) => Object.assign(c.children, { character_resources: kept[i].character_resources, character_features: kept[i].character_features }));
+      b.counts.customClasses = 0;
+      b.counts.customOrigins = 5;
+    }));
+    expect(points(lost.data).used).toHaveLength(1);
+    await applyBackup(target, lost.data, { kind: 'replace', expected: restored });
+    expect(points(await readBackupData(target))).toMatchObject({ used: [], paid: [{ resource_id: null, resource_cost: null }] });
+    for (const bad of ['{"base":99,"abilities":[]}', '{"base":10}', 'x']) {
+      expect(codeOf(() => parseBackup(tamper((b) => (b.data.customClasses[0].row.unarmored_defense = bad))))).toBe('invalid');
+    }
   });
 
   it('leaves the data of the current schema alone', () => {

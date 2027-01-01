@@ -1,7 +1,8 @@
 import { DEFAULT_ATTACK_BUILD } from '../rules/attacks';
 import { addCharacterSpell } from '../db/characterSpells';
 import { createCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
-import { createCustomClass, type CustomClassInput } from '../db/customClasses';
+import { spendClassResource } from '../db/classResources';
+import { createCustomClass, updateCustomClass, type CustomClassInput } from '../db/customClasses';
 import { createCustomOrigin, updateCustomOrigin } from '../db/customOrigins';
 import { migrateDatabase } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
@@ -142,6 +143,16 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
     });
     await addCharacterSpell(db, other.id, { spellId: custom, status: 'prepared', sourceClass: cls.classId });
     await setFeaturePinned(db, other.id, `class:${cls.classId}#f1`, true);
+    if (version!.user_version >= 13) {
+      await updateCustomClass(db, cls.id, {
+        ...customClassInput(),
+        features: customClassInput().features.map((f) => ({ ...f, cost: { resource: 'own', amount: 2 } })),
+        unarmoredDefense: { base: 11, abilities: ['dexterity', 'wisdom'] },
+        resource: { name: { fr: 'Points test', en: '' }, amount: 2, perLevel: true, level: 2, recovery: 'short_rest' },
+      });
+      await spendClassResource(db, other.id, cls.classId, 3);
+      await updateCharacter(db, other.id, { features: [{ name: 'Paid', cost: { resource: cls.classId, amount: 1 } }] });
+    }
   }
   if (version!.user_version >= 11) {
     const fire = { kind: 'dice', count: 2, sides: 6, type: 'fire' } as const;

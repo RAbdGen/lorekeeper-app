@@ -2,7 +2,7 @@ import type { Character } from '../../db/characters';
 import { ABILITIES, abilityModifier, type Ability } from '../../rules/abilities';
 import type { ClassId } from '../../rules/classes';
 import { spellcastingOf } from '../../rules/customClasses';
-import { armorClass, initiativeBonus } from '../../rules/combat';
+import { armorClass, initiativeBonus, unarmoredDefenses } from '../../rules/combat';
 import { hitDicePools, type HitDicePool } from '../../rules/hitPoints';
 import { MIN_CHARACTER_LEVEL, nextLevelXp, proficiencyBonus } from '../../rules/proficiency';
 import {
@@ -102,7 +102,7 @@ export function sheetNumbers(character: Character): SheetNumbers {
     skills,
     passivePerception: passivePerception(perception, character.passivePerceptionOverride),
     initiative: initiativeBonus(scores, character.initiativeBonus),
-    armorClass: armorClass(scores, character.armorClassOverride),
+    armorClass: armorClass(scores, character.armorClassOverride, unarmoredDefenses(character.edition, character.classes)),
     hitDice: hitDicePools(character.classes),
     spellcasting,
     nextLevelXp: character.level >= MIN_CHARACTER_LEVEL ? nextLevelXp(character.level) : null,

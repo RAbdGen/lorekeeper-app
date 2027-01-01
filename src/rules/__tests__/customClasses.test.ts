@@ -4,6 +4,8 @@ import { castingClasses } from '../../features/characters/spellPicker';
 import { customClassInput } from '../../test-utils/backupFixture';
 import { customClassId, customClassNumber, isClassId, type CasterProgression } from '../classes';
 import { getCustomClasses, onCustomClassesChange, setCustomClasses, spellcastingOf } from '../customClasses';
+import { classResources } from '../classResources';
+import { armorClass, unarmoredDefenses } from '../combat';
 import { fixedHitPointMax, hitDie } from '../hitPoints';
 import { maxSpellSlots } from '../spellcasting';
 
@@ -65,4 +67,35 @@ it('tells its listeners, until they leave', () => {
   leave();
   setCustomClasses([cls(1, 'none')]);
   expect(seen).toHaveBeenCalledTimes(1);
+});
+
+it('computes the Armor Class without armor from the classes, in both editions', () => {
+  setCustomClasses([{ ...cls(1, 'none'), unarmoredDefense: { base: 12, abilities: ['charisma'] } }, cls(2, 'none')]);
+  const scores = { strength: 10, dexterity: 16, constitution: 14, intelligence: 10, wisdom: 18, charisma: 20 };
+  const ac = (edition: '2024' | '2014', ...classes: Parameters<typeof unarmoredDefenses>[1]) =>
+    armorClass(scores, null, unarmoredDefenses(edition, classes)).value;
+  expect(ac('2014', { classId: 'fighter', level: 1 })).toBe(13);
+  expect(ac('2014', { classId: 'monk', level: 4 })).toBe(17);
+  expect(ac('2024', { classId: 'barbarian', level: 1 })).toBe(15);
+  // SRD 5.1: 13 + Dex from level 1. SRD 5.2.1: 10 + Dex + Cha from level 3.
+  expect(ac('2014', { classId: 'sorcerer', level: 1, subclassRef: 'srd:2014:draconic-bloodline' })).toBe(16);
+  expect(ac('2024', { classId: 'sorcerer', level: 2, subclassRef: 'srd:2024:draconic-sorcery' })).toBe(13);
+  expect(ac('2024', { classId: 'sorcerer', level: 3, subclassRef: 'srd:2024:draconic-sorcery' })).toBe(18);
+  expect(ac('2024', { classId: 'sorcerer', level: 3 })).toBe(13);
+  expect(ac('2024', { classId: 'custom-1', level: 1 })).toBe(17);
+  expect(ac('2024', { classId: 'custom-2', level: 1 })).toBe(13);
+  // The best one, and a total typed on the sheet wins.
+  expect(ac('2024', { classId: 'barbarian', level: 1 }, { classId: 'monk', level: 1 })).toBe(17);
+  expect(armorClass(scores, 12, unarmoredDefenses('2024', [{ classId: 'monk', level: 1 }]))).toEqual({ value: 12, computed: 17, overridden: true });
+});
+
+it('gives the points of a class of the user from its level on', () => {
+  const resource = { name: { fr: 'Élan', en: '' }, amount: 2, perLevel: true, level: 3, recovery: 'short_rest' } as const;
+  setCustomClasses([{ ...cls(1, 'none'), resource }, { ...cls(2, 'none'), resource: { ...resource, amount: 30, perLevel: false, level: 1, recovery: 'long_rest' } }]);
+  const of = (classId: 'custom-1' | 'custom-2', level: number) => classResources('2014', [{ classId, level }]);
+  expect(of('custom-1', 2)).toEqual([]);
+  expect(of('custom-1', 4)).toEqual([
+    { id: 'custom-1', classId: 'custom-1', name: { fr: 'Élan', en: 'Élan' }, max: 8, kind: 'pips', recovery: { short: 'all', long: 'all' } },
+  ]);
+  expect(of('custom-2', 1)).toMatchObject([{ max: 30, kind: 'pool', recovery: { short: 'none' } }]);
 });

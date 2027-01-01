@@ -2,12 +2,12 @@ import { ALIGNMENTS } from '../../db/characters';
 import { isValidOriginRef, srdOptionParent } from '../../db/originRefs';
 import { ABILITIES, MAX_ABILITY_SCORE, MIN_ABILITY_SCORE } from '../../rules/abilities';
 import { ABILITY_METHODS, emptyScores } from '../../rules/abilityGeneration';
-import { isSrdClassId } from '../../rules/classes';
+import { isClassId } from '../../rules/classes';
 import { MAX_CHARACTER_LEVEL } from '../../rules/proficiency';
 import { isSkillId, type SkillId } from '../../rules/skills';
 import { newKey } from '../characters/form';
 import { TEXT_CHOICES, emptyChoices, type BoostChoice, type GuidedChoices, type GuidedClass, type OriginChoice, type SpeciesChoice } from './choices';
-import { isStandardLanguage } from './classData';
+import { MAX_SPELL_PICKS, isStandardLanguage } from './classData';
 import { MAX_FREE_BONUS } from './raceBonuses';
 import { emptyEquipmentChoice, isPackageId, type EquipmentChoice } from './startingEquipment';
 
@@ -169,7 +169,7 @@ function species(value: unknown): SpeciesChoice | null {
 function classRow(value: unknown, path: string): GuidedClass {
   const o = object(value, path, ['classId', 'level', 'subclass']);
   const { classId, level } = o;
-  if (classId !== null && (typeof classId !== 'string' || !isSrdClassId(classId))) throw bad(`${path}.classId`, 'unknown class');
+  if (classId !== null && (typeof classId !== 'string' || !isClassId(classId))) throw bad(`${path}.classId`, 'unknown class');
   if (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > MAX_CHARACTER_LEVEL) {
     throw bad(`${path}.level`, 'not a level');
   }
@@ -225,8 +225,8 @@ export function parseChoices(version: number, json: string): GuidedChoices {
     abilityScores: o.abilityScores === undefined ? defaults.abilityScores : scores(o.abilityScores),
     boost: o.boost === undefined ? null : boost(o.boost),
     raceBonus: o.raceBonus === undefined ? {} : raceBonus(o.raceBonus),
-    cantrips: o.cantrips === undefined ? [] : list(o.cantrips, 'cantrips', MAX_PICKS),
-    spells: o.spells === undefined ? [] : list(o.spells, 'spells', MAX_PICKS),
+    cantrips: o.cantrips === undefined ? [] : list(o.cantrips, 'cantrips', MAX_SPELL_PICKS),
+    spells: o.spells === undefined ? [] : list(o.spells, 'spells', MAX_SPELL_PICKS),
     equipment: o.equipment === undefined ? emptyEquipmentChoice() : equipment(o.equipment),
     name: string(o.name, 'name'),
     appearance: string(o.appearance, 'appearance'),

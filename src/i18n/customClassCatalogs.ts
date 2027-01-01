@@ -18,6 +18,26 @@ export interface CustomClassCatalogText {
     progressionHint: Record<CasterProgression, string>;
     spellAbility: string;
     spellAbilityRequired: string;
+    unarmored: string;
+    unarmoredHint: string;
+    unarmoredUsual: string;
+    unarmoredOwn: string;
+    unarmoredBase: string;
+    unarmoredAbilities: string;
+    resource: string;
+    resourceHint: string;
+    resourceNone: string;
+    resourceOwn: string;
+    resourceNameFr: string;
+    resourceNameEn: string;
+    resourceMax: string;
+    resourcePerLevel: string;
+    resourceFixed: string;
+    resourceAmountPerLevel: string;
+    resourceAmount: string;
+    resourceLevel: string;
+    resourcePerLevelOf: string;
+    resourceFixedOf: string;
     subclassLevel: string;
     noSubclass: string;
     createSubclass: string;
@@ -44,7 +64,7 @@ export const enCustomClass: CustomClassCatalogText = {
     savesHint: 'Two at most.',
     skillCount: 'Skills to choose',
     skillsHint: 'The skills to choose from. None selected: any skill.',
-    freeTextHint: 'For your reference: nothing is filled in on the sheet.',
+    freeTextHint: 'Guided creation copies them onto the sheet. Otherwise, they are for your reference.',
     progression: { none: 'None', half: 'Half', full: 'Full', pact: 'Pact' },
     progressionHint: {
       none: 'No spell slots.',
@@ -54,6 +74,26 @@ export const enCustomClass: CustomClassCatalogText = {
     },
     spellAbility: 'Spellcasting ability',
     spellAbilityRequired: 'Choose the spellcasting ability.',
+    unarmored: 'Unarmored defense',
+    unarmoredHint: 'The Armor Class is computed from it. With armor, type the total on the sheet.',
+    unarmoredUsual: 'Usual (10 + Dex)',
+    unarmoredOwn: 'Special',
+    unarmoredBase: 'Base',
+    unarmoredAbilities: 'Modifiers added',
+    resource: 'Resource',
+    resourceHint: 'Points to spend in play mode, like Ki. The features of the class can cost some.',
+    resourceNone: 'None',
+    resourceOwn: 'Points',
+    resourceNameFr: 'Name of the points (French)',
+    resourceNameEn: 'Name of the points (English)',
+    resourceMax: 'Maximum',
+    resourcePerLevel: 'By level',
+    resourceFixed: 'Fixed',
+    resourceAmountPerLevel: 'Points per level',
+    resourceAmount: 'Points',
+    resourceLevel: 'From level',
+    resourcePerLevelOf: '{{amount}} per level',
+    resourceFixedOf: '{{amount}} points',
     subclassLevel: 'Subclass level',
     noSubclass: 'No subclass yet.',
     createSubclass: 'Create a subclass',
@@ -79,7 +119,7 @@ export const frCustomClass: CustomClassCatalogText = {
     savesHint: 'Deux au maximum.',
     skillCount: 'Compétences à choisir',
     skillsHint: 'Les compétences parmi lesquelles choisir. Aucune sélection : toutes au choix.',
-    freeTextHint: 'Pour mémoire : rien n’est rempli sur la fiche.',
+    freeTextHint: 'La création guidée les recopie sur la fiche. Sinon, ils sont là pour mémoire.',
     progression: { none: 'Aucune', half: 'Demie', full: 'Complète', pact: 'Pacte' },
     progressionHint: {
       none: 'Pas d’emplacements de sort.',
@@ -89,6 +129,26 @@ export const frCustomClass: CustomClassCatalogText = {
     },
     spellAbility: 'Caractéristique d’incantation',
     spellAbilityRequired: 'Choisissez la caractéristique d’incantation.',
+    unarmored: 'Défense sans armure',
+    unarmoredHint: 'La classe d’armure se calcule avec. Avec une armure, saisissez le total sur la fiche.',
+    unarmoredUsual: 'Normale (10 + Dex)',
+    unarmoredOwn: 'Spéciale',
+    unarmoredBase: 'Base',
+    unarmoredAbilities: 'Modificateurs ajoutés',
+    resource: 'Ressource',
+    resourceHint: 'Des points à dépenser dans le mode Jeu, comme le ki. Les capacités de la classe peuvent en coûter.',
+    resourceNone: 'Aucune',
+    resourceOwn: 'Des points',
+    resourceNameFr: 'Nom des points (français)',
+    resourceNameEn: 'Nom des points (anglais)',
+    resourceMax: 'Maximum',
+    resourcePerLevel: 'Selon le niveau',
+    resourceFixed: 'Fixe',
+    resourceAmountPerLevel: 'Points par niveau',
+    resourceAmount: 'Points',
+    resourceLevel: 'À partir du niveau',
+    resourcePerLevelOf: '{{amount}} par niveau',
+    resourceFixedOf: '{{amount}} points',
     subclassLevel: 'Niveau de la sous-classe',
     noSubclass: 'Aucune sous-classe pour l’instant.',
     createSubclass: 'Créer une sous-classe',

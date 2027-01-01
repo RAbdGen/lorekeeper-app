@@ -23,6 +23,7 @@ import {
 } from '@/features/creation';
 import { keptLabel, makeLookup, withDeletedOrigins, type OriginLookup } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useCustomClasses } from '@/hooks/useClassName';
 import { useCustomSpells } from '@/hooks/useCustomSpells';
 import { useGuidedDraft } from '@/hooks/useGuidedDraft';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
@@ -55,6 +56,7 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
   const { state, change, status, writer } = useGuidedDraft(draft);
   const { lookup, newest, status: lookupStatus, reload } = useOriginLookup();
   const customSpells = useCustomSpells(locale);
+  const customClasses = useCustomClasses();
 
   const [shownErrors, setShownErrors] = useState<StepId | null>(null);
   const [exiting, setExiting] = useState<'no' | 'ask' | 'failed'>('no');
@@ -83,14 +85,14 @@ export function GuidedCreation({ draft }: { draft: GuidedDraft }) {
   useEffect(() => {
     if (lookupStatus !== 'ready') return;
     change((s) => {
-      const choices = withoutDeleted({ edition, choices: s.choices, lookup, customSpells }, lookup, newest);
+      const choices = withoutDeleted({ edition, choices: s.choices, lookup, customSpells, customClasses }, lookup, newest);
       return choices === s.choices ? s : { ...s, choices };
     }, 'choice');
-  }, [change, edition, lookup, lookupStatus, newest, withoutDeleted, customSpells]);
+  }, [change, edition, lookup, lookupStatus, newest, withoutDeleted, customSpells, customClasses]);
 
   const ctx = useMemo<StepContext>(
-    () => ({ edition, choices: state.choices, lookup, customSpells }),
-    [edition, state.choices, lookup, customSpells],
+    () => ({ edition, choices: state.choices, lookup, customSpells, customClasses }),
+    [edition, state.choices, lookup, customSpells, customClasses],
   );
   const available = useMemo(() => availableSteps(edition), [edition]);
   const steps = visibleSteps(ctx, available);

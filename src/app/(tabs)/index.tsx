@@ -36,7 +36,7 @@ import { useClassName } from '@/hooks/useClassName';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useGrimoireEdition } from '@/hooks/useGrimoireEdition';
 import { useSpellEntries } from '@/hooks/useSpellEntries';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import type { ClassId } from '@/rules/classes';
 import { colors, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
@@ -91,8 +91,8 @@ export default function GrimoireScreen() {
   const rowEdition = editionBadgeMode(edition);
 
   const schoolOptions = useMemo<SheetOption<SpellSchool>[]>(
-    () => SPELL_SCHOOLS.map((value) => ({ value, label: t(`school.${value}`), color: schoolColors[value] })),
-    [t],
+    () => sortByLabel(SPELL_SCHOOLS.map((value) => ({ value, label: t(`school.${value}`), color: schoolColors[value] })), (o) => o.label, locale),
+    [t, locale],
   );
   const classIds = useClassIds();
   const classOptions = useMemo<SheetOption<ClassId>[]>(

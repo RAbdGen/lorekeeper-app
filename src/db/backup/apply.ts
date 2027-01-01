@@ -236,6 +236,13 @@ async function insertCharacter(
         if (key === null) continue;
         values = { ...child, resource_id: key };
       }
+      const points = table === 'character_resources' || table === 'character_features' ? customClassNumber(String(child.resource_id)) : null;
+      if (points !== null) {
+        // Points of a class of the user, which may have been deleted since.
+        const known = classes.has(points);
+        if (!known && table === 'character_resources') continue;
+        values = { ...child, ...(known ? { resource_id: remapClass(child.resource_id, classes) } : { resource_id: null, resource_cost: null }) };
+      }
       if (table === 'character_original_texts') {
         // The text of a class deleted since: nothing can show it again, and its id would name another class here.
         const lost = customClassNumber(String(child.class_id));

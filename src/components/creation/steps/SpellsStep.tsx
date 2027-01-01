@@ -11,7 +11,7 @@ import { colors, hitTarget, radii, schoolColors, spacing } from '@/theme';
 import { Heading, Intro } from './parts';
 import type { StepProps } from './types';
 
-/** Cantrips and spells of the class, SRD and the user's own, in the numbers of the class table. */
+/** Cantrips and spells of the class, SRD and the user's own, in the numbers of the class table when the app knows it. */
 export function SpellsStep({ ctx, update }: StepProps) {
   const { t } = useT();
   const { locale } = useLocale();
@@ -38,7 +38,12 @@ export function SpellsStep({ ctx, update }: StepProps) {
   const extraCantrip = ['divine-order', 'primal-order'].some((id) => ctx.choices.classOptions[id]?.some((o) => o === 'thaumaturge' || o === 'magician'));
   return (
     <>
-      <Intro text={t(is2014 ? 'creation.guide.spells.intro2014' : 'creation.guide.spells.intro')} />
+      <Intro text={t(counts.open ? 'creation.guide.spells.introCustom' : is2014 ? 'creation.guide.spells.intro2014' : 'creation.guide.spells.intro')} />
+      {counts.open && search.trim() === '' && list.cantrips.length + list.spells.length === 0 ? (
+        <Text variant="small" color="textMuted">
+          {t('creation.guide.spells.noneCustom')}
+        </Text>
+      ) : null}
       {is2014 && ['cleric', 'druid'].includes(chosen.classId) ? (
         <Text variant="small" color="textMuted">
           {t('creation.guide.spells.prepareNote2014', { ability: t('ability.wisdom.name') })}
@@ -92,9 +97,13 @@ export function SpellsStep({ ctx, update }: StepProps) {
           ))}
         </View>
       ) : null}
-      {counts.cantrips > 0 ? (
+      {counts.cantrips > 0 && (!counts.open || list.cantrips.length > 0) ? (
         <View style={styles.list}>
-          <Heading>{t('creation.guide.spells.cantrips', { picked: cantrips.length, count: counts.cantrips })}</Heading>
+          <Heading>
+            {counts.open
+              ? t('creation.guide.spells.cantripsOpen', { picked: cantrips.length })
+              : t('creation.guide.spells.cantrips', { picked: cantrips.length, count: counts.cantrips })}
+          </Heading>
           {cantrips.length === counts.cantrips ? (
             <Text variant="caption" color="textMuted">
               {t('creation.guide.spells.full')}
@@ -103,9 +112,13 @@ export function SpellsStep({ ctx, update }: StepProps) {
           {rows(list.cantrips, cantrips, counts.cantrips, (next) => update((c) => ({ ...c, cantrips: next })))}
         </View>
       ) : null}
-      {counts.spells > 0 ? (
+      {counts.spells > 0 && (!counts.open || list.spells.length > 0) ? (
         <View style={styles.list}>
-          <Heading>{t('creation.guide.spells.spells', { picked: spells.length, count: counts.spells, level: counts.maxLevel })}</Heading>
+          <Heading>
+            {counts.open
+              ? t('creation.guide.spells.spellsOpen', { picked: spells.length, level: counts.maxLevel })
+              : t('creation.guide.spells.spells', { picked: spells.length, count: counts.spells, level: counts.maxLevel })}
+          </Heading>
           {spells.length === counts.spells ? (
             <Text variant="caption" color="textMuted">
               {t('creation.guide.spells.full')}

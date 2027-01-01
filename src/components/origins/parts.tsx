@@ -110,7 +110,7 @@ export function CustomFeatures({ origin }: { origin: CustomOrigin }) {
   return (
     <>
       {origin.skills.length > 0 ? (
-        <Text variant="body">{`${t('origins.customForm.skills')} · ${origin.skills.map((s) => t(`skill.${s}`)).join(', ')}`}</Text>
+        <Text variant="body">{`${t('origins.customForm.skills')} · ${origin.skills.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ')}`}</Text>
       ) : null}
       {origin.features.map((f) => (
         <FeatureDrawer key={f.id} title={localized(f.name, locale)} detail={[

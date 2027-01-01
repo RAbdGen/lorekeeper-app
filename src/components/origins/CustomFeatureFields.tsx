@@ -4,9 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { Chip } from '@/components/spells';
 import { Button, ChipRow, Icon, PressableScale, Segmented, Text, TextField } from '@/components/ui';
 import { ORIGIN_EDITIONS, type CustomFeature, type Locale, type OriginEdition } from '@/db';
+import { useCustomClasses } from '@/hooks/useClassName';
 import { useLocale, useT } from '@/i18n';
-import { MAX_CHARACTER_LEVEL, type ClassId } from '@/rules';
-import { classResources, type ResourceId } from '@/rules/classResources';
+import { MAX_CHARACTER_LEVEL, isCustomClassId, type ClassId } from '@/rules';
+import { classResources } from '@/rules/classResources';
 import { colors, hitTarget, radii, spacing } from '@/theme';
 
 const RECOVERY_CHOICES = ['none', 'short_rest', 'long_rest'] as const;
@@ -22,32 +23,42 @@ const newFeature = (): CustomFeature => ({
   description: { fr: '', en: '' },
 });
 
+type Payable = { id: NonNullable<CustomFeature['cost']>['resource']; name: string };
+
 interface CustomFeatureFieldsProps {
   features: CustomFeature[];
   /** Features without a name, once a save was tried. */
   showErrors: boolean;
   /** Class of a subclass: its features can cost the points of that class. */
   classId?: ClassId | null;
+  /** In the form of a class: name of its resource, null when it has none. */
+  ownResource?: string | null;
   /** Null: both. The name of the points may differ (Focus Points, Ki Points). */
   edition?: OriginEdition | null;
   onChange: (change: (features: CustomFeature[]) => CustomFeature[]) => void;
 }
 
 /** The features of one of the user's options: level, name and text, each in a card. Sorted by level when saved. */
-export function CustomFeatureFields({ features, showErrors, classId = null, edition = null, onChange }: CustomFeatureFieldsProps) {
+export function CustomFeatureFields({ features, showErrors, classId = null, ownResource = null, edition = null, onChange }: CustomFeatureFieldsProps) {
   const { t } = useT();
   const { locale } = useLocale();
-  const payable = useMemo(() => {
-    const names = new Map<ResourceId, Set<string>>();
+  const classes = useCustomClasses();
+  const payable = useMemo((): Payable[] => {
+    if (ownResource !== null) return [{ id: 'own', name: ownResource }];
     if (!classId) return [];
+    if (isCustomClassId(classId)) {
+      const name = classes.get(classId)?.resource?.name;
+      return name ? [{ id: 'own', name: name[locale] || name.fr || name.en }] : [];
+    }
+    const names = new Map<Payable['id'], Set<string>>();
     for (const e of edition ? [edition] : ORIGIN_EDITIONS) {
       // Not level 20: the 2014 Barbarian no longer counts its rages.
       for (const r of classResources(e, [{ classId, level: MAX_CHARACTER_LEVEL - 1 }])) {
-        if (r.kind !== 'slots') names.set(r.id, (names.get(r.id) ?? new Set()).add(r.name[locale]));
+        if (r.kind !== 'slots' && !isCustomClassId(r.id)) names.set(r.id, (names.get(r.id) ?? new Set()).add(r.name[locale]));
       }
     }
     return [...names].map(([id, set]) => ({ id, name: [...set].join(' / ') }));
-  }, [classId, edition, locale]);
+  }, [classId, classes, ownResource, edition, locale]);
   return (
     <View style={styles.list}>
       <Text variant="headline" color="accent" accessibilityRole="header">
@@ -76,7 +87,7 @@ export function CustomFeatureFields({ features, showErrors, classId = null, edit
 interface FeatureCardProps {
   feature: CustomFeature;
   showErrors: boolean;
-  payable: { id: ResourceId; name: string }[];
+  payable: Payable[];
   onChange: (patch: Partial<CustomFeature>) => void;
   onRemove: () => void;
 }

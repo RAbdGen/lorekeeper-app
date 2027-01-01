@@ -107,7 +107,7 @@ function SrdBackground({ background, lookup, params }: { background: Background;
         ) : null}
 
         <DetailSection title={t('origins.detail.skills')}>
-          <Text variant="body">{background.skills.map((s) => t(`skill.${s}`)).join(', ')}</Text>
+          <Text variant="body">{background.skills.map((s) => t(`skill.${s}`)).sort((a, b) => a.localeCompare(b, locale)).join(', ')}</Text>
         </DetailSection>
 
         {background.tools.length > 0 ? (

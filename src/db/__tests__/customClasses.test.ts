@@ -4,6 +4,7 @@ import { getCustomClasses } from '../../rules';
 import { customClassInput, emptyBackupDb } from '../../test-utils/backupFixture';
 import type { NodeSqliteDatabase } from '../../test-utils/nodeSqlite';
 import { createCharacter, duplicateCharacter, getCharacter, updateCharacter } from '../characters';
+import { getClassResources, spendClassResource } from '../classResources';
 import { addCharacterSpell, listCharacterSpells } from '../characterSpells';
 import {
   countCustomClassCharacters,
@@ -47,7 +48,31 @@ describe('custom classes repository', () => {
     await expect(deleteCustomClass(db, 999)).rejects.toMatchObject({ code: 'not_found' });
   });
 
+  it('stores its defense and its points, which a character spends and recovers', async () => {
+    const resource = { name: { fr: ' Élan ', en: '' }, amount: 3, perLevel: false, level: 2, recovery: 'short_rest' } as const;
+    const made = await createCustomClass(db, customClassInput({ unarmoredDefense: { base: 12, abilities: ['wisdom'] }, resource }));
+    expect(made).toMatchObject({ unarmoredDefense: { base: 12, abilities: ['wisdom'] }, resource: { ...resource, name: { fr: 'Élan', en: '' } } });
+    const hero = await createCharacter(db, { name: 'Testeur', species: '', edition: '2014' });
+    await updateCharacter(db, hero.id, { classes: [{ classId: made.classId, level: 2 }] });
+    await spendClassResource(db, hero.id, made.classId, 2);
+    await expect(spendClassResource(db, hero.id, made.classId, 2)).rejects.toMatchObject({ code: 'no_resource_available' });
+    expect(await getClassResources(db, hero.id)).toMatchObject([{ id: made.classId, used: 2, available: 1 }]);
+    const snapshot = await takePlaySnapshot(db, hero.id);
+    await shortRest(db, hero.id);
+    expect(await getClassResources(db, hero.id)).toMatchObject([{ used: 0 }]);
+    await restorePlaySnapshot(db, hero.id, snapshot);
+    expect(await getClassResources(db, hero.id)).toMatchObject([{ used: 2 }]);
+
+    // Left as they are when not given, removed by null.
+    expect(await updateCustomClass(db, made.id, customClassInput())).toMatchObject({ resource: { amount: 3 } });
+    expect(await updateCustomClass(db, made.id, customClassInput({ resource: null, unarmoredDefense: null }))).toMatchObject({ resource: null, unarmoredDefense: null });
+    expect(await getClassResources(db, hero.id)).toEqual([]);
+  });
+
   it.each<[string, Partial<CustomClassInput>]>([
+    ['a defense above its limit', { unarmoredDefense: { base: 99, abilities: [] } }],
+    ['a resource without a name', { resource: { name: { fr: ' ', en: '' }, amount: 1, perLevel: true, level: 1, recovery: 'long_rest' } }],
+    ['a resource without points', { resource: { name: { fr: 'X', en: '' }, amount: 0, perLevel: true, level: 1, recovery: 'long_rest' } }],
     ['no name', { name: { fr: ' ', en: '' } }],
     ['a die that does not exist', { hitDie: 7 as never }],
     ['spellcasting without an ability', { spellcasting: { progression: 'full', ability: null } }],

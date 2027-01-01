@@ -8,7 +8,7 @@ import {
   type AbilityScores,
 } from '../rules/abilities';
 import { isAttackBuild, type AttackBuild } from '../rules/attacks';
-import { RESOURCE_IDS, type ResourceId } from '../rules/classResources';
+import { isResourceId, type ResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { fixedHitPointMax } from '../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL, proficiencyBonus, xpForLevel } from '../rules/proficiency';
@@ -510,7 +510,7 @@ function assertFeatures(features: readonly CharacterFeatureInput[]): void {
       if (f.maxUses == null) throw invalid('A recovery needs a number of uses');
     }
     if (f.cost != null) {
-      if (!(RESOURCE_IDS as readonly string[]).includes(f.cost.resource)) throw invalid(`Invalid resource: ${f.cost.resource}`);
+      if (!isResourceId(f.cost.resource)) throw invalid(`Invalid resource: ${f.cost.resource}`);
       assertInt(f.cost.amount, 'cost', 1, 99);
     }
   }

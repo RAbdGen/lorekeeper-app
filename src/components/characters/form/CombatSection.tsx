@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Button, TextField } from '@/components/ui';
 import { parseInteger, suggestedHpMax, type SpeedUnit } from '@/features/characters';
 import { useT } from '@/i18n';
-import { abilityModifier, armorClass, checkBonus } from '@/rules';
+import { abilityModifier, armorClass, checkBonus, unarmoredDefenses } from '@/rules';
 
 import { Row, Hint, SwitchRow } from './parts';
 import { styles } from './styles';
@@ -17,6 +17,10 @@ export function CombatSection({ draft, update, errorText, derived, unit }: Secti
   const perception = Number.isNaN(perceptionOverride)
     ? checkBonus(abilityModifier(derived.scores.wisdom), derived.pb, perceptionRank)
     : perceptionOverride;
+  const defenses = unarmoredDefenses(
+    draft.edition,
+    draft.classes.flatMap((c) => (c.classId ? [{ classId: c.classId, level: parseInteger(c.level) || 1, subclassRef: c.subclassRef }] : [])),
+  );
   const auto = (value: number | string) => t('characterForm.computedPlaceholder', { value });
   return (
     <>
@@ -38,7 +42,7 @@ export function CombatSection({ draft, update, errorText, derived, unit }: Secti
           keyboardType="number-pad"
           numeric
           maxLength={2}
-          placeholder={auto(armorClass(derived.scores).value)}
+          placeholder={auto(armorClass(derived.scores, null, defenses).value)}
           error={errorText('armorClassOverride')}
           style={styles.flex}
         />

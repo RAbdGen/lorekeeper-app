@@ -13,6 +13,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'alphabetical-lists',
+    date: '2026-12-31',
+    changes: {
+      fr: [
+        'Les compétences, écoles de magie, langues, lignages et options de classe sont maintenant dans l’ordre alphabétique partout.',
+        'Classe d’armure : la défense sans armure du moine, du barbare et de l’ensorceleur draconique est comptée toute seule. Un total que vous avez saisi ne change pas.',
+        'Classes perso : définissez une défense sans armure, et des points à dépenser dans le mode Jeu, comme le ki. Les capacités de la classe et de ses sous-classes peuvent en coûter.',
+        'Mes options perso : les options d’une espèce sont alignées avec le reste de la page.',
+        'Création guidée : vos classes perso sont proposées avec les autres.',
+      ],
+      en: [
+        'Skills, schools of magic, languages, lineages and class options are now in alphabetical order everywhere.',
+        'Armor Class: the unarmored defense of the Monk, the Barbarian and the draconic Sorcerer is now counted on its own. A total you typed stays as it is.',
+        'Custom classes: define an unarmored defense, and points to spend in play mode, as Ki. The features of the class and of its subclasses can cost some.',
+        'My custom options: the options of a species now line up with the rest of the page.',
+        'Guided creation: your own classes are offered along with the others.',
+      ],
+    },
+  },
+  {
     id: 'custom-feature-uses',
     date: '2026-12-23',
     changes: {

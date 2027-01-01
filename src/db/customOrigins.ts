@@ -1,4 +1,4 @@
-import { RESOURCE_IDS, type ResourceId } from '../rules/classResources';
+import { RESOURCE_IDS, type SrdResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
 import { SKILL_IDS, type SkillId } from '../rules/skills';
@@ -37,8 +37,8 @@ export interface CustomFeature {
   maxUses?: number;
   /** The rest that gives the uses back. Missing: none does. */
   recovery?: FeatureRecovery;
-  /** Points of a class resource it spends. */
-  cost?: { resource: ResourceId; amount: number };
+  /** Points of a class resource it spends. `own`: the resource of the class, one of the user's own (its id changes in a backup). */
+  cost?: { resource: SrdResourceId | 'own'; amount: number };
 }
 
 export interface CustomOrigin {
@@ -134,7 +134,7 @@ function isCustomFeature(value: unknown): value is CustomFeature {
     (f.name.fr.trim() !== '' || f.name.en.trim() !== '') &&
     (f.maxUses === undefined || isCount(f.maxUses)) &&
     (f.recovery === undefined || (f.maxUses !== undefined && FEATURE_RECOVERIES.includes(f.recovery))) &&
-    (f.cost === undefined || (typeof f.cost === 'object' && f.cost !== null && RESOURCE_IDS.includes(f.cost.resource) && isCount(f.cost.amount)))
+    (f.cost === undefined || (typeof f.cost === 'object' && f.cost !== null && (f.cost.resource === 'own' || RESOURCE_IDS.includes(f.cost.resource)) && isCount(f.cost.amount)))
   );
 }
 

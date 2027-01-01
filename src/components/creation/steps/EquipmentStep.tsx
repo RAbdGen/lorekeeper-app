@@ -30,6 +30,11 @@ export function EquipmentStep({ ctx, update }: StepProps) {
               {t('creation.guide.equipment.customBackground')}
             </Text>
           ) : null}
+          {slot === 'class' && packages.length === 0 ? (
+            <Text variant="small" color="textMuted">
+              {t('creation.guide.equipment.customClass')}
+            </Text>
+          ) : null}
           {packages.map((p) => {
             const id = p.id.toUpperCase();
             return (

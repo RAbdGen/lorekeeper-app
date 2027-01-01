@@ -25,7 +25,7 @@ import { useClassName } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useScreenExit } from '@/hooks/useScreenExit';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import { SKILL_IDS, isClassId, type ClassId, type SkillId } from '@/rules';
 import { colors, screenGutter, spacing } from '@/theme';
 
@@ -277,7 +277,7 @@ function CustomOriginForm({ kind, existing, classId, parentRef, initial, request
                 {t('origins.customForm.skills')}
               </Text>
               <View style={styles.chips}>
-                {[...SKILL_IDS].sort((a, b) => t(`skill.${a}`).localeCompare(t(`skill.${b}`), locale)).map((skill) => {
+                {sortByLabel(SKILL_IDS, (s) => t(`skill.${s}`), locale).map((skill) => {
                   const selected = draft.skills.includes(skill);
                   return (
                     <Chip

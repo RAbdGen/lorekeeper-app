@@ -22,7 +22,7 @@ import { useClassIds } from '@/hooks/useClassIds';
 import { useClassName } from '@/hooks/useClassName';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useScreenExit } from '@/hooks/useScreenExit';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import { isClassId } from '@/rules';
 import { colors, screenGutter, spacing } from '@/theme';
 
@@ -177,7 +177,7 @@ function SpellForm({ initial, target, back }: { initial: SpellDraft; target: Spe
             ))}
           </Group>
           <Group label={t('spellForm.school')} error={errorText('school')}>
-            {SPELL_SCHOOLS.map((school) => (
+            {sortByLabel(SPELL_SCHOOLS, (s) => t(`school.${s}`), locale).map((school) => (
               <Chip key={school} label={t(`school.${school}`)} selected={draft.school === school} onPress={() => set('school', school)} />
             ))}
           </Group>
