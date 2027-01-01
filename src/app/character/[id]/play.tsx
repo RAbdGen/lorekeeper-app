@@ -24,7 +24,7 @@ import {
 import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
-  changeCustomFeatureUses,
+  changeRuleFeatureUses,
   changeFeatureUses,
   changeVitals,
   changeXp,
@@ -45,11 +45,12 @@ import {
   spentSlots,
   takePlaySnapshot,
   type CharacterSpell,
+  type FeatureRecovery,
   type PlaySnapshot,
   type ResourceState,
   type SlotRecoveryId,
 } from '@/db';
-import { autoFeatures, formatInteger, groupByLevel, metamagicOf, resourcePowers, sheetNumbers, type ResourcePower } from '@/features/characters';
+import { autoFeatures, formatInteger, groupByLevel, limitedFeatures, metamagicOf, resourcePowers, sheetNumbers, type AutoFeature, type ResourcePower } from '@/features/characters';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
 import { useAttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
@@ -145,6 +146,12 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
     return found && resource && t('play.power.costOf', { cost: found.cost, resource: resource.name[locale] });
   };
   const pinnedOwn = character.features.filter((f) => f.pinned);
+  // With uses and not pinned: in a section of their own, so that none is missed.
+  const limited = useMemo(
+    () => limitedFeatures(character, lookup, locale).filter((f) => !character.pinnedFeatures.includes(f.key)),
+    [character, lookup, locale],
+  );
+  const limitedOwn = character.features.filter((f) => f.maxUses !== null && !f.pinned);
   const { hpCurrent, hpMax, hpTemp, deathSaves } = character;
   const status = vitalStatus({
     hpCurrent,
@@ -219,8 +226,8 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   };
 
   /** Pinning is not a play action: no undo, but in the same queue so that a snapshot never crosses it. */
-  const unpin = (feature: number | string) => {
-    queue.current = queue.current.then(() => setFeaturePinned(db, character.id, feature, false)).then(reload, () => setMessage(t('play.error')));
+  const pin = (feature: number | string, pinned: boolean) => {
+    queue.current = queue.current.then(() => setFeaturePinned(db, character.id, feature, pinned)).then(reload, () => setMessage(t('play.error')));
   };
 
   /** A Short Rest offers Arcane or Natural Recovery when it is unused and a slot can come back. */
@@ -266,6 +273,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       max={max}
       used={used}
       pool={false}
+      headless
       a11yLabel={t('play.uses.label', { name, available: max - used, max })}
       spendLabel={t('play.uses.spend', { name })}
       regainLabel={t('play.uses.regain', { name })}
@@ -273,6 +281,29 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       onRegain={() => act(t('play.uses.regained', { name }), () => change(-1))}
     />
   );
+
+  // The uses stay in sight: the text is what the drawer hides.
+  const usesDetail = (max: number | null | undefined, used: number, recovery: FeatureRecovery | null | undefined, powerKey: string) =>
+    [max && t('play.uses.left', { available: max - used, max }), max && recovery && t(`recovery.${recovery}`), costOf(powerKey)].filter(Boolean).join(' · ');
+
+  const ownFeature = (f: (typeof character.features)[number]) => (
+    <View key={f.id}>
+      <FeatureItem name={f.name} detail={usesDetail(f.maxUses, f.usesSpent, f.recovery, `own:${f.id}`)} text={f.description} custom pinned={f.pinned} onTogglePin={() => pin(f.id, !f.pinned)} />
+      {f.maxUses === null ? null : usesTrack(f.name, f.maxUses, f.usesSpent, (delta) => changeFeatureUses(db, character.id, f.id, delta))}
+    </View>
+  );
+
+  const ruleFeature = (f: AutoFeature) => {
+    const max = f.limits?.maxUses;
+    const used = Math.min(featureUses[f.key] ?? 0, max ?? 0);
+    const pinned = character.pinnedFeatures.includes(f.key);
+    return (
+      <View key={f.key}>
+        <FeatureItem name={f.name} detail={usesDetail(max, used, f.limits?.recovery, f.key)} text={f.text} custom={f.custom} pinned={pinned} onTogglePin={() => pin(f.key, !pinned)} />
+        {max ? usesTrack(f.name, max, used, (delta) => changeRuleFeatureUses(db, character.id, f.key, delta)) : null}
+      </View>
+    );
+  };
 
   const powerLine = (p: ResourcePower) => (
     <PressableScale key={p.key} onPress={() => setPower(p)} pressedScale={0.985} accessibilityRole="button" style={styles.line}>
@@ -387,36 +418,15 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
 
         {pinnedRules.length + pinnedOwn.length > 0 ? (
           <SheetSection title={t('play.pin.title')}>
-            {pinnedOwn.map((f) => (
-              <FeatureItem
-                key={f.id}
-                name={f.name}
-                detail={[f.maxUses === null ? null : t('sheet.uses', { spent: f.usesSpent, max: f.maxUses }), costOf(`own:${f.id}`)].filter(Boolean).join(' · ')}
-                text={f.description}
-                custom
-                pinned
-                onTogglePin={() => unpin(f.id)}
-              >
-                {f.maxUses === null ? null : usesTrack(f.name, f.maxUses, f.usesSpent, (delta) => changeFeatureUses(db, character.id, f.id, delta))}
-              </FeatureItem>
-            ))}
-            {pinnedRules.map((f) => {
-              const max = f.limits?.maxUses;
-              const used = Math.min(featureUses[f.key] ?? 0, max ?? 0);
-              return (
-                <FeatureItem
-                  key={f.key}
-                  name={f.name}
-                  detail={[max && t('sheet.uses', { spent: used, max }), costOf(f.key)].filter(Boolean).join(' · ')}
-                  text={f.text}
-                  custom={f.custom}
-                  pinned
-                  onTogglePin={() => unpin(f.key)}
-                >
-                  {max ? usesTrack(f.name, max, used, (delta) => changeCustomFeatureUses(db, character.id, f.key, delta)) : null}
-                </FeatureItem>
-              );
-            })}
+            {pinnedOwn.map(ownFeature)}
+            {pinnedRules.map(ruleFeature)}
+          </SheetSection>
+        ) : null}
+
+        {limited.length + limitedOwn.length > 0 ? (
+          <SheetSection title={t('play.uses.title')}>
+            {limitedOwn.map(ownFeature)}
+            {limited.map(ruleFeature)}
           </SheetSection>
         ) : null}
 

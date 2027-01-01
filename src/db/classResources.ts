@@ -1,5 +1,6 @@
 import { classResources, type ClassResource, type ResourceId } from '../rules/classResources';
 import { customClassNumber } from '../rules/classes';
+import { featureLimit, type FeatureLimit } from '../rules/featureLimits';
 import { NOW_SQL, getCharacter, type Character } from './characters';
 import { parseCustomFeatures, type CustomFeature } from './customOrigins';
 import { DataError, notFound } from './errors';
@@ -50,7 +51,15 @@ async function customFeature(db: SqlDatabase, key: string): Promise<CustomFeatur
   return parseCustomFeatures(row?.features)?.find((f) => f.id === featureId) ?? null;
 }
 
-/** Uses spent of the features of the user's own options, by feature key. Kept with the class resources, whose ids have no `#`. */
+/** The uses of a feature worked out from the rules or from the user's own options, null when it is gone or has no limit. */
+async function limitOf(db: SqlDatabase, character: Character, key: string): Promise<(Pick<FeatureLimit, 'maxUses' | 'oneOnShortRest'> & Pick<CustomFeature, 'recovery'>) | null> {
+  const limit = featureLimit(character, key);
+  if (limit) return limit;
+  const custom = await customFeature(db, key);
+  return custom?.maxUses === undefined ? null : { maxUses: custom.maxUses, recovery: custom.recovery };
+}
+
+/** Uses spent of the features that are not rows of the sheet, by feature key. Kept with the class resources, whose ids have no `#`. */
 export async function getFeatureUses(db: SqlDatabase, characterId: number): Promise<Record<string, number>> {
   const rows = await db.getAllAsync<{ resource_id: string; used: number }>(
     "SELECT resource_id, used FROM character_resources WHERE character_id = ? AND instr(resource_id, '#') > 0",
@@ -60,10 +69,10 @@ export async function getFeatureUses(db: SqlDatabase, characterId: number): Prom
 }
 
 /** Spends (1) or gives back (-1) a use of such a feature. False when there is none left, or none spent. */
-export async function changeCustomFeatureUses(db: SqlDatabase, characterId: number, key: string, delta: 1 | -1): Promise<boolean> {
+export async function changeRuleFeatureUses(db: SqlDatabase, characterId: number, key: string, delta: 1 | -1): Promise<boolean> {
   let changed = false;
   await transaction(db, async () => {
-    const max = (await customFeature(db, key))?.maxUses;
+    const max = (await limitOf(db, await requireLoaded(db, characterId), key))?.maxUses;
     if (max === undefined) throw notFound('Feature', key);
     // The maximum may have been lowered since.
     const before = Math.min((await getFeatureUses(db, characterId))[key] ?? 0, max);
@@ -121,19 +130,25 @@ export async function regainClassResource(db: SqlDatabase, characterId: number, 
 
 /**
  * What a rest gives back (to call inside the transaction of the rest). Long: every class resource. Short: what each
- * one says (`all`, `one`, or nothing). A feature of the user's own options says which rest gives its uses back.
+ * one says (`all`, `one`, or nothing). A feature with uses says which rest gives them back.
  */
 export async function recoverClassResources(db: SqlDatabase, characterId: number, rest: 'short' | 'long'): Promise<void> {
-  for (const key of Object.keys(await getFeatureUses(db, characterId))) {
-    const feature = await customFeature(db, key);
-    if (feature && feature.recovery !== 'short_rest' && !(feature.recovery === 'long_rest' && rest === 'long')) continue;
+  const character = await requireLoaded(db, characterId);
+  for (const [key, used] of Object.entries(await getFeatureUses(db, characterId))) {
+    const limit = await limitOf(db, character, key);
+    if (rest === 'short' && limit?.oneOnShortRest && used > 1) {
+      // Held to the maximum first: it may have been lowered since.
+      await db.runAsync('UPDATE character_resources SET used = ? WHERE character_id = ? AND resource_id = ?', [Math.min(used, limit.maxUses) - 1, characterId, key]);
+      continue;
+    }
+    if (limit && !limit.oneOnShortRest && limit.recovery !== 'short_rest' && !(limit.recovery === 'long_rest' && rest === 'long')) continue;
     await db.runAsync('DELETE FROM character_resources WHERE character_id = ? AND resource_id = ?', [characterId, key]);
   }
   if (rest === 'long') {
     await db.runAsync("DELETE FROM character_resources WHERE character_id = ? AND instr(resource_id, '#') = 0", [characterId]);
     return;
   }
-  for (const r of await load(db, await requireLoaded(db, characterId))) {
+  for (const r of await load(db, character)) {
     if (r.used === 0 || r.recovery.short === 'none') continue;
     const used = r.recovery.short === 'all' ? 0 : r.used - 1;
     await db.runAsync('UPDATE character_resources SET used = ? WHERE character_id = ? AND resource_id = ?', [used, characterId, r.id]);

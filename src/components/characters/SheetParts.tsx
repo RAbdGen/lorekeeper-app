@@ -168,6 +168,7 @@ export function ResourceTrack({
   max,
   used,
   pool,
+  headless = false,
   a11yLabel,
   onSpend,
   onRegain,
@@ -178,6 +179,8 @@ export function ResourceTrack({
   max: number;
   used: number;
   pool: boolean;
+  /** The name and the count are already said just above. */
+  headless?: boolean;
   a11yLabel: string;
   onSpend?: () => void;
   onRegain?: () => void;
@@ -200,14 +203,16 @@ export function ResourceTrack({
     ) : null;
   return (
     <View style={styles.resource}>
-      <View style={styles.resourceHead} accessible accessibilityLabel={a11yLabel}>
-        <Text variant="label" color="textMuted" style={styles.resourceName}>
-          {name}
-        </Text>
-        <Text variant={pool ? 'bodyStrong' : 'label'} color={pool ? 'accent' : 'text'}>
-          {pool ? `${available} / ${max}` : `${available}/${max}`}
-        </Text>
-      </View>
+      {headless ? null : (
+        <View style={styles.resourceHead} accessible accessibilityLabel={a11yLabel}>
+          <Text variant="label" color="textMuted" style={styles.resourceName}>
+            {name}
+          </Text>
+          <Text variant={pool ? 'bodyStrong' : 'label'} color={pool ? 'accent' : 'text'}>
+            {pool ? `${available} / ${max}` : `${available}/${max}`}
+          </Text>
+        </View>
+      )}
       {pool ? null : (
         <View style={styles.pips} importantForAccessibility="no-hide-descendants">
           {Array.from({ length: max }, (_, i) => (

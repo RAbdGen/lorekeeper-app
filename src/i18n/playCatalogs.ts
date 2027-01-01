@@ -90,7 +90,7 @@ export interface PlayCatalogText {
       string
     >;
     power: { cost: string; costOf: string; useOne: string; useMany: string; used: string };
-    uses: { spend: string; regain: string; label: string; spent: string; regained: string };
+    uses: { title: string; left: string; spend: string; regain: string; label: string; spent: string; regained: string };
     /** `{{amount}}`, `{{level}}`. */
     xp: { label: string; title: string; hint: string; add: string; remove: string; ready: string; added: string; removed: string };
     inspiration: { hint: string; on: string; off: string };
@@ -245,6 +245,8 @@ export const enPlay: PlayCatalogText = {
     },
     power: { cost: 'Cost: {{cost}}', costOf: 'Cost: {{cost}} ({{resource}})', useOne: 'Spend {{cost}} point', useMany: 'Spend {{cost}} points', used: '{{name}}: −{{cost}}' },
     uses: {
+      title: 'Limited features',
+      left: '{{available}}/{{max}} left',
       spend: '{{name}}: spend a use',
       regain: '{{name}}: get a use back',
       label: '{{name}}: {{available}} of {{max}} uses left',
@@ -416,6 +418,8 @@ export const frPlay: PlayCatalogText = {
     },
     power: { cost: 'Coût : {{cost}}', costOf: 'Coût : {{cost}} ({{resource}})', useOne: 'Dépenser {{cost}} point', useMany: 'Dépenser {{cost}} points', used: '{{name}} : −{{cost}}' },
     uses: {
+      title: 'Capacités limitées',
+      left: 'Reste {{available}}/{{max}}',
       spend: '{{name}} : dépenser une utilisation',
       regain: '{{name}} : rendre une utilisation',
       label: '{{name}} : {{available}} utilisations sur {{max}}',

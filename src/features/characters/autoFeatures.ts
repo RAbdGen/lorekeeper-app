@@ -9,6 +9,7 @@ import { sortByLabel } from '../../i18n/sortByLabel';
 import { isCustomClassId, isSrdClassId, type ClassId, type SrdClassId } from '../../rules/classes';
 import type { ResourceId } from '../../rules/classResources';
 import { getCustomClasses } from '../../rules/customClasses';
+import { featureLimit } from '../../rules/featureLimits';
 import type { RulesEdition } from '../../rules/spellcasting';
 import { findCustom, findSpecies, findSpeciesOption, findSubclass, localized, type OriginLookup } from '../origins/catalog';
 import { resolveSpecies, resolveSubclass } from '../origins/resolve';
@@ -24,8 +25,8 @@ export interface AutoFeature {
   text: string;
   /** Text typed by the user: no tables. */
   custom: boolean;
-  /** Of a feature of the user's own options: its uses and the points it costs. */
-  limits?: Pick<CustomFeature, 'maxUses' | 'recovery'> & { cost?: { resource: ResourceId; amount: number } };
+  /** Its uses, and the points that a feature of the user's own options costs. */
+  limits?: Pick<CustomFeature, 'maxUses' | 'recovery'> & { oneOnShortRest?: boolean; cost?: { resource: ResourceId; amount: number } };
 }
 
 export interface AutoFeatureGroup {
@@ -67,7 +68,7 @@ function featureText(feature: ClassFeature, locale: Locale): string {
   return [localized(feature.text, locale), ...options].join('\n');
 }
 
-type Sheet = Pick<Character, 'edition' | 'level' | 'classes' | 'species' | 'speciesRef' | 'speciesOptionRef'> & {
+type Sheet = Pick<Character, 'edition' | 'level' | 'abilities' | 'classes' | 'species' | 'speciesRef' | 'speciesOptionRef'> & {
   features: readonly { name: string }[];
 };
 
@@ -79,10 +80,12 @@ type Sheet = Pick<Character, 'edition' | 'level' | 'classes' | 'species' | 'spec
 export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Locale): AutoFeatureGroup[] {
   const own = new Set(character.features.map((f) => normalizeText(f.name)));
   const isOwn = (name: LocalizedText) => [name.fr, name.en].some((n) => n.trim() !== '' && own.has(normalizeText(n)));
-  const make = (owner: string, f: { id: string; name: LocalizedText }, level: number | null, text: string, limits?: AutoFeature['limits']): AutoFeature[] =>
-    isOwn(f.name)
-      ? []
-      : [{ key: featureKey(owner, f.id), name: localized(f.name, locale), level, text, custom: limits !== undefined, ...(limits && { limits }) }];
+  const make = (owner: string, f: { id: string; name: LocalizedText }, level: number | null, text: string, own?: AutoFeature['limits']): AutoFeature[] => {
+    if (isOwn(f.name)) return [];
+    const key = featureKey(owner, f.id);
+    const limits = own ?? featureLimit(character, key);
+    return [{ key, name: localized(f.name, locale), level, text, custom: own !== undefined, ...(limits && { limits }) }];
+  };
   /** The cost of a feature, `own` being the resource of its class, when that class still has one. */
   const costOf = ({ cost }: CustomFeature, classId: ClassId | null) => {
     if (cost?.resource !== 'own') return cost && { resource: cost.resource, amount: cost.amount };
@@ -142,6 +145,15 @@ export function autoFeatures(character: Sheet, lookup: OriginLookup, locale: Loc
     ...customFeatures(character.speciesOptionRef, character.level),
   ]);
   return groups;
+}
+
+/**
+ * The features with a number of uses, to count on the play screen. A note of the sheet without uses does not hide the
+ * one of the rules.
+ */
+export function limitedFeatures(character: Omit<Sheet, 'features'> & { features: readonly CharacterFeature[] }, lookup: OriginLookup, locale: Locale): AutoFeature[] {
+  const counted = { ...character, features: character.features.filter((f) => f.maxUses !== null) };
+  return autoFeatures(counted, lookup, locale).flatMap((g) => g.features.filter((f) => f.limits?.maxUses));
 }
 
 /** A way to spend points of a class resource: a feature of the rules, or one typed on the sheet with a cost. */
