@@ -2,6 +2,7 @@ import { loadSrdEquipment, type EquipmentRef } from '../../data/equipment';
 import type { LocalizedText } from '../../data/origins';
 import type { Locale } from '../../db/spells';
 import { isSrdClassId } from '../../rules/classes';
+import { weaponsOf } from '../../rules/weapons';
 import { findBackground, localized } from '../origins/catalog';
 import { primaryClass, srdClass } from './classData';
 import type { StepContext } from './plan';
@@ -77,6 +78,23 @@ export function pickedPackage(ctx: StepContext, slot: keyof EquipmentChoice): St
   const id = ctx.choices.equipment[slot];
   return (slot === 'class' ? classPackages(ctx) : backgroundPackages(ctx)).find((p) => p.id === id) ?? null;
 }
+
+/** The weapons of the picked packages, by id: each is an attack of the sheet. */
+export function packageWeapons(ctx: StepContext): string[] {
+  if (ctx.edition !== '2024') return [];
+  const { equipment, background } = ctx.choices;
+  const chosen = primaryClass(ctx.choices);
+  const ofClass =
+    chosen && isSrdClassId(chosen.classId) ? (srdClass(chosen.classId).equipment.packages.find((p) => p.id === equipment.class)?.items.map((i) => i.id) ?? []) : [];
+  const srd = findBackground(ctx.lookup.catalog, background?.ref ?? null);
+  const link = srd && loadSrdEquipment().starting.backgrounds.find((b) => b.id === srd.id && b.edition === srd.edition);
+  const ofBackground = link?.packages.find((p) => p.id === equipment.background)?.items.flatMap(({ ref }) => (ref?.kind === 'weapon' ? [ref.id] : [])) ?? [];
+  const weapons = new Set(weaponsOf(ctx.edition).map((w) => w.id));
+  return [...new Set([...ofClass, ...ofBackground])].filter((id) => weapons.has(id));
+}
+
+/** Those of the packages, then the others picked. */
+export const startingWeapons = (ctx: StepContext): string[] => [...new Set([...packageWeapons(ctx), ...ctx.choices.weapons])];
 
 /** "2× Dagger", "1× Book (prayers)". */
 export function itemLine({ quantity, name, detail }: StartingItem, locale: Locale): string {

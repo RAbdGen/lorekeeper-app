@@ -237,6 +237,8 @@ export interface CharacterCatalog {
     diceSides: string;
     damageTypeNone: string;
     addAttack: string;
+    pickWeapon: string;
+    attackBonusHint: string;
     removeAttack: string;
     proficienciesHint: string;
     equipment: string;
@@ -529,7 +531,9 @@ export const enCharacters: CharacterCatalog = {
     diceCount: 'Number of dice',
     diceSides: 'Die',
     damageTypeNone: 'Not set',
-    addAttack: 'Add an attack',
+    addAttack: 'Custom attack',
+    pickWeapon: 'Choose a weapon',
+    attackBonusHint: 'Sneak Attack, Rage and Divine Smite need no attack of their own: play mode offers them when you roll.',
     removeAttack: 'Remove this attack',
     proficienciesHint: 'Separate entries with commas.',
     equipment: 'Equipment',
@@ -833,7 +837,9 @@ export const frCharacters: CharacterCatalog = {
     diceCount: 'Nombre de dés',
     diceSides: 'Type de dé',
     damageTypeNone: 'Non précisé',
-    addAttack: 'Ajouter une attaque',
+    addAttack: 'Attaque personnalisée',
+    pickWeapon: 'Choisir une arme',
+    attackBonusHint: 'Attaque sournoise, rage et châtiment divin n’ont pas besoin d’une attaque à part : le mode Jeu les propose au moment du jet.',
     removeAttack: 'Retirer cette attaque',
     proficienciesHint: 'Séparez les entrées par des virgules.',
     equipment: 'Équipement',

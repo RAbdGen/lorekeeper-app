@@ -8,9 +8,10 @@ import { EmptyState, SearchField } from '@/components/spells';
 import { Button, Text } from '@/components/ui';
 import { WikiCard, useClassCardLine } from '@/components/wiki';
 import { loadSrdClassesIndex } from '@/data/classes';
-import type { LocalizedText } from '@/data/origins';
+import type { LocalizedText, OriginEdition } from '@/data/origins';
 import { localized } from '@/features/origins';
 import { filterClasses } from '@/features/wiki';
+import { ORIGIN_EDITIONS } from '@/db';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useCustomClasses } from '@/hooks/useClassName';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -21,7 +22,7 @@ import { useLocale, useT } from '@/i18n';
 import { isCustomClassId, type ClassId } from '@/rules';
 import { colors, screenGutter, spacing } from '@/theme';
 
-/** Wiki: the 12 SRD classes and the user's own, searchable. */
+/** Wiki: the 12 SRD classes in the chosen edition (once for each when both) and the user's own, searchable. */
 export default function WikiClassesScreen() {
   const { t } = useT();
   const { locale } = useLocale();
@@ -31,6 +32,7 @@ export default function WikiClassesScreen() {
   const bottom = useBottomInset(spacing.xxl, useKeyboardVisible());
   const headerHeight = useHeaderHeight();
   const [edition] = useGrimoireEdition();
+  const editions = edition === 'both' ? ORIGIN_EDITIONS : [edition];
   const [query, setQuery] = useState('');
   const search = useDebouncedValue(query, 120);
   const custom = useCustomClasses();
@@ -54,24 +56,20 @@ export default function WikiClassesScreen() {
         <Text variant="small" color="textMuted">
           {t('wiki.intros.classes')}
         </Text>
-        {edition === '2014' ? (
-          <Text variant="small" color="textMuted">
-            {t('wiki.classes2014Note')}
-          </Text>
-        ) : null}
         <SearchField value={query} onChangeText={setQuery} placeholder={t('wiki.searchPlaceholder')} accessibilityLabel={t('wiki.searchLabel')} />
         <View style={styles.create}>
           <Button label={t('customClass.create')} icon="plus" compact onPress={() => guard(() => openClassForm(router))} />
         </View>
         {classes.length === 0 ? <EmptyState title={t('origins.noResultTitle')} body={t('wiki.noResultBody')} /> : null}
         <View style={styles.list}>
-          {classes.map((c) => (
+          {classes.flatMap<{ id: ClassId; name: LocalizedText; edition: OriginEdition | null }>((c) => (isCustomClassId(c.id) ? [{ ...c, edition: null }] : editions.map((e) => ({ ...c, edition: e })))).map((c) => (
             <WikiCard
-              key={c.id}
+              key={`${c.id}-${c.edition}`}
               title={localized(c.name, locale)}
               lines={[cardLine(c.id)]}
-              badges={isCustomClassId(c.id) ? <OriginBadges tier="custom" edition={null} /> : undefined}
-              onPress={() => guard(() => router.push({ pathname: '/wiki/class/[id]', params: { id: c.id } }))}
+              badgeLabel={c.edition ?? t('badge.custom')}
+              badges={c.edition === null ? <OriginBadges tier="custom" edition={null} /> : <OriginBadges tier="srd" edition={c.edition} mode="always" />}
+              onPress={() => guard(() => router.push({ pathname: '/wiki/class/[id]', params: { id: c.id, ...(c.edition && { edition: c.edition }) } }))}
             />
           ))}
         </View>

@@ -129,6 +129,8 @@ export interface OriginCatalogText {
       fullTextTitle: string;
       fullTextSlot: string;
       /** Filter by tier, shown when a list is long. */
+      hide: string;
+      hideHint: string;
       filter: { label: string; all: string; srd: string; index: string; custom: string };
     };
     detail: {
@@ -199,6 +201,21 @@ export interface OriginCatalogText {
       emptyTitle: string;
       emptyBody: string;
       noResultBody: string;
+    };
+    /** What one of the user's subclasses gives to cast. */
+    magic: {
+      casting: string;
+      castingNone: string;
+      castingThird: string;
+      castingHint: string;
+      castingThirdHint: string;
+      list: string;
+      slotsFrom: string;
+      spells: string;
+      spellsHint: string;
+      addSpell: string;
+      /** `{{name}}`. */
+      removeSpell: string;
     };
     customForm: {
       newTitle: string;
@@ -339,6 +356,8 @@ export const enOrigins: OriginCatalogText = {
       fullTextTitle: 'Full text',
       fullTextSlot:
         'The rules text of this option is not included in Lorekeeper. A way to add it from your own sources is planned.',
+      hide: 'Hide the non-SRD options',
+      hideHint: 'Official options the app only has the name and a summary of, without their features. What a character already has stays.',
       filter: { label: 'Show', all: 'All', srd: 'SRD', index: 'Non-SRD', custom: 'Mine' },
     },
     detail: {
@@ -402,6 +421,21 @@ export const enOrigins: OriginCatalogText = {
       emptyBody: 'Create what the SRD does not include: a species, a background, a class, a subclass. You can then choose it for any character.',
       noResultBody: 'Try another name.',
     },
+    magic: {
+      casting: 'Spellcasting',
+      castingNone: 'None',
+      castingThird: 'One third',
+      castingHint: 'Choose "One third" for a subclass that casts spells although its class does not.',
+      castingThirdHint:
+        'Spell slots from class level 3, fewer than those of a Wizard. The character then picks its spells on its sheet, from the list chosen here.',
+      list: 'Spell list',
+      slotsFrom: 'From class level 3',
+      spells: 'Spells always prepared',
+      spellsHint:
+        'The subclass gives each one at a class level, like the spells of a domain or an oath. They appear on their own on the sheet and in play mode, and do not count among the prepared spells.',
+      addSpell: 'Add a spell',
+      removeSpell: 'Remove {{name}}',
+    },
     customForm: {
       newTitle: 'New option',
       editTitle: 'Edit option',
@@ -415,7 +449,7 @@ export const enOrigins: OriginCatalogText = {
       namesHint: 'At least one name. A missing language shows the other one.',
       descriptionHint: 'One paragraph per line. Start a line with “• ” for a list item.',
       features: 'Features',
-      featuresHint: 'They appear on the sheet when the character reaches their level. To count their uses in play, pin them on the sheet.',
+      featuresHint: 'They appear on the sheet when the character reaches their level. Those with a number of uses are counted in play mode.',
       addFeature: 'Add a feature',
       removeFeature: 'Remove this feature',
       otherLanguage: 'Other language',
@@ -544,6 +578,8 @@ export const frOrigins: OriginCatalogText = {
       fullTextTitle: 'Texte complet',
       fullTextSlot:
         'Le texte de règles de cette option n’est pas inclus dans Lorekeeper. Un moyen de l’ajouter depuis vos propres sources est prévu.',
+      hide: 'Masquer les options hors SRD',
+      hideHint: 'Options officielles dont l’appli n’a que le nom et un résumé, sans les capacités. Ce qu’un personnage a déjà reste.',
       filter: { label: 'Afficher', all: 'Tout', srd: 'SRD', index: 'Hors SRD', custom: 'Perso' },
     },
     detail: {
@@ -608,6 +644,21 @@ export const frOrigins: OriginCatalogText = {
         'Créez ce que le SRD ne contient pas : une espèce, un historique, une classe, une sous-classe. Vous pourrez ensuite choisir cette option pour n’importe quel personnage.',
       noResultBody: 'Essayez un autre nom.',
     },
+    magic: {
+      casting: 'Incantation',
+      castingNone: 'Aucune',
+      castingThird: 'Un tiers',
+      castingHint: 'Choisissez « Un tiers » pour une sous-classe qui lance des sorts alors que sa classe n’en lance pas.',
+      castingThirdHint:
+        'Des emplacements de sort à partir du niveau 3 de la classe, moins nombreux que ceux d’un magicien. Le personnage choisit ensuite ses sorts sur sa fiche, dans la liste indiquée ici.',
+      list: 'Liste de sorts',
+      slotsFrom: 'À partir du niveau 3 de la classe',
+      spells: 'Sorts toujours préparés',
+      spellsHint:
+        'La sous-classe donne chacun à un niveau de la classe, comme les sorts d’un domaine ou d’un serment. Ils apparaissent d’eux-mêmes sur la fiche et dans le mode Jeu, et ne comptent pas parmi les sorts préparés.',
+      addSpell: 'Ajouter un sort',
+      removeSpell: 'Retirer {{name}}',
+    },
     customForm: {
       newTitle: 'Nouvelle option',
       editTitle: 'Modifier l’option',
@@ -621,7 +672,7 @@ export const frOrigins: OriginCatalogText = {
       namesHint: 'Au moins un nom. Si une langue manque, l’autre s’affiche.',
       descriptionHint: 'Un paragraphe par ligne. Commencez une ligne par « • » pour une liste.',
       features: 'Capacités',
-      featuresHint: 'Elles apparaissent sur la fiche quand le personnage atteint leur niveau. Pour compter leurs utilisations en jeu, épinglez-les sur la fiche.',
+      featuresHint: 'Elles apparaissent sur la fiche quand le personnage atteint leur niveau. Celles qui ont un nombre d’utilisations se comptent dans le mode Jeu.',
       addFeature: 'Ajouter une capacité',
       removeFeature: 'Retirer cette capacité',
       otherLanguage: 'Autre langue',

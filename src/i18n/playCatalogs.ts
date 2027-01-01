@@ -90,12 +90,18 @@ export interface PlayCatalogText {
       string
     >;
     power: { cost: string; costOf: string; useOne: string; useMany: string; used: string };
-    uses: { spend: string; regain: string; label: string; spent: string; regained: string };
+    uses: { title: string; left: string; oneOnShortRest: string; spend: string; regain: string; label: string; spent: string; regained: string };
     /** `{{amount}}`, `{{level}}`. */
     xp: { label: string; title: string; hint: string; add: string; remove: string; ready: string; added: string; removed: string };
     inspiration: { hint: string; on: string; off: string };
     openHint: string;
     newSession: { button: string; title: string; body: string; confirm: string };
+    /** Wild Shape. `{{cr}}`, `{{ac}}`, `{{hp}}`, `{{level}}`, `{{name}}`, `{{max}}`. */
+    shape: Record<
+      | 'open' | 'title' | 'cr' | 'ac' | 'hp' | 'burrow' | 'climb' | 'fly' | 'swim' | 'rules2014' | 'rules2024' | 'take' | 'noUse' | 'others' | 'all' | 'allHint'
+      | 'taken' | 'leave' | 'left' | 'now' | 'ownHp' | 'noSpells',
+      string
+    >;
     /** Dice. `{{name}}`, `{{total}}`, `{{bonus}}`, `{{dice}}`, `{{class}}`. */
     roll: {
       button: string;
@@ -103,6 +109,11 @@ export interface PlayCatalogText {
       others: string;
       d20: string;
       advantage: string;
+      /** `{{level}}`, `{{available}}`. */
+      smiteHint: string;
+      smiteSlot: string;
+      smitePact: string;
+      smiteFiend: string;
       disadvantage: string;
       damage: string;
       critical: string;
@@ -245,6 +256,9 @@ export const enPlay: PlayCatalogText = {
     },
     power: { cost: 'Cost: {{cost}}', costOf: 'Cost: {{cost}} ({{resource}})', useOne: 'Spend {{cost}} point', useMany: 'Spend {{cost}} points', used: '{{name}}: −{{cost}}' },
     uses: {
+      title: 'Limited features',
+      left: '{{available}}/{{max}} left',
+      oneOnShortRest: 'One per Short Rest, all on a Long Rest',
       spend: '{{name}}: spend a use',
       regain: '{{name}}: get a use back',
       label: '{{name}}: {{available}} of {{max}} uses left',
@@ -269,12 +283,40 @@ export const enPlay: PlayCatalogText = {
       body: 'Hit Points, spell slots, class resources, feature uses and Hit Dice all come back. Temporary Hit Points and death saves are cleared. Inspiration and XP stay. This cannot be undone.',
       confirm: 'Start',
     },
+    shape: {
+      open: 'Take the form of an animal',
+      title: 'Wild Shape',
+      cr: 'CR {{cr}}',
+      ac: 'AC {{ac}}',
+      hp: '{{hp}} HP',
+      burrow: 'burrow',
+      climb: 'climb',
+      fly: 'fly',
+      swim: 'swim',
+      rules2014: 'You take the Hit Points of the animal. At 0 you are back to your normal form, and the damage left over goes through. You keep your Intelligence, Wisdom, Charisma and proficiencies.',
+      rules2024: 'You keep your Hit Points and gain {{level}} temporary ones. You also keep your Intelligence, Wisdom, Charisma and proficiencies.',
+      take: 'Transform (1 use)',
+      noUse: 'No use of Wild Shape left',
+      others: 'Other animals',
+      all: 'Show every animal',
+      allHint: 'Beyond what your level allows, if your subclass or your DM permits it.',
+      taken: 'Wild Shape: {{name}}',
+      leave: 'Back to normal form',
+      left: 'Back to normal form',
+      now: 'Form: {{name}}',
+      ownHp: 'Your own Hit Points: {{hp}}/{{max}}',
+      noSpells: 'In this form you cannot cast spells, except with a feature that says otherwise.',
+    },
     roll: {
       button: 'Dice',
       title: 'Roll the dice',
       others: 'Another roll',
       d20: 'Roll d20 {{bonus}}',
       advantage: 'Advantage',
+      smiteHint: 'After a hit: rolling the damage spends the slot.',
+      smiteSlot: 'Level {{level}} ({{available}})',
+      smitePact: 'Pact, level {{level}} ({{available}})',
+      smiteFiend: 'Fiend or Undead +1d8',
       disadvantage: 'Disadvantage',
       damage: 'Damage {{dice}}',
       critical: 'Critical {{dice}}',
@@ -416,6 +458,9 @@ export const frPlay: PlayCatalogText = {
     },
     power: { cost: 'Coût : {{cost}}', costOf: 'Coût : {{cost}} ({{resource}})', useOne: 'Dépenser {{cost}} point', useMany: 'Dépenser {{cost}} points', used: '{{name}} : −{{cost}}' },
     uses: {
+      title: 'Capacités limitées',
+      left: 'Reste {{available}}/{{max}}',
+      oneOnShortRest: 'Une au repos court, toutes au repos long',
       spend: '{{name}} : dépenser une utilisation',
       regain: '{{name}} : rendre une utilisation',
       label: '{{name}} : {{available}} utilisations sur {{max}}',
@@ -440,12 +485,40 @@ export const frPlay: PlayCatalogText = {
       body: 'Vous récupérez vos PV, emplacements de sort, ressources de classe, utilisations de capacités et dés de vie. Les PV temporaires et les jets contre la mort sont effacés. L’inspiration et l’XP restent. Impossible à annuler.',
       confirm: 'Commencer',
     },
+    shape: {
+      open: 'Prendre la forme d’un animal',
+      title: 'Forme sauvage',
+      cr: 'FP {{cr}}',
+      ac: 'CA {{ac}}',
+      hp: '{{hp}} PV',
+      burrow: 'fouissement',
+      climb: 'escalade',
+      fly: 'vol',
+      swim: 'nage',
+      rules2014: 'Vous prenez les points de vie de l’animal. À 0, vous reprenez votre forme normale et les dégâts en trop vous touchent. Vous gardez votre Intelligence, votre Sagesse, votre Charisme et vos maîtrises.',
+      rules2024: 'Vous gardez vos points de vie et gagnez {{level}} points de vie temporaires. Vous gardez aussi votre Intelligence, votre Sagesse, votre Charisme et vos maîtrises.',
+      take: 'Se transformer (1 utilisation)',
+      noUse: 'Plus d’utilisation de Forme sauvage',
+      others: 'Autres animaux',
+      all: 'Montrer tous les animaux',
+      allHint: 'Au-delà de ce que votre niveau permet, si votre sous-classe ou votre MJ l’autorise.',
+      taken: 'Forme sauvage : {{name}}',
+      leave: 'Reprendre sa forme normale',
+      left: 'Retour à la forme normale',
+      now: 'Forme : {{name}}',
+      ownHp: 'Vos propres points de vie : {{hp}}/{{max}}',
+      noSpells: 'Sous cette forme, vous ne pouvez pas lancer de sorts, sauf capacité contraire.',
+    },
     roll: {
       button: 'Dés',
       title: 'Lancer les dés',
       others: 'Un autre jet',
       d20: 'Lancer d20 {{bonus}}',
       advantage: 'Avantage',
+      smiteHint: 'Après une touche : lancer les dégâts dépense l’emplacement.',
+      smiteSlot: 'Niveau {{level}} ({{available}})',
+      smitePact: 'Pacte, niveau {{level}} ({{available}})',
+      smiteFiend: 'Fiélon ou mort-vivant +1d8',
       disadvantage: 'Désavantage',
       damage: 'Dégâts {{dice}}',
       critical: 'Critique {{dice}}',

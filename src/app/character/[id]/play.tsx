@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   AmountSheet,
+  BeastEntries,
   BloodOverlay,
   CastBurst,
   CastSheet,
@@ -16,15 +17,18 @@ import {
   PowerSheet,
   RecoverSheet,
   RollSheet,
+  ShapeSheet,
   XpSheet,
+  useBeastLine,
   type AmountKind,
   type PoolKind,
   type RollSubject,
+  type SmiteSlot,
 } from '@/components/play';
 import { DeathSaveRow, FeatureItem, ResourceTrack, SheetSection, SlotTrack, StatTile, TileRow } from '@/components/characters';
 import { Button, Icon, PressableScale, Text } from '@/components/ui';
 import {
-  changeCustomFeatureUses,
+  changeRuleFeatureUses,
   changeFeatureUses,
   changeVitals,
   changeXp,
@@ -33,6 +37,7 @@ import {
   DataError,
   expendPactSlot,
   expendSpellSlot,
+  leaveWildShape,
   longRest,
   recoverSlots,
   regainClassResource,
@@ -44,21 +49,39 @@ import {
   spendClassResource,
   spentSlots,
   takePlaySnapshot,
+  takeWildShape,
+  type CharacterAttack,
   type CharacterSpell,
+  type FeatureRecovery,
   type PlaySnapshot,
   type ResourceState,
   type SlotRecoveryId,
 } from '@/db';
-import { autoFeatures, formatInteger, groupByLevel, metamagicOf, resourcePowers, sheetNumbers, type ResourcePower } from '@/features/characters';
+import { autoFeatures, formatInteger, groupByLevel, limitedFeatures, metamagicOf, resourcePowers, sheetNumbers, type AutoFeature, type ResourcePower } from '@/features/characters';
+import { localized } from '@/features/origins';
 import { bloodIntensity, isCritical, type CastMode } from '@/features/play';
-import { useAttackLine } from '@/hooks/useAttackLine';
+import { useAttackLine, type AttackLine } from '@/hooks/useAttackLine';
 import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacters';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
-import { DEATH_SAVE_OUTCOMES, MAX_RECOVERED_SLOT_LEVEL, deathSaveOutcome, formatModifier, vitalStatus, type Ability } from '@/rules';
+import {
+  DEATH_SAVE_OUTCOMES,
+  MAX_RECOVERED_SLOT_LEVEL,
+  attackRiders,
+  beastKey,
+  deathSaveOutcome,
+  findBeast,
+  findDice,
+  formatModifier,
+  shapedSheet,
+  smiteDamage,
+  vitalStatus,
+  type Ability,
+  type DamageType,
+} from '@/rules';
 import { colors, hitTarget, radii, schoolColors, screenGutter, spacing } from '@/theme';
 
 const MAX_UNDO = 30;
@@ -103,7 +126,7 @@ function vibrate(feel: Feel) {
 }
 
 function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () => void; onLeave: () => void }) {
-  const { character, spells, slots, resources, featureUses } = data;
+  const { character: own, sheetSpells, slots, resources, featureUses } = data;
   const { t } = useT();
   const { locale } = useLocale();
   const db = useSQLiteContext();
@@ -118,9 +141,12 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [recovering, setRecovering] = useState<ResourceState | null>(null);
   const [converting, setConverting] = useState<ResourceState | null>(null);
   const [power, setPower] = useState<ResourcePower | null>(null);
+  const [shaping, setShaping] = useState(false);
   const [xpOpen, setXpOpen] = useState(false);
   /** Null: closed. `subject` null: the list of everything to roll. */
   const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
+  /** Remembered from one attack to the next: a Rage lasts. */
+  const [raging, setRaging] = useState(false);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -128,9 +154,13 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   // One action at a time: each snapshot must hold the result of the action before it.
   const queue = useRef<Promise<void>>(Promise.resolve());
 
+  const beast = findBeast(own.wildShape?.beast);
+  // In the form of an animal, everything below reads and rolls its numbers.
+  const character = useMemo(() => (beast ? shapedSheet(own, beast) : own), [own, beast]);
   const numbers = useMemo(() => sheetNumbers(character), [character]);
   const attackLine = useAttackLine();
-  const groups = useMemo(() => groupByLevel(spells), [spells]);
+  const beastLine = useBeastLine();
+  const groups = useMemo(() => groupByLevel(sheetSpells), [sheetSpells]);
   const { lookup } = useOriginLookup();
   const powers = useMemo(() => resourcePowers(character, lookup, locale), [character, lookup, locale]);
   const metamagic = useMemo(() => metamagicOf(character, locale), [character, locale]);
@@ -145,6 +175,12 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
     return found && resource && t('play.power.costOf', { cost: found.cost, resource: resource.name[locale] });
   };
   const pinnedOwn = character.features.filter((f) => f.pinned);
+  // With uses and not pinned: in a section of their own, so that none is missed.
+  const limited = useMemo(
+    () => limitedFeatures(character, lookup, locale).filter((f) => !character.pinnedFeatures.includes(f.key)),
+    [character, lookup, locale],
+  );
+  const limitedOwn = character.features.filter((f) => f.maxUses !== null && !f.pinned);
   const { hpCurrent, hpMax, hpTemp, deathSaves } = character;
   const status = vitalStatus({
     hpCurrent,
@@ -219,8 +255,8 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   };
 
   /** Pinning is not a play action: no undo, but in the same queue so that a snapshot never crosses it. */
-  const unpin = (feature: number | string) => {
-    queue.current = queue.current.then(() => setFeaturePinned(db, character.id, feature, false)).then(reload, () => setMessage(t('play.error')));
+  const pin = (feature: number | string, pinned: boolean) => {
+    queue.current = queue.current.then(() => setFeaturePinned(db, character.id, feature, pinned)).then(reload, () => setMessage(t('play.error')));
   };
 
   /** A Short Rest offers Arcane or Natural Recovery when it is unused and a slot can come back. */
@@ -260,12 +296,45 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
     );
   };
 
+  const smiteSlots: SmiteSlot[] = [
+    ...shownSlots.map(({ level, available }) => ({ kind: 'slot' as const, level, available })),
+    ...(slots.pact ? [{ kind: 'pact' as const, level: slots.pact.level, available: slots.pact.available }] : []),
+  ];
+
+  const attackSubject = (attack: CharacterAttack, line: AttackLine): RollSubject => {
+    const { riders, smite } = attackRiders(character.edition, character.classes, attack.build);
+    const typeName = (type: DamageType) => t(`damageType.${type}`).toLowerCase();
+    return {
+      title: attack.name,
+      bonus: line.bonus,
+      damage: [
+        ...line.rolls,
+        ...(line.rolls.length > 0 ? riders.filter((r) => r.always) : []).map((r) => ({ ...r.formula, type: r.type ? typeName(r.type) : undefined })),
+      ],
+      extras: {
+        toggles: riders
+          .filter((r) => !r.always)
+          .map((r) => ({ id: r.id, label: r.name[locale], formula: r.formula, on: r.id === 'rage' && raging, onToggle: r.id === 'rage' ? setRaging : undefined })),
+        smite: smite && {
+          name: smite[locale],
+          type: typeName('radiant'),
+          damage: (level, fiendOrUndead) => smiteDamage(character.edition, level, fiendOrUndead),
+          onSpend: (slot) =>
+            act(t('play.done.castSlot', { spell: smite[locale], level: slot.level }), () =>
+              slot.kind === 'pact' ? expendPactSlot(db, character.id) : expendSpellSlot(db, character.id, slot.level),
+            ),
+        },
+      },
+    };
+  };
+
   const usesTrack = (name: string, max: number, used: number, change: (delta: 1 | -1) => Promise<boolean>) => (
     <ResourceTrack
       name={name}
       max={max}
       used={used}
       pool={false}
+      headless
       a11yLabel={t('play.uses.label', { name, available: max - used, max })}
       spendLabel={t('play.uses.spend', { name })}
       regainLabel={t('play.uses.regain', { name })}
@@ -273,6 +342,29 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       onRegain={() => act(t('play.uses.regained', { name }), () => change(-1))}
     />
   );
+
+  // The uses stay in sight: the text is what the drawer hides.
+  const usesDetail = (max: number | null | undefined, used: number, recovery: FeatureRecovery | null | undefined, powerKey: string, oneOnShortRest = false) =>
+    [max && t('play.uses.left', { available: max - used, max }), max && recovery && t(oneOnShortRest ? 'play.uses.oneOnShortRest' : `recovery.${recovery}`), costOf(powerKey)].filter(Boolean).join(' · ');
+
+  const ownFeature = (f: (typeof character.features)[number]) => (
+    <View key={f.id}>
+      <FeatureItem name={f.name} detail={usesDetail(f.maxUses, f.usesSpent, f.recovery, `own:${f.id}`)} text={f.description} custom pinned={f.pinned} onTogglePin={() => pin(f.id, !f.pinned)} />
+      {f.maxUses === null ? null : usesTrack(f.name, f.maxUses, f.usesSpent, (delta) => changeFeatureUses(db, character.id, f.id, delta))}
+    </View>
+  );
+
+  const ruleFeature = (f: AutoFeature) => {
+    const max = f.limits?.maxUses;
+    const used = Math.min(featureUses[f.key] ?? 0, max ?? 0);
+    const pinned = character.pinnedFeatures.includes(f.key);
+    return (
+      <View key={f.key}>
+        <FeatureItem name={f.name} detail={usesDetail(max, used, f.limits?.recovery, f.key, f.limits?.oneOnShortRest)} text={f.text} custom={f.custom} pinned={pinned} onTogglePin={() => pin(f.key, !pinned)} />
+        {max ? usesTrack(f.name, max, used, (delta) => changeRuleFeatureUses(db, character.id, f.key, delta)) : null}
+      </View>
+    );
+  };
 
   const powerLine = (p: ResourcePower) => (
     <PressableScale key={p.key} onPress={() => setPower(p)} pressedScale={0.985} accessibilityRole="button" style={styles.line}>
@@ -298,7 +390,12 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
       </View>
 
       <View style={styles.hp}>
-        <HpBar current={hpCurrent} max={hpMax} temp={hpTemp} />
+        <HpBar current={own.wildShape?.hp ?? hpCurrent} max={beast && own.wildShape?.hp ? beast.hp.average : hpMax} temp={hpTemp} />
+        {beast && own.wildShape?.hp ? (
+          <Text variant="caption" color="textMuted">
+            {t('play.shape.ownHp', { hp: hpCurrent, max: hpMax })}
+          </Text>
+        ) : null}
         <View style={styles.row}>
           {[-5, -1, 1, 5].map((step) => {
             const amount = Math.abs(step);
@@ -347,7 +444,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
         ) : null}
 
         <TileRow>
-          <StatTile label={t('sheet.armorClass')} value={String(numbers.armorClass.value)} computed={numbers.armorClass} />
+          <StatTile label={t('sheet.armorClass')} value={String(numbers.armorClass.value)} computed={beast ? undefined : numbers.armorClass} />
           <StatTile
             label={t('sheet.initiative')}
             value={formatModifier(numbers.initiative)}
@@ -387,36 +484,15 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
 
         {pinnedRules.length + pinnedOwn.length > 0 ? (
           <SheetSection title={t('play.pin.title')}>
-            {pinnedOwn.map((f) => (
-              <FeatureItem
-                key={f.id}
-                name={f.name}
-                detail={[f.maxUses === null ? null : t('sheet.uses', { spent: f.usesSpent, max: f.maxUses }), costOf(`own:${f.id}`)].filter(Boolean).join(' · ')}
-                text={f.description}
-                custom
-                pinned
-                onTogglePin={() => unpin(f.id)}
-              >
-                {f.maxUses === null ? null : usesTrack(f.name, f.maxUses, f.usesSpent, (delta) => changeFeatureUses(db, character.id, f.id, delta))}
-              </FeatureItem>
-            ))}
-            {pinnedRules.map((f) => {
-              const max = f.limits?.maxUses;
-              const used = Math.min(featureUses[f.key] ?? 0, max ?? 0);
-              return (
-                <FeatureItem
-                  key={f.key}
-                  name={f.name}
-                  detail={[max && t('sheet.uses', { spent: used, max }), costOf(f.key)].filter(Boolean).join(' · ')}
-                  text={f.text}
-                  custom={f.custom}
-                  pinned
-                  onTogglePin={() => unpin(f.key)}
-                >
-                  {max ? usesTrack(f.name, max, used, (delta) => changeCustomFeatureUses(db, character.id, f.key, delta)) : null}
-                </FeatureItem>
-              );
-            })}
+            {pinnedOwn.map(ownFeature)}
+            {pinnedRules.map(ruleFeature)}
+          </SheetSection>
+        ) : null}
+
+        {limited.length + limitedOwn.length > 0 ? (
+          <SheetSection title={t('play.uses.title')}>
+            {limitedOwn.map(ownFeature)}
+            {limited.map(ruleFeature)}
           </SheetSection>
         ) : null}
 
@@ -434,14 +510,59 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           </TileRow>
         ))}
 
-        {character.attacks.length > 0 ? (
+        {beast ? (
+          <SheetSection title={t('play.shape.now', { name: localized(beast.name, locale) })}>
+            <Text variant="small" color="textMuted" style={styles.padded}>
+              {`${beastLine(beast)}. ${t('play.shape.noSpells')}`}
+            </Text>
+            {beast.actions.flatMap(({ name, attack }) =>
+              attack ? (
+                <PressableScale
+                  key={name.en}
+                  onPress={() =>
+                    setRolling({
+                      subject: {
+                        title: localized(name, locale),
+                        bonus: attack.bonus,
+                        damage: attack.damage.map((d) => ({
+                          ...(findDice(d.dice)[0] ?? { terms: [], constant: d.average }),
+                          type: t(`damageType.${d.type}`).toLowerCase(),
+                        })),
+                      },
+                    })
+                  }
+                  pressedScale={0.985}
+                  accessibilityRole="button"
+                  accessibilityHint={t('play.roll.hint')}
+                  style={styles.line}
+                >
+                  <View style={styles.flex}>
+                    <Text variant="body">{localized(name, locale)}</Text>
+                    <Text variant="caption" color="textMuted">
+                      {attack.damage.map((d) => `${d.dice} ${t(`damageType.${d.type}`).toLowerCase()}`).join(' + ')}
+                    </Text>
+                  </View>
+                  <Text variant="bodyStrong" color="accent">
+                    {formatModifier(attack.bonus)}
+                  </Text>
+                </PressableScale>
+              ) : (
+                []
+              ),
+            )}
+            <BeastEntries entries={[...beast.actions, ...beast.bonusActions, ...beast.reactions, ...beast.traits]} />
+            <Button label={t('play.shape.leave')} onPress={() => act(t('play.shape.left'), () => leaveWildShape(db, own.id))} block />
+          </SheetSection>
+        ) : null}
+
+        {!beast && character.attacks.length > 0 ? (
           <SheetSection title={t('sheet.attacks')}>
             {character.attacks.map((a) => {
               const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
               return (
                 <PressableScale
                   key={a.id}
-                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls } })}
+                  onPress={() => setRolling({ subject: attackSubject(a, line) })}
                   // Neither a bonus nor dice: nothing to roll.
                   disabled={line.bonus === null && line.rolls.length === 0}
                   pressedScale={0.985}
@@ -522,6 +643,9 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                       ) : null}
                     </>
                   ) : null}
+                  {r.id === 'wild_shape' && !beast ? (
+                    <Button label={t('play.shape.open')} onPress={() => setShaping(true)} block />
+                  ) : null}
                   {r.id === 'sorcery_points' ? (
                     <Button label={t('play.convert.open')} compact onPress={() => setConverting(r)} style={styles.convert} />
                   ) : null}
@@ -542,7 +666,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 onPress={() => setCasting(s)}
                 pressedScale={0.985}
                 accessibilityRole="button"
-                accessibilityLabel={[s.spell.name, t(`spellStatus.${s.status}`), s.spell.concentration ? t('spell.concentration') : null]
+                accessibilityLabel={[s.spell.name, t(`spellStatus.${s.status}`), s.subclass, s.spell.concentration ? t('spell.concentration') : null]
                   .filter(Boolean)
                   .join(', ')}
                 accessibilityHint={t('play.tapToCast')}
@@ -552,7 +676,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                 <View style={styles.flex}>
                   <Text variant="body">{s.spell.name}</Text>
                   <Text variant="caption" color="textMuted">
-                    {[t(`spellStatus.${s.status}`), s.spell.concentration ? t('spell.concentration') : null, s.spell.ritual ? t('spell.ritual') : null]
+                    {[t(`spellStatus.${s.status}`), s.subclass, s.spell.concentration ? t('spell.concentration') : null, s.spell.ritual ? t('spell.ritual') : null]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
@@ -649,10 +773,27 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           }}
         />
       ) : null}
+      {shaping ? (
+        <ShapeSheet
+          edition={own.edition}
+          druidLevel={own.classes.find((c) => c.classId === 'druid')?.level ?? 0}
+          available={resources.find((r) => r.id === 'wild_shape')?.available ?? 0}
+          onClose={() => setShaping(false)}
+          onTake={(b) => {
+            setShaping(false);
+            act(t('play.shape.taken', { name: localized(b.name, locale) }), () => takeWildShape(db, own.id, beastKey(b)), () => feel('cast'));
+          }}
+        />
+      ) : null}
       {power ? (
         <PowerSheet
           power={power}
           available={resources.find((r) => r.id === power.resource)?.available ?? 0}
+          useLabel={
+            power.cost === 1 && (power.resource === 'channel_divinity' || power.resource === 'paladin_channel_divinity')
+              ? t('play.uses.spend', { name: resources.find((r) => r.id === power.resource)?.name[locale] ?? power.name })
+              : undefined
+          }
           onClose={() => setPower(null)}
           onUse={(cost) => {
             setPower(null);
@@ -665,6 +806,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           subject={rolling.subject}
           ability={rolling.ability}
           numbers={numbers}
+          smiteSlots={smiteSlots}
           effects={effects}
           onClose={() => setRolling(null)}
           onRolled={(text, natural) => {

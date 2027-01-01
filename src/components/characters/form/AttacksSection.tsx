@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import type { SheetOption } from '@/components/spells';
+import { OptionSheet, type SheetOption } from '@/components/spells';
 import { Button, Text, TextField } from '@/components/ui';
-import { emptyAttackDraft, fixAttackDraft, parseInteger, typedAttackBuild, type AttackDraft } from '@/features/characters';
+import { emptyAttackDraft, fixAttackDraft, parseInteger, typedAttackBuild, weaponAttack, type AttackDraft } from '@/features/characters';
+import { localized } from '@/features/origins';
 import { useAttackLine } from '@/hooks/useAttackLine';
-import { useLocale, useT } from '@/i18n';
+import { sortByLabel, useLocale, useT } from '@/i18n';
 import {
   ABILITIES,
   DAMAGE_DICE,
@@ -14,6 +15,7 @@ import {
   MAX_DAMAGE_DICE,
   MAX_FLAT_DAMAGE,
   formatModifier,
+  weaponsOf,
   type Ability,
   type AttackBuild,
   type DamageDice,
@@ -27,6 +29,9 @@ import type { Derived, SectionProps } from './types';
 
 export function AttacksSection({ draft, update, errorText, derived }: SectionProps) {
   const { t } = useT();
+  const { locale } = useLocale();
+  const [picking, setPicking] = useState(false);
+  const weapons = weaponsOf(draft.edition);
   return (
     <>
       {draft.attacks.map((a, i) => (
@@ -39,6 +44,10 @@ export function AttacksSection({ draft, update, errorText, derived }: SectionPro
           onRemove={() => update((d) => ({ ...d, attacks: d.attacks.filter((x) => x.key !== a.key) }))}
         />
       ))}
+      <Hint>{t('characterForm.attackBonusHint')}</Hint>
+      <View style={styles.inlineStart}>
+        <Button label={t('characterForm.pickWeapon')} icon="plus" compact onPress={() => setPicking(true)} />
+      </View>
       <View style={styles.inlineStart}>
         <Button
           label={t('characterForm.addAttack')}
@@ -47,6 +56,18 @@ export function AttacksSection({ draft, update, errorText, derived }: SectionPro
           onPress={() => update((d) => ({ ...d, attacks: [...d.attacks, { ...emptyAttackDraft(), build: DEFAULT_ATTACK_BUILD }] }))}
         />
       </View>
+      <OptionSheet
+        visible={picking}
+        title={t('characterForm.pickWeapon')}
+        closeLabel={t('grimoire.close')}
+        options={sortByLabel(weapons, (w) => localized(w.name, locale), locale).map((w) => ({ value: w.id, label: `${localized(w.name, locale)} · ${w.damage.dice}` }))}
+        selected={null}
+        onSelect={(id) => {
+          const weapon = weapons.find((w) => w.id === id);
+          if (weapon) update((d) => ({ ...d, attacks: [...d.attacks, weaponAttack(weapon, derived.scores, locale)] }));
+        }}
+        onClose={() => setPicking(false)}
+      />
     </>
   );
 }

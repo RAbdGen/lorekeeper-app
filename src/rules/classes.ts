@@ -29,10 +29,18 @@ export type ClassId = SrdClassId | CustomClassId;
  */
 export type CasterProgression = 'full' | 'half' | 'pact' | 'none';
 
+/**
+ * Spell slots by class level (20 lines), one digit per spell level: "432" is four of level 1, three of level 2, two of
+ * level 3; "" is none.
+ */
+export type SlotTable = readonly string[];
+
 export interface ClassSpellcasting {
   progression: CasterProgression;
   /** Spellcasting ability, null when the class does not cast spells. */
   ability: Ability | null;
+  /** One of the user's own classes, `half` or `full`: its own slots instead of the usual table. */
+  slots?: SlotTable | null;
 }
 
 /**

@@ -1,9 +1,11 @@
 export { CustomFeatureFields } from './CustomFeatureFields';
 export { CustomOriginDetail } from './CustomOriginDetail';
+export { HideNonSrdRow } from './HideNonSrdRow';
 export * from './navigation';
 export { CreateCard, FamilyToggle, OptionRow, OriginCard, useSummaryLines } from './OriginCard';
 export { OriginField } from './OriginField';
 export { OriginPicker } from './OriginPicker';
 export * from './parts';
+export { SubclassMagicFields } from './SubclassMagicFields';
 export { usePickFlow, usePickRequests } from './pickFlow';
 export { IndexEntryDetail } from './IndexEntryDetail';

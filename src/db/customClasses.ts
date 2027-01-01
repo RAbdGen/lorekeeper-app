@@ -1,12 +1,22 @@
 import { ABILITIES, type Ability } from '../rules/abilities';
 import type { CustomResource } from '../rules/classResources';
-import { customClassId, type CasterProgression, type ClassSpellcasting, type CustomClassId } from '../rules/classes';
+import { customClassId, type CasterProgression, type ClassSpellcasting, type CustomClassId, type SlotTable } from '../rules/classes';
 import type { UnarmoredDefense } from '../rules/combat';
 import { setCustomClasses } from '../rules/customClasses';
 import { HIT_DICE, type HitDie } from '../rules/hitPoints';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
 import { SKILL_IDS, type SkillId } from '../rules/skills';
-import { featuresJson, parseCustomFeatures, parseList, parseSkills, type CustomFeature, type LocalizedPair } from './customOrigins';
+import {
+  customOriginName,
+  featuresJson,
+  listCustomOrigins,
+  parseCustomFeatures,
+  parseList,
+  parseNullable,
+  parseSkills,
+  type CustomFeature,
+  type LocalizedPair,
+} from './customOrigins';
 import { DataError, invalid, notFound } from './errors';
 import type { Locale } from './spells';
 import { transaction, type SqlDatabase, type SqlValue } from './types';
@@ -78,6 +88,8 @@ interface CustomClassRow {
   /** Missing before schema 13 (tests of the older migrations). */
   unarmored_defense?: string;
   resource?: string;
+  /** Missing before schema 14. */
+  spell_slots?: string;
   created_at: string;
   updated_at: string;
 }
@@ -87,16 +99,6 @@ export const parseAbilities = (json: string): Ability[] | null =>
   parseList(json, (v): v is Ability => (ABILITIES as readonly unknown[]).includes(v), (a) => a);
 
 const isWithin = (value: unknown, min: number, max: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
-
-/** The JSON of a value that `isValid` accepts, or of null; undefined when the text is neither. */
-function parseNullable<T>(json: string | undefined, isValid: (value: T) => boolean): T | null | undefined {
-  try {
-    const value = JSON.parse(json ?? 'null') as T | null;
-    return value === null || (typeof value === 'object' && isValid(value)) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export const MAX_DEFENSE_BASE = 20;
 
@@ -116,6 +118,12 @@ export const parseResource = (json: string | undefined) =>
       (r.recovery === 'short_rest' || r.recovery === 'long_rest'),
   );
 
+export const parseSlotTable = (json: string | undefined) =>
+  parseNullable<SlotTable>(
+    json,
+    (rows) => Array.isArray(rows) && rows.length === MAX_CHARACTER_LEVEL && rows.every((r) => typeof r === 'string' && /^[0-9]{0,9}$/.test(r)),
+  );
+
 function mapRow(row: CustomClassRow): CustomClass {
   return {
     id: row.id,
@@ -129,7 +137,7 @@ function mapRow(row: CustomClassRow): CustomClass {
     weapons: row.weapons,
     armor: row.armor,
     tools: row.tools,
-    spellcasting: { progression: row.progression, ability: row.spell_ability },
+    spellcasting: { progression: row.progression, ability: row.spell_ability, slots: parseSlotTable(row.spell_slots) ?? null },
     subclassLevel: row.subclass_level,
     features: parseCustomFeatures(row.features) ?? [],
     unarmoredDefense: parseUnarmoredDefense(row.unarmored_defense) ?? null,
@@ -145,8 +153,8 @@ function abilitiesJson(abilities: readonly Ability[]): string {
   return json;
 }
 
-/** Columns of schema 13, each only when given. */
-function extras({ unarmoredDefense: d, resource: r }: CustomClassInput): Record<string, SqlValue> {
+/** Columns of schemas 13 and 14, each only when given. */
+function extras({ unarmoredDefense: d, resource: r, spellcasting: { progression, slots } }: CustomClassInput): Record<string, SqlValue> {
   const values: Record<string, SqlValue> = {};
   if (d !== undefined) {
     values.unarmored_defense = JSON.stringify(d && { base: d.base, abilities: d.abilities });
@@ -156,6 +164,10 @@ function extras({ unarmoredDefense: d, resource: r }: CustomClassInput): Record<
     const { amount, perLevel, level, recovery } = r ?? {};
     values.resource = JSON.stringify(r && { name: { fr: r.name.fr.trim(), en: r.name.en.trim() }, amount, perLevel, level, recovery });
     if (parseResource(values.resource) === undefined) throw invalid('Invalid resource');
+  }
+  if (slots !== undefined) {
+    values.spell_slots = JSON.stringify(progression === 'half' || progression === 'full' ? slots : null);
+    if (parseSlotTable(values.spell_slots) === undefined) throw invalid('Invalid spell slots');
   }
   return values;
 }
@@ -251,7 +263,6 @@ export async function countCustomClassCharacters(db: SqlDatabase): Promise<Map<n
 export async function getCustomClassUsage(db: SqlDatabase, id: number, locale: Locale): Promise<CustomClassUsage> {
   const names = async (sql: string, params: SqlValue[]) => (await db.getAllAsync<{ name: string }>(sql, params)).map((r) => r.name);
   const classId = customClassId(id);
-  const [own, other] = locale === 'fr' ? ['name_fr', 'name_en'] : ['name_en', 'name_fr'];
   return {
     characters: await names(
       'SELECT c.name AS name FROM characters c JOIN character_classes k ON k.character_id = c.id WHERE k.class = ? ORDER BY c.id',
@@ -262,15 +273,15 @@ export async function getCustomClassUsage(db: SqlDatabase, id: number, locale: L
        FROM spell_classes c WHERE c.class = ? ORDER BY c.spell_id`,
       [locale, classId],
     ),
-    subclasses: await names(
-      `SELECT COALESCE(NULLIF(trim(${own}), ''), ${other}) AS name FROM custom_origins WHERE class_id = ? ORDER BY id`,
-      [classId],
-    ),
+    // Those of the class, and those of another class that pick from its spells.
+    subclasses: (await listCustomOrigins(db))
+      .filter((o) => o.classId === classId || o.spellcasting?.list === classId)
+      .map((o) => customOriginName(o, locale)),
   };
 }
 
 /**
- * Deletes a class. Refused (`class_in_use`) while a character has it, or a spell or a subclass belongs to it. A spell
+ * Deletes a class. Refused (`class_in_use`) while a character has it, or a spell or a subclass belongs to it, or a subclass picks from its spells. A spell
  * that a character learned through it before giving the class up stays on the sheet, with no source class.
  */
 export async function deleteCustomClass(db: SqlDatabase, id: number): Promise<void> {

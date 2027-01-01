@@ -13,6 +13,38 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
   {
+    id: 'skills-by-ability',
+    date: '2027-01-01',
+    changes: {
+      fr: [
+        'Compétences : elles sont groupées par caractéristique sur la fiche, dans sa modification et dans les jets de dés.',
+        'Clerc et paladin : le Conduit divin est une jauge du mode Jeu, avec ses effets à utiliser. Une capacité de sous-classe perso peut en coûter.',
+        'Wiki : les classes s’ouvrent enfin dans les règles 2014 quand vous les choisissez.',
+        'Classes perso : les emplacements de sort se personnalisent niveau par niveau, par exemple pour un artificier.',
+        'Un interrupteur masque les options hors SRD, dans les listes et dans les Réglages.',
+        'Création guidée 2014 : les augmentations d’une sous-race hors SRD ne portent plus le nom de la race.',
+        'Mode Jeu : les capacités utilisables un nombre limité de fois par repos ont leur compteur, sans avoir à les épingler.',
+        'Attaques : choisissez une arme, le reste se remplit. La création guidée les propose aussi.',
+        'Jets de dégâts : ajoutez l’attaque sournoise, la rage ou le châtiment divin au moment du jet. Les valeurs suivent votre niveau.',
+        'Sous-classes perso : elles peuvent donner des sorts toujours préparés selon le niveau, et permettre à une classe qui ne lance pas de sorts d’en lancer.',
+        'Druide : prenez une forme sauvage depuis le mode Jeu. La fiche prend les caractéristiques, la CA et les attaques de l’animal, puis revient à la normale.',
+      ],
+      en: [
+        'Skills: they are grouped by ability on the sheet, in its edit form and in the dice rolls.',
+        'Cleric and Paladin: Channel Divinity is a gauge of play mode, with its effects to use. A feature of a custom subclass can cost some.',
+        'Wiki: the classes now open in the 2014 rules when you choose them.',
+        'Custom classes: spell slots can be set level by level, for an Artificer for example.',
+        'A switch hides the non-SRD options, in the lists and in the Settings.',
+        '2014 guided creation: the increases of a non-SRD subrace are no longer labelled as those of the race.',
+        'Play mode: the features you can use a limited number of times per rest have a counter, without pinning them.',
+        'Attacks: choose a weapon and the rest is filled in. Guided creation offers them too.',
+        'Damage rolls: add Sneak Attack, Rage or Divine Smite as you roll. The numbers follow your level.',
+        'Custom subclasses: they can give spells always prepared by level, and let a class that does not cast spells cast some.',
+        'Druid: take a Wild Shape from play mode. The sheet takes the scores, the AC and the attacks of the animal, then goes back to normal.',
+      ],
+    },
+  },
+  {
     id: 'alphabetical-lists',
     date: '2026-12-31',
     changes: {

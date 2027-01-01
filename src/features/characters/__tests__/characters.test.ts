@@ -1,4 +1,5 @@
 import { DEFAULT_ATTACK_BUILD } from '../../../rules/attacks';
+import type { ClassId } from '../../../rules/classes';
 import { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
 import { createCharacter, getCharacter, updateCharacter, type Character, type SpellRuleset } from '../../../db/characters';
 import { migrateDatabase } from '../../../db/migrate';
@@ -563,9 +564,10 @@ describe('sheetNumbers', () => {
 describe('spell picker', () => {
   const entry = (id: number, classes: SpellEntry['classes'], level = 1) =>
     ({ id, classes, level }) as unknown as SpellEntry;
+  const sheet = (...ids: ClassId[]) => ids.map((classId) => ({ classId }));
 
   it('prefilters on the casting classes', () => {
-    expect(castingClasses(['fighter', 'wizard', 'warlock', 'rogue'])).toEqual(['wizard', 'warlock']);
+    expect(castingClasses(sheet('fighter', 'wizard', 'warlock', 'rogue')).map((c) => c.list)).toEqual(['wizard', 'warlock']);
     const entries = [entry(1, ['wizard']), entry(2, ['cleric']), entry(3, ['cleric', 'warlock'])];
     expect(filterByClasses(entries, ['wizard', 'warlock']).map((e) => e.id)).toEqual([1, 3]);
     expect(filterByClasses(entries, []).map((e) => e.id)).toEqual([1, 2, 3]);
@@ -600,10 +602,10 @@ describe('spell picker', () => {
 
   it('proposes a source class and a status', () => {
     const existing = [{ spellId: 3, sourceClass: null }] as never[];
-    expect(defaultSourceClass(entry(3, ['cleric', 'warlock']), ['fighter', 'wizard', 'warlock'], [])).toBe('warlock');
-    expect(defaultSourceClass(entry(4, ['druid']), ['fighter', 'wizard'], [])).toBe('wizard');
-    expect(defaultSourceClass(entry(4, ['druid']), ['fighter'], [])).toBeNull();
-    expect(defaultSourceClass(entry(3, ['warlock']), ['warlock'], existing)).toBeNull();
+    expect(defaultSourceClass(entry(3, ['cleric', 'warlock']), sheet('fighter', 'wizard', 'warlock'), [])).toBe('warlock');
+    expect(defaultSourceClass(entry(4, ['druid']), sheet('fighter', 'wizard'), [])).toBe('wizard');
+    expect(defaultSourceClass(entry(4, ['druid']), sheet('fighter'), [])).toBeNull();
+    expect(defaultSourceClass(entry(3, ['warlock']), sheet('warlock'), existing)).toBeNull();
     expect(spellsById([{ spellId: 1 }, { spellId: 1 }, { spellId: 2 }] as never[]).get(1)).toHaveLength(2);
     expect(defaultStatus(0)).toBe('known');
     expect(defaultStatus(3)).toBe('prepared');

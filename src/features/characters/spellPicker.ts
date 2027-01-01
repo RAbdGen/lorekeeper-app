@@ -1,13 +1,22 @@
-import type { SpellRuleset } from '../../db/characters';
+import type { CharacterClass, SpellRuleset } from '../../db/characters';
 import type { CharacterSpell, CharacterSpellStatus } from '../../db/characterSpells';
 import type { ClassId } from '../../rules/classes';
 import { spellcastingOf } from '../../rules/customClasses';
 import type { SpellEntry } from '../spells/entries';
 import type { EditionBadgeMode } from '../spells/edition';
 
-/** The character's classes that cast spells (Spellcasting or Pact Magic), in sheet order. */
-export function castingClasses(classIds: readonly ClassId[]): ClassId[] {
-  return classIds.filter((id) => spellcastingOf(id).progression !== 'none');
+/** A class of the character, as its sheet holds it. */
+export type SheetClass = Pick<CharacterClass, 'classId'> & Partial<Pick<CharacterClass, 'subclassRef'>>;
+
+/**
+ * The character's classes that cast spells (Spellcasting or Pact Magic, or through a subclass of the user), in sheet
+ * order, each with the class whose spells it picks from: itself, or the one the subclass names.
+ */
+export function castingClasses(classes: readonly SheetClass[]): { classId: ClassId; list: ClassId }[] {
+  return classes.flatMap(({ classId, subclassRef }) => {
+    const { progression, list = classId } = spellcastingOf(classId, subclassRef);
+    return progression === 'none' ? [] : [{ classId, list }];
+  });
 }
 
 /** Spells of at least one of `classIds`. An empty list keeps every spell. */
@@ -79,12 +88,12 @@ export function spellsById(spells: readonly CharacterSpell[]): Map<number, Chara
  */
 export function defaultSourceClass(
   entry: SpellEntry,
-  characterClasses: readonly ClassId[],
+  characterClasses: readonly SheetClass[],
   existing: readonly CharacterSpell[],
 ): ClassId | null {
   if (existing.length > 0) return existing[0].sourceClass;
   const casters = castingClasses(characterClasses);
-  return casters.find((c) => entry.classes.includes(c)) ?? casters[0] ?? null;
+  return (casters.find((c) => entry.classes.includes(c.list)) ?? casters[0])?.classId ?? null;
 }
 
 /** Default status for a new spell: cantrips are known, others prepared (2024 classes prepare spells). */

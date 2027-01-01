@@ -2,6 +2,7 @@ import { ABILITIES } from '../../rules/abilities';
 import { isResourceId } from '../../rules/classResources';
 import { HIT_DICE } from '../../rules/hitPoints';
 import { SKILL_IDS } from '../../rules/skills';
+import { parseWildShape } from '../../rules/wildShape';
 import { CHARACTER_SPELL_STATUSES } from '../characterSpells';
 import {
   ALIGNMENTS,
@@ -13,8 +14,15 @@ import {
   SPELL_RULESETS,
   parseAttackBuild,
 } from '../characters';
-import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities, parseResource, parseUnarmoredDefense } from '../customClasses';
-import { CUSTOM_ORIGIN_KINDS, ORIGIN_EDITIONS, parseCustomFeatures, parseSkills } from '../customOrigins';
+import { CASTER_PROGRESSIONS, MAX_CLASS_SAVES, parseAbilities, parseResource, parseSlotTable, parseUnarmoredDefense } from '../customClasses';
+import {
+  CUSTOM_ORIGIN_KINDS,
+  ORIGIN_EDITIONS,
+  parseCustomFeatures,
+  parseSkills,
+  parseSubclassSpellcasting,
+  parseSubclassSpells,
+} from '../customOrigins';
 import { isFeatureKey, parseFeatureKeys, parseMetamagic } from '../featureKeys';
 import { LOCALES, SPELL_EDITIONS, SPELL_SCHOOLS } from '../spells';
 import type { SqlValue } from '../types';
@@ -116,6 +124,7 @@ export const CHARACTERS: TableSpec = {
     notes: text,
     pinned_features: json((v) => parseFeatureKeys(v) !== null),
     metamagic: json((v) => parseMetamagic(v) !== null),
+    wild_shape: json((v) => parseWildShape(v) !== undefined),
     created_at: time,
     updated_at: time,
   },
@@ -249,6 +258,7 @@ export const CUSTOM_CLASSES: TableSpec = {
     features: json((v) => parseCustomFeatures(v) !== null),
     unarmored_defense: json((v) => parseUnarmoredDefense(v) !== undefined),
     resource: json((v) => parseResource(v) !== undefined),
+    spell_slots: json((v) => parseSlotTable(v) !== undefined),
     created_at: time,
     updated_at: time,
   },
@@ -268,6 +278,8 @@ export const CUSTOM_ORIGINS: TableSpec = {
     description_en: text,
     features: json((v) => parseCustomFeatures(v) !== null),
     skills: json((v) => parseSkills(v) !== null),
+    spells: json((v) => parseSubclassSpells(v) !== null),
+    spellcasting: json((v) => parseSubclassSpellcasting(v) !== undefined),
     created_at: time,
     updated_at: time,
   },

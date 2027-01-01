@@ -20,11 +20,11 @@ const species = (ref: string | null, optionRef: string | null = null): SpeciesCh
 describe('plans', () => {
   it('follow the order of each edition', () => {
     expect(STEP_PLANS['2024'].map((s) => s.id)).toEqual([
-      'class', 'subclass', 'background', 'featAndTool', 'species', 'classChoices', 'languages', 'equipment', 'boosts', 'abilities',
+      'class', 'subclass', 'background', 'featAndTool', 'species', 'classChoices', 'languages', 'equipment', 'attacks', 'boosts', 'abilities',
       'alignment', 'spells', 'identity', 'recap',
     ]);
     expect(STEP_PLANS['2014'].map((s) => s.id)).toEqual([
-      'species', 'class', 'subclass', 'background', 'classChoices', 'raceBonuses', 'abilities', 'languagesAndTools', 'equipment',
+      'species', 'class', 'subclass', 'background', 'classChoices', 'raceBonuses', 'abilities', 'languagesAndTools', 'equipment', 'attacks',
       'spells', 'persona', 'recap',
     ]);
   });
@@ -35,10 +35,10 @@ describe('plans', () => {
     // 2014: no step of 2024 leaks into it (feat and tool, languages, equipment, boosts); languagesAndTools and equipment have no 2014 data yet.
     expect(visibleSteps(ctx('2014'), written2014)).toEqual(['species', 'class', 'background', 'abilities', 'persona', 'recap']);
     expect(visibleSteps(ctx('2014', { classes: [row('wizard')], species: species('srd:2014:half-elf') }), written2014)).toEqual([
-      'species', 'class', 'background', 'classChoices', 'raceBonuses', 'abilities', 'spells', 'persona', 'recap',
+      'species', 'class', 'background', 'classChoices', 'raceBonuses', 'abilities', 'attacks', 'spells', 'persona', 'recap',
     ]);
     expect(visibleSteps(ctx('2014', { classes: [row('cleric')], species: species('srd:2014:dwarf', 'srd:2014:dwarf/hill-dwarf') }), written2014)).toEqual([
-      'species', 'class', 'subclass', 'background', 'classChoices', 'raceBonuses', 'abilities', 'spells', 'persona', 'recap',
+      'species', 'class', 'subclass', 'background', 'classChoices', 'raceBonuses', 'abilities', 'attacks', 'spells', 'persona', 'recap',
     ]);
     // A fighter casts nothing at level 1.
     expect(visibleSteps(ctx('2014', { classes: [row('fighter')] }), written2014)).not.toContain('spells');

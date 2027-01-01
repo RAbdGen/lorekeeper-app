@@ -6,11 +6,14 @@ import { Text } from '@/components/ui';
 import { customOriginName, type CustomOrigin } from '@/db';
 import { otherLocale } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useClassName } from '@/hooks/useClassName';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
+import { useSpellNames } from '@/hooks/useSpellNames';
 import { useLocale, useT } from '@/i18n';
+import { spellcastingOf, type ClassId } from '@/rules';
 import { spacing } from '@/theme';
 import { openCustomForm } from './navigation';
-import { ChooseBar, CustomFeatures, DetailSection, EditLink, OriginBadges, UserText, detailStyles } from './parts';
+import { ChooseBar, CustomFeatures, DetailSection, EditLink, FactCard, GrantedSpells, OriginBadges, UserText, detailStyles } from './parts';
 
 interface CustomOriginDetailProps {
   origin: CustomOrigin;
@@ -79,9 +82,43 @@ export function CustomOriginDetail({ origin, subtitle, chooseLabel, chooseHint, 
           )}
           <CustomFeatures origin={origin} />
         </DetailSection>
+        {origin.classId ? <SubclassMagic origin={origin} classId={origin.classId} /> : null}
         {children}
       </ScrollView>
       {onChoose && chooseLabel ? <ChooseBar label={chooseLabel} hint={chooseHint} onPress={onChoose} /> : null}
     </View>
+  );
+}
+
+/** What a subclass gives to cast: its spellcasting, unless its class has its own, and its spells, those deleted since left out. */
+function SubclassMagic({ origin, classId }: { origin: CustomOrigin; classId: ClassId }) {
+  const { t } = useT();
+  const { locale } = useLocale();
+  const classLabel = useClassName();
+  const names = useSpellNames(
+    origin.spells.map((s) => s.slug),
+    locale,
+  );
+  const spells = origin.spells.filter((s) => names.has(s.slug)).map((s) => ({ ...s, spellSlug: s.slug }));
+  const casting = spellcastingOf(classId).progression === 'none' ? origin.spellcasting : null;
+  return (
+    <>
+      {casting ? (
+        <DetailSection title={t('origins.magic.casting')}>
+          <FactCard
+            rows={[
+              { label: t('sheet.spellcastingAbility'), value: t(`ability.${casting.ability}.name`) },
+              { label: t('origins.magic.list'), value: classLabel(casting.list) },
+              { label: t('sheet.spellSlots'), value: t('origins.magic.slotsFrom') },
+            ]}
+          />
+        </DetailSection>
+      ) : null}
+      {spells.length > 0 ? (
+        <DetailSection title={t('origins.magic.spells')}>
+          <GrantedSpells spells={spells} locale={locale} levelText={(level) => t('origins.detail.classLevel', { class: classLabel(classId), level })} />
+        </DetailSection>
+      ) : null}
+    </>
   );
 }

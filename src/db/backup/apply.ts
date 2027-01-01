@@ -1,5 +1,6 @@
 import { customClassId, customClassNumber } from '../../rules/classes';
 import { loadCustomClasses } from '../customClasses';
+import { loadCustomSubclasses, remapSubclassColumns } from '../customOrigins';
 import { DataError } from '../errors';
 import { isFeatureKey, remapFeatureKey, remapFeatureKeys } from '../featureKeys';
 import { customOriginRef, customRefId } from '../originRefs';
@@ -70,9 +71,10 @@ export async function applyBackup(db: SqlDatabase, file: BackupData, mode: Impor
       for (const { id, row } of known.data.customClasses) {
         if (!classIds.has(id)) classIds.set(id, await insert(db, 'custom_classes', CUSTOM_CLASSES, row));
       }
-      const originIds = await insertOrigins(db, known.data.customOrigins, matches.origins, classIds);
-      const spellIds = await insertSpells(db, known.data, matches.spells, classIds);
-      for (const character of chosen) await insertCharacter(db, character, originIds, spellIds, classIds);
+      // Before the options: a subclass names its spells.
+      const { findSpell, slugs } = await insertSpells(db, known.data, matches.spells, classIds);
+      const originIds = await insertOrigins(db, known.data.customOrigins, matches.origins, classIds, slugs);
+      for (const character of chosen) await insertCharacter(db, character, originIds, findSpell, classIds);
       result = {
         added: {
           characters: chosen.length,
@@ -85,6 +87,7 @@ export async function applyBackup(db: SqlDatabase, file: BackupData, mode: Impor
     });
     if (!result) throw new DataError('invalid_input', 'Nothing was imported');
     await loadCustomClasses(db);
+    await loadCustomSubclasses(db);
     return result;
   } finally {
     running = false;
@@ -122,14 +125,26 @@ async function insertOrigins(
   origins: readonly BackupOrigin[],
   reused: ReadonlyMap<number, number>,
   classes: ReadonlyMap<number, number>,
+  slugs: ReadonlyMap<string, string>,
 ): Promise<Map<number, number>> {
   const ids = new Map(reused);
+  // A spell or a class deleted since is left out: its name could be that of another one here.
+  const spellOf = (slug: string) => (isUserSlug(slug) ? (slugs.get(slug) ?? null) : slug);
+  const classOf = (classId: string) => {
+    const id = customClassNumber(classId);
+    return id !== null && !classes.has(id) ? null : String(remapClass(classId, classes));
+  };
   // A species before its options (trigger custom_origins_parent_insert).
   const options = origins.filter((o) => o.row.kind === 'species_option');
   const others = origins.filter((o) => o.row.kind !== 'species_option');
   for (const origin of [...others, ...options]) {
     if (ids.has(origin.id)) continue;
-    const row = { ...origin.row, parent_ref: remap(origin.row.parent_ref, ids), class_id: remapClass(origin.row.class_id, classes) };
+    const row = {
+      ...origin.row,
+      parent_ref: remap(origin.row.parent_ref, ids),
+      class_id: remapClass(origin.row.class_id, classes),
+      ...remapSubclassColumns(origin.row, spellOf, classOf),
+    };
     ids.set(origin.id, await insert(db, 'custom_origins', CUSTOM_ORIGINS, row));
   }
   return ids;
@@ -164,14 +179,15 @@ async function freeSlug(db: SqlDatabase, slug: string): Promise<string> {
   return free;
 }
 
-/** Ids of every spell the file names, by slug in the file. */
+/** Ids of every spell the file names, by slug in the file, and the slugs the user's spells have in the database. */
 async function insertSpells(
   db: SqlDatabase,
   data: BackupData,
   reused: ReadonlyMap<string, string>,
   classIds: ReadonlyMap<number, number>,
-): Promise<(slug: string) => Promise<number>> {
+): Promise<{ findSpell: (slug: string) => Promise<number>; slugs: Map<string, string> }> {
   const ids = new Map<string, number>();
+  const slugs = new Map(reused);
   const find = async (slug: string): Promise<number> => {
     const id = ids.get(slug) ?? (isUserSlug(slug) ? null : await spellId(db, slug));
     if (id === null) throw new DataError('invalid_input', 'Unknown spell');
@@ -187,7 +203,9 @@ async function insertSpells(
       ids.set(slug, id);
       continue;
     }
-    const id = await insert(db, 'spells', SPELLS, { ...row, slug: await freeSlug(db, slug) });
+    const free = await freeSlug(db, slug);
+    slugs.set(slug, free);
+    const id = await insert(db, 'spells', SPELLS, { ...row, slug: free });
     ids.set(slug, id);
     for (const r of classes) await insert(db, 'spell_classes', SPELL_CLASSES, { class: remapClass(r.class, classIds) }, { spell_id: id });
     for (const r of translations) await insert(db, 'spell_translations', SPELL_TRANSLATIONS, r, { spell_id: id });
@@ -197,7 +215,7 @@ async function insertSpells(
     if (base === null || reused.has(String(row.slug))) continue;
     await db.runAsync('UPDATE spells SET base_spell_id = ? WHERE id = ?', [await find(base), await find(String(row.slug))]);
   }
-  return find;
+  return { findSpell: find, slugs };
 }
 
 async function insertCharacter(

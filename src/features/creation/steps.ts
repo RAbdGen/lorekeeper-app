@@ -5,6 +5,7 @@ import type { CharacterEdition } from '../../db/characters';
 import { isCustomClassId } from '../../rules/classes';
 import { getCustomClasses } from '../../rules/customClasses';
 import { ABILITIES } from '../../rules/abilities';
+import { weaponsOf } from '../../rules/weapons';
 import { scoresProblem } from '../../rules/abilityGeneration';
 import { className } from '../characters/className';
 import { findSpecies, localized } from '../origins/catalog';
@@ -29,7 +30,7 @@ import {
 import type { GuidedChoices } from './choices';
 import type { StepContext, StepId } from './plan';
 import { raceBonusSpec, raceBonuses, validRaceBonus } from './raceBonuses';
-import { backgroundPackages, classPackages, pickedPackage } from './startingEquipment';
+import { backgroundPackages, classPackages, pickedPackage, startingWeapons } from './startingEquipment';
 
 /** Why a step is not done; the text is `creation.error.<code>`. */
 export const STEP_ERRORS = [
@@ -184,6 +185,14 @@ const CLASS_STEPS = {
       if (!cls && !background) return null;
       const id = (p: typeof cls) => p?.id.toUpperCase() ?? '–';
       return t('creation.guide.equipment.summary', { class: id(cls), background: id(background), gold: (cls?.gold ?? 0) + (background?.gold ?? 0) });
+    },
+  },
+  // Never required: an attack can be added on the sheet.
+  attacks: {
+    errors: () => [],
+    summary: (ctx, { locale }) => {
+      const weapons = weaponsOf(ctx.edition);
+      return names(startingWeapons(ctx), (id) => localized(weapons.find((w) => w.id === id)?.name, locale));
     },
   },
   abilities: {

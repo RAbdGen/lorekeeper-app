@@ -77,7 +77,7 @@ export default function CharacterSheetScreen() {
 }
 
 function Sheet({ data, reload }: { data: CharacterSheetData; reload: () => void }) {
-  const { character, spells, slots, resources, featureUses } = data;
+  const { character, sheetSpells, slots, resources, featureUses } = data;
   const { t } = useT();
   const { locale } = useLocale();
   const db = useSQLiteContext();
@@ -164,7 +164,7 @@ function Sheet({ data, reload }: { data: CharacterSheetData; reload: () => void 
           ) : null}
           {tab === 'skills' ? <SkillsTab {...tabProps} /> : null}
           {tab === 'spells' ? (
-            <SpellsTab {...tabProps} spells={spells} slots={slots} onOpenSpell={openSpell} onManageSpells={openSpells} />
+            <SpellsTab {...tabProps} spells={sheetSpells} slots={slots} onOpenSpell={openSpell} onManageSpells={openSpells} />
           ) : null}
           {tab === 'features' ? (
             <FeaturesTab

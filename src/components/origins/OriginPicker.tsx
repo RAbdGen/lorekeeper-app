@@ -10,6 +10,7 @@ import {
   countOtherEdition,
   filterOriginEntries,
   hasEntryNamed,
+  hasNonSrd,
   type OriginSuggestion,
   speciesRows,
   tierFilterChoices,
@@ -17,14 +18,17 @@ import {
   type OriginOption,
   type SpeciesRow,
   type TierFilter,
+  withoutNonSrd,
 } from '@/features/origins';
 import { otherEdition } from '@/features/spells';
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useHideNonSrd } from '@/hooks/useHideNonSrd';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useT } from '@/i18n';
 import { colors, screenGutter, spacing } from '@/theme';
+import { HideNonSrdRow } from './HideNonSrdRow';
 import { CreateCard, FamilyToggle, OptionRow, OriginCard, useSummaryLines } from './OriginCard';
 
 interface OriginPickerProps {
@@ -60,7 +64,7 @@ interface OriginPickerProps {
 export function OriginPicker({
   title,
   intro,
-  entries,
+  entries: all,
   edition,
   currentRef,
   currentOption = null,
@@ -78,6 +82,8 @@ export function OriginPicker({
   const headerHeight = useHeaderHeight();
   const summaryLines = useSummaryLines();
   const [query, setQuery] = useState('');
+  const [hideNonSrd, setHideNonSrd] = useHideNonSrd();
+  const entries = useMemo(() => (hideNonSrd ? withoutNonSrd(all, [currentRef, currentOption]) : all), [all, hideNonSrd, currentRef, currentOption]);
   // Until the user touches the switch, the other edition shows when the current choice belongs to it.
   const [otherChoice, setOtherChoice] = useState<boolean | null>(null);
   const showOther = otherChoice ?? (showOtherEditionAtStart || entries.some((e) => e.ref === currentRef && e.edition !== null && e.edition !== edition));
@@ -173,6 +179,7 @@ export function OriginPicker({
             />
           </View>
 
+          {hasNonSrd(all) ? <HideNonSrdRow value={hideNonSrd} onChange={setHideNonSrd} /> : null}
           {tierOptions.length > 0 ? (
             <Segmented options={tierOptions} value={tier} onChange={setTierChoice} accessibilityLabel={t('origins.official.filter.label')} />
           ) : null}

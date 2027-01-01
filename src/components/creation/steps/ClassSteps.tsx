@@ -48,11 +48,11 @@ export function ClassStep({ ctx, update }: StepProps) {
   const custom = useCustomClasses();
   const nameOf = useClassName();
   const levels = Array.from({ length: GUIDED_MAX_LEVEL }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
-  // 2014: level 1, and the wiki and the digests are the 2024 ones (there is no 2014 class text in the data).
+  // 2014: level 1, and the digests are the 2024 ones.
   const is2014 = ctx.edition === '2014';
   const detailsLink = (id: ClassId) => (
     <PressableScale
-      onPress={() => guard(() => router.push({ pathname: '/wiki/class/[id]', params: { id } }))}
+      onPress={() => guard(() => router.push({ pathname: '/wiki/class/[id]', params: { id, edition: ctx.edition } }))}
       accessibilityRole="link"
       accessibilityLabel={t('creation.detailsLabel', { name: nameOf(id) })}
       hitSlop={{ top: 6, bottom: 6 }}
@@ -122,7 +122,7 @@ export function ClassStep({ ctx, update }: StepProps) {
               title={t(`class.${id}`)}
               selected={chosen?.classId === id}
               onPress={() => update((c) => chooseClass(c, id))}
-              footer={is2014 ? undefined : detailsLink(id)}
+              footer={detailsLink(id)}
             >
               {is2014 ? (
                 <Text variant="small" color="textMuted">

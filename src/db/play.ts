@@ -1,5 +1,7 @@
+import { damageShaped, findBeast, healShaped, parseWildShape, type WildShape } from '../rules/wildShape';
 import { applyDamage, applyDeathSave, applyHealing, gainTempHp, type DeathSaveOutcome, type Vitals } from '../rules/vitals';
-import { NOW_SQL } from './characters';
+import { NOW_SQL, getCharacter } from './characters';
+import { changeResource } from './classResources';
 import { invalid, notFound } from './errors';
 import { toSqlBool, transaction, type SqlDatabase } from './types';
 
@@ -25,23 +27,65 @@ function apply(v: Vitals, change: VitalsChange): Vitals {
 export async function changeVitals(db: SqlDatabase, characterId: number, change: VitalsChange): Promise<boolean> {
   let changed = false;
   await transaction(db, async () => {
-    const before = await db.getFirstAsync<Vitals>(
-      `SELECT hp_max AS hpMax, hp_current AS hpCurrent, hp_temp AS hpTemp,
+    const row = await db.getFirstAsync<Vitals & { wildShape: string }>(
+      `SELECT wild_shape AS wildShape, hp_max AS hpMax, hp_current AS hpCurrent, hp_temp AS hpTemp,
               death_save_successes AS deathSuccesses, death_save_failures AS deathFailures
        FROM characters WHERE id = ?`,
       [characterId],
     );
-    if (!before) throw notFound('Character', characterId);
-    const after = apply(before, change);
-    changed = (Object.keys(before) as (keyof Vitals)[]).some((key) => before[key] !== after[key]);
+    if (!row) throw notFound('Character', characterId);
+    const { wildShape, ...before } = row;
+    const shape = knownShape(wildShape);
+    const { vitals: after, shape: next } =
+      shape && change.kind === 'damage'
+        ? damageShaped(before, shape, change.amount, change.critical)
+        : shape && change.kind === 'heal'
+          ? healShaped(before, shape, change.amount)
+          : { vitals: apply(before, change), shape };
+    const stored = JSON.stringify(next);
+    changed = (shape !== null && stored !== JSON.stringify(shape)) || (Object.keys(before) as (keyof Vitals)[]).some((key) => before[key] !== after[key]);
     if (!changed) return;
     await db.runAsync(
-      `UPDATE characters SET hp_current = ?, hp_temp = ?, death_save_successes = ?, death_save_failures = ?,
+      `UPDATE characters SET hp_current = ?, hp_temp = ?, death_save_successes = ?, death_save_failures = ?, wild_shape = ?,
               updated_at = ${NOW_SQL} WHERE id = ?`,
-      [after.hpCurrent, after.hpTemp, after.deathSuccesses, after.deathFailures, characterId],
+      [after.hpCurrent, after.hpTemp, after.deathSuccesses, after.deathFailures, stored, characterId],
     );
   });
   return changed;
+}
+
+/** The shape of a stored text; null as well when its animal is not in the data any more. */
+function knownShape(json: string): WildShape | null {
+  const shape = parseWildShape(json);
+  return shape && findBeast(shape.beast) ? shape : null;
+}
+
+/**
+ * Takes the form of an animal: one use of Wild Shape. 2014: with the Hit Points of the animal. 2024: with temporary Hit
+ * Points equal to the Druid level. Throws `no_resource_available` when no use is left.
+ */
+export async function takeWildShape(db: SqlDatabase, characterId: number, beast: string): Promise<void> {
+  const found = findBeast(beast);
+  if (!found) throw invalid(`Unknown animal: ${beast}`);
+  await transaction(db, async () => {
+    const character = await getCharacter(db, characterId);
+    if (!character) throw notFound('Character', characterId);
+    await changeResource(db, characterId, 'wild_shape', 1);
+    const is2014 = character.edition === '2014';
+    const druid = character.classes.find((c) => c.classId === 'druid')?.level ?? 0;
+    const shape: WildShape = { beast, hp: is2014 ? found.hp.average : null };
+    await db.runAsync(`UPDATE characters SET wild_shape = ?, hp_temp = MAX(hp_temp, ?), updated_at = ${NOW_SQL} WHERE id = ?`, [
+      JSON.stringify(shape),
+      is2014 ? 0 : druid,
+      characterId,
+    ]);
+  });
+}
+
+/** Back to the normal form. False when the character was in it. */
+export async function leaveWildShape(db: SqlDatabase, characterId: number): Promise<boolean> {
+  const run = await db.runAsync(`UPDATE characters SET wild_shape = 'null', updated_at = ${NOW_SQL} WHERE id = ? AND wild_shape <> 'null'`, [characterId]);
+  return run.changes > 0;
 }
 
 export async function setInspiration(db: SqlDatabase, characterId: number, on: boolean): Promise<void> {
@@ -74,7 +118,7 @@ export async function changeFeatureUses(db: SqlDatabase, characterId: number, fe
 
 /** Everything a play action can change, to undo it exactly. */
 export interface PlaySnapshot {
-  character: { hp: number; temp: number; successes: number; failures: number; pact: number; inspiration: number; xp: number };
+  character: { hp: number; temp: number; successes: number; failures: number; pact: number; inspiration: number; xp: number; wildShape: string };
   slots: { level: number; used: number }[];
   hitDice: { id: number; used: number }[];
   features: { id: number; used: number }[];
@@ -84,7 +128,7 @@ export interface PlaySnapshot {
 export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Promise<PlaySnapshot> {
   const character = await db.getFirstAsync<PlaySnapshot['character']>(
     `SELECT hp_current AS hp, hp_temp AS temp, death_save_successes AS successes, death_save_failures AS failures,
-            pact_slots_used AS pact, inspiration, xp FROM characters WHERE id = ?`,
+            pact_slots_used AS pact, inspiration, xp, wild_shape AS wildShape FROM characters WHERE id = ?`,
     [characterId],
   );
   if (!character) throw notFound('Character', characterId);
@@ -98,12 +142,12 @@ export async function takePlaySnapshot(db: SqlDatabase, characterId: number): Pr
 }
 
 export async function restorePlaySnapshot(db: SqlDatabase, characterId: number, snapshot: PlaySnapshot): Promise<void> {
-  const { hp, temp, successes, failures, pact, inspiration, xp } = snapshot.character;
+  const { hp, temp, successes, failures, pact, inspiration, xp, wildShape } = snapshot.character;
   await transaction(db, async () => {
     const run = await db.runAsync(
       `UPDATE characters SET hp_current = ?, hp_temp = ?, death_save_successes = ?, death_save_failures = ?,
-              pact_slots_used = ?, inspiration = ?, xp = ?, updated_at = ${NOW_SQL} WHERE id = ?`,
-      [hp, temp, successes, failures, pact, inspiration, xp, characterId],
+              pact_slots_used = ?, inspiration = ?, xp = ?, wild_shape = ?, updated_at = ${NOW_SQL} WHERE id = ?`,
+      [hp, temp, successes, failures, pact, inspiration, xp, wildShape, characterId],
     );
     if (run.changes === 0) throw notFound('Character', characterId);
     await db.runAsync('DELETE FROM character_spell_slots WHERE character_id = ?', [characterId]);

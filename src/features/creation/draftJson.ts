@@ -8,6 +8,7 @@ import { isSkillId, type SkillId } from '../../rules/skills';
 import { newKey } from '../characters/form';
 import { TEXT_CHOICES, emptyChoices, type BoostChoice, type GuidedChoices, type GuidedClass, type OriginChoice, type SpeciesChoice } from './choices';
 import { MAX_SPELL_PICKS, isStandardLanguage } from './classData';
+import { findWeapon } from '../../rules/weapons';
 import { MAX_FREE_BONUS } from './raceBonuses';
 import { emptyEquipmentChoice, isPackageId, type EquipmentChoice } from './startingEquipment';
 
@@ -195,7 +196,7 @@ function alignment(value: unknown): GuidedChoices['alignment'] {
 }
 
 /** Written by the steps after the first ones: a draft from before them has none, and gets the empty value. */
-const OPTIONAL_CHOICES = ['speciesSkill', 'raceSkills', 'classSkills', 'classOptions', 'backgroundTool', 'languages', 'abilityMethod', 'abilityScores', 'boost', 'raceBonus', 'cantrips', 'spells', 'equipment'] as const;
+const OPTIONAL_CHOICES = ['speciesSkill', 'raceSkills', 'classSkills', 'classOptions', 'backgroundTool', 'languages', 'abilityMethod', 'abilityScores', 'boost', 'raceBonus', 'cantrips', 'spells', 'equipment', 'weapons'] as const;
 
 /** Reads the stored choices, everything checked; throws a `DraftReadError`. The rows get new keys. */
 export function parseChoices(version: number, json: string): GuidedChoices {
@@ -228,6 +229,7 @@ export function parseChoices(version: number, json: string): GuidedChoices {
     cantrips: o.cantrips === undefined ? [] : list(o.cantrips, 'cantrips', MAX_SPELL_PICKS),
     spells: o.spells === undefined ? [] : list(o.spells, 'spells', MAX_SPELL_PICKS),
     equipment: o.equipment === undefined ? emptyEquipmentChoice() : equipment(o.equipment),
+    weapons: o.weapons === undefined ? [] : list(o.weapons, 'weapons', MAX_PICKS, (id) => findWeapon(id) !== null),
     name: string(o.name, 'name'),
     appearance: string(o.appearance, 'appearance'),
     personality: string(o.personality, 'personality'),

@@ -2,9 +2,10 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CreateCard, OptionChoice, openCustomForm, openOriginDetail, useSummaryLines } from '@/components/origins';
+import { CreateCard, HideNonSrdRow, OptionChoice, openCustomForm, openOriginDetail, useSummaryLines } from '@/components/origins';
 import { Button, PressableScale, Text } from '@/components/ui';
-import { filterOriginEntries, type OriginEntry } from '@/features/origins';
+import { filterOriginEntries, hasNonSrd, withoutNonSrd, type OriginEntry } from '@/features/origins';
+import { useHideNonSrd } from '@/hooks/useHideNonSrd';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useT } from '@/i18n';
 import type { ClassId } from '@/rules';
@@ -20,7 +21,7 @@ interface OriginChoicesProps extends Pick<StepProps, 'ctx' | 'optionsFailed' | '
   intro: string;
   /** Both editions: those of the character are shown. */
   entries: readonly OriginEntry[];
-  current: { ref: string | null; label: string } | null;
+  current: { ref: string | null; optionRef?: string | null; label: string } | null;
   onChoose: (entry: OriginEntry) => void;
   /** Under the chosen card: the options of a species. */
   below?: (entry: OriginEntry) => ReactNode;
@@ -31,12 +32,14 @@ interface OriginChoicesProps extends Pick<StepProps, 'ctx' | 'optionsFailed' | '
  * draft, so it survives a reload (unlike the pickers of the form, see `pickChannel.ts`). The details and the
  * creation of an option open above, and answer nothing.
  */
-export function OriginChoices({ kind, classId, label, intro, entries, current, onChoose, below, ctx, optionsFailed, retryOptions }: OriginChoicesProps) {
+export function OriginChoices({ kind, classId, label, intro, entries: all, current, onChoose, below, ctx, optionsFailed, retryOptions }: OriginChoicesProps) {
   const { t } = useT();
   const router = useRouter();
   const guard = useNavigationGuard();
   const linesOf = useSummaryLines();
   const { edition } = ctx;
+  const [hideNonSrd, setHideNonSrd] = useHideNonSrd();
+  const entries = hideNonSrd ? withoutNonSrd(all, [current?.ref, current?.optionRef]) : all;
   const own = filterOriginEntries(entries, { edition, includeOtherEdition: false, query: '' });
   // A draft may hold an entry of the other edition: never hide the current choice.
   const other = entries.find((e) => e.ref === current?.ref && !own.includes(e));
@@ -58,6 +61,7 @@ export function OriginChoices({ kind, classId, label, intro, entries, current, o
           <Button label={t('origins.retry')} compact onPress={retryOptions} />
         </View>
       ) : null}
+      {hasNonSrd(all) ? <HideNonSrdRow value={hideNonSrd} onChange={setHideNonSrd} /> : null}
       <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={label}>
         {(other ? [...own, other] : own).map((entry) => {
           const selected = entry.ref === current?.ref;

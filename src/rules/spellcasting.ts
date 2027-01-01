@@ -1,4 +1,4 @@
-import type { ClassId } from './classes';
+import type { ClassId, SlotTable } from './classes';
 import { spellcastingOf } from './customClasses';
 import { MAX_CHARACTER_LEVEL, assertCharacterLevel } from './proficiency';
 
@@ -75,6 +75,8 @@ const NO_SLOTS: SlotCounts = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 export interface ClassLevel {
   classId: ClassId;
   level: number;
+  /** A subclass of the user may give spellcasting to a class that has none. */
+  subclassRef?: string | null;
 }
 
 export function totalCharacterLevel(classes: readonly ClassLevel[]): number {
@@ -96,6 +98,9 @@ function assertClassLevels(classes: readonly ClassLevel[]): void {
     assertCharacterLevel(totalCharacterLevel(classes));
   }
 }
+
+/** Class level from which a subclass that gives spellcasting has spell slots. */
+const THIRD_CASTER_LEVEL = 3;
 
 /** Rules edition that drives the spell slot tables (a character carries one, see `CharacterEdition`). */
 export type RulesEdition = '2014' | '2024';
@@ -120,25 +125,51 @@ export type RulesEdition = '2014' | '2024';
  * do classes without Spellcasting), the multiclass rule applies: all full
  * caster levels plus half the Paladin and Ranger levels, rounded down. Same
  * project decision as 2024: the levels are added first, then halved once.
+ *
+ * A subclass of the user that gives spellcasting follows, in both editions, the
+ * subclasses that cast with a third of their levels: nothing before class level
+ * 3, its own table alone (row ceil(level / 3)), and a third of the levels rounded
+ * down with another Spellcasting class, added first then divided once as above.
  */
 export function spellcasterLevel(classes: readonly ClassLevel[], edition: RulesEdition): number {
   assertClassLevels(classes);
   let full = 0;
   let half = 0;
+  let third = 0;
   let casterClasses = 0;
   for (const c of classes) {
-    const progression = spellcastingOf(c.classId).progression;
+    const { progression, slots } = spellcastingOf(c.classId, c.subclassRef);
     // 2014: a half caster has no Spellcasting feature before level 2 (no slots, not a caster class).
-    if (edition === '2014' && progression === 'half' && c.level < 2) continue;
+    if (edition === '2014' && progression === 'half' && !slots && c.level < 2) continue;
     if (progression === 'full') full += c.level;
+    // With a table of its own, half the levels count rounded up, as for the Artificer, which has slots from level 1.
+    else if (progression === 'half' && slots) full += Math.ceil(c.level / 2);
     else if (progression === 'half') half += c.level;
+    else if (progression === 'third' && c.level >= THIRD_CASTER_LEVEL) third += c.level;
     else continue;
     casterClasses += 1;
   }
+  if (casterClasses === 1 && third > 0) return Math.ceil(third / 3);
+  full += Math.floor(third / 3);
   if (edition === '2024') return full + Math.ceil(half / 2);
   if (casterClasses >= 2) return full + Math.floor(half / 2);
   // 2014, one Spellcasting class: its own table (half casters below level 2 were skipped above).
   return full + Math.ceil(half / 2);
+}
+
+/** The table a class of the user starts from before it is edited: in 2024, a half caster has slots from level 1. */
+export const defaultSlotTable = (progression: 'half' | 'full'): SlotTable =>
+  MULTICLASS_SPELLCASTER_TABLE.map((_, i) =>
+    MULTICLASS_SPELLCASTER_TABLE[progression === 'full' ? i : Math.floor(i / 2)].join('').replace(/0+$/, ''),
+  );
+
+/** The slots of the only class that casts with slots, when it has its own table. The multiclass table applies to several. */
+function ownSlots(classes: readonly ClassLevel[], edition: RulesEdition): SlotCounts | null {
+  const casters = classes.filter((c) => spellcasterLevel([c], edition) > 0);
+  const table = classes.map((c) => ({ level: c.level, slots: spellcastingOf(c.classId).slots })).find((c) => c.slots);
+  if (!table?.slots || casters.length > 1) return null;
+  const digits = table.slots[table.level - 1] ?? '';
+  return NO_SLOTS.map((_, i) => Number(digits[i] ?? 0)) as unknown as SlotCounts;
 }
 
 export interface PactSlots {
@@ -159,11 +190,12 @@ export interface MaxSpellSlots {
  * casters, see the table comment); Pact Magic slots come from the Warlock level
  * alone and are tracked separately (SRD 5.2.1, Multiclassing, "Pact Magic");
  * they are the same in both editions. The edition only changes the Spellcasting
- * slots of Paladin and Ranger (see `spellcasterLevel`).
+ * slots of Paladin and Ranger (see `spellcasterLevel`). A class of the user with
+ * its own table follows it, unless another class also has spell slots.
  */
 export function maxSpellSlots(classes: readonly ClassLevel[], edition: RulesEdition): MaxSpellSlots {
   const casterLevel = spellcasterLevel(classes, edition);
-  const slots = casterLevel === 0 ? NO_SLOTS : MULTICLASS_SPELLCASTER_TABLE[casterLevel - 1];
+  const slots = ownSlots(classes, edition) ?? (casterLevel === 0 ? NO_SLOTS : MULTICLASS_SPELLCASTER_TABLE[casterLevel - 1]);
   // One Pact Magic pool: a class of the user with Pact Magic and the Warlock add their levels (no SRD rule, only one SRD class has it).
   const pactLevel = classes.reduce((sum, c) => sum + (spellcastingOf(c.classId).progression === 'pact' ? c.level : 0), 0);
   const pactRow = pactLevel > 0 ? PACT_MAGIC_TABLE[pactLevel - 1] : null;

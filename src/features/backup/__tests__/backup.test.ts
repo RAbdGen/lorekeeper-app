@@ -4,9 +4,10 @@ import { createCharacterDraft, listCharacterDrafts } from '../../../db/character
 import { listCharacterSpells } from '../../../db/characterSpells';
 import { createCharacter, getCharacter, listCharacters, updateCharacter } from '../../../db/characters';
 import { createCustomClass, deleteCustomClass, listCustomClasses, updateCustomClass } from '../../../db/customClasses';
-import { createCustomOrigin, deleteCustomOrigin, listCustomOrigins } from '../../../db/customOrigins';
+import { createCustomOrigin, deleteCustomOrigin, listCustomOrigins, updateCustomOrigin } from '../../../db/customOrigins';
 import { latestSchemaVersion } from '../../../db/migrate';
 import { createCustomSpell, getSpellBySlug, updateUserSpell } from '../../../db/spells';
+import { getCustomSubclasses } from '../../../rules/customClasses';
 import { maxSpellSlots } from '../../../rules/spellcasting';
 import { customClassInput, dump, emptyBackupDb, fillBackupDb } from '../../../test-utils/backupFixture';
 import type { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
@@ -55,6 +56,7 @@ function canonical(data: BackupData): BackupData {
   const copy = JSON.parse(JSON.stringify(data), (key, value) => {
     if (key === 'pinned_features') return remapFeatureKeys(value, (id) => ids.get(`custom:${id}`), (id) => ids.get(id));
     if (key === 'resource_id' && isFeatureKey(String(value))) return remapFeatureKey(value, (id) => ids.get(`custom:${id}`), (id) => ids.get(id));
+    if (key === 'spellcasting') return value.replace(/custom-\d+/, (id: string) => ids.get(id) ?? id);
     return typeof value === 'string' ? (ids.get(value) ?? value) : value;
   });
   copy.customClasses.forEach((c: { id: number }, i: number) => (c.id = i + 1));
@@ -343,6 +345,52 @@ describe('classes of the user', () => {
     await applyBackup(target, file.data, all(file.data));
     expect((await planImport(target, file)).characters.map((c) => c.status)).toEqual(['identical', 'identical']);
     expect(await target.getAllAsync("SELECT 1 FROM character_original_texts WHERE class_id GLOB 'custom-*'", [])).toEqual([]);
+  });
+});
+
+describe('spells of a subclass of the user', () => {
+  const branchOf = async (db: NodeSqliteDatabase) => (await listCustomOrigins(db)).filter((o) => o.name.fr === 'Voie test').at(-1)!;
+
+  it('follow the new slug of a spell and the new id of a class, in a database that holds others', async () => {
+    await shiftIds(target);
+    // Another spell under the same slug.
+    const other = (await getSpellBySlug(source, 'custom-sort-test', 'fr'))!;
+    await createCustomSpell(target, { ...other, level: 9, classes: [], translations: { fr: { ...other, name: 'Sort test' } } });
+    await applyBackup(target, backup.data, all(backup.data));
+    const branch = await branchOf(target);
+    expect(branch.classId).not.toBe('custom-1');
+    expect(branch.spells).toEqual([{ slug: 'custom-sort-test-2', level: 3 }, { slug: 'test-bolt', level: 5 }]);
+    expect(branch.spellcasting).toEqual({ ability: 'charisma', list: branch.classId });
+    // The rules know them at once, and a second import recognizes everything.
+    expect(getCustomSubclasses().get(branch.ref)).toEqual(branch);
+    const plan = await planImport(target, backup);
+    expect([plan.customOrigins, plan.spells]).toEqual([{ total: 6, known: 6 }, { total: 2, known: 2 }]);
+    expect(plan.characters.map((c) => c.status)).toEqual(['identical', 'identical']);
+  });
+
+  it('leave out a spell deleted since, never another one of the same name, and keep an SRD one unknown here', async () => {
+    const branch = await branchOf(source);
+    await updateCustomOrigin(source, branch.id, { spells: [...branch.spells, { slug: 'future-bolt', level: 9 }] });
+    await source.runAsync("DELETE FROM character_spells WHERE spell_id = (SELECT id FROM spells WHERE slug = 'custom-sort-test')", []);
+    await source.runAsync("DELETE FROM spells WHERE slug = 'custom-sort-test'", []);
+    const file = parseBackup((await createBackup(source, meta)).text);
+    await applyBackup(target, file.data, all(file.data));
+    expect((await branchOf(target)).spells).toEqual([{ slug: 'test-bolt', level: 5 }, { slug: 'future-bolt', level: 9 }]);
+    expect((await planImport(target, file)).characters.map((c) => c.status)).toEqual(['identical', 'identical']);
+  });
+
+  it('are none in a backup of schema 14, and a broken one is refused', () => {
+    const old = parseBackup(tamper((b) => {
+      b.schemaVersion = 14;
+      for (const o of b.data.customOrigins) for (const column of ['spells', 'spellcasting']) delete o.row[column];
+    }));
+    expect(old.data.customOrigins.every((o) => o.row.spells === '[]' && o.row.spellcasting === 'null')).toBe(true);
+    for (const bad of ['null', '[{"slug":"x"}]', '[{"slug":"X y","level":1}]', '[{"slug":"x","level":21}]', '[{"slug":"x","level":1},{"slug":"x","level":2}]']) {
+      expect(codeOf(() => parseBackup(tamper((b) => (b.data.customOrigins[0].row.spells = bad))))).toBe('invalid');
+    }
+    for (const bad of ['[]', '{}', '{"ability":"luck","list":"wizard"}', '{"ability":"wisdom","list":"artificer"}']) {
+      expect(codeOf(() => parseBackup(tamper((b) => (b.data.customOrigins[0].row.spellcasting = bad))))).toBe('invalid');
+    }
   });
 });
 
@@ -704,7 +752,7 @@ describe('versions', () => {
     expect(attacks(backup.data).some((a) => a.build !== 'null')).toBe(true);
     const read = parseBackup(tamper((b) => {
       b.schemaVersion = 10;
-      for (const c of b.data.customClasses) for (const column of ['unarmored_defense', 'resource']) delete c.row[column];
+      for (const c of b.data.customClasses) for (const column of ['unarmored_defense', 'resource', 'spell_slots']) delete c.row[column];
       for (const c of b.data.characters) {
         for (const a of c.children.character_attacks) delete a.build;
         delete c.row.metamagic;
@@ -712,7 +760,7 @@ describe('versions', () => {
     }));
     expect(backup.data.characters.some((c) => c.row.metamagic !== '[]')).toBe(true);
     expect(read.data.characters.every((c) => c.row.metamagic === '[]')).toBe(true);
-    expect(read.data.customClasses.map((c) => [c.row.unarmored_defense, c.row.resource])).toEqual([['null', 'null']]);
+    expect(read.data.customClasses.map((c) => [c.row.unarmored_defense, c.row.resource, c.row.spell_slots])).toEqual([['null', 'null', 'null']]);
     expect(attacks(read.data).every((a) => a.build === 'null')).toBe(true);
     await applyBackup(target, read.data, all(read.data));
     sameUpToIds(await readBackupData(target), read.data);
@@ -790,6 +838,10 @@ describe('versions', () => {
     expect(points(lost.data).used).toHaveLength(1);
     await applyBackup(target, lost.data, { kind: 'replace', expected: restored });
     expect(points(await readBackupData(target))).toMatchObject({ used: [], paid: [{ resource_id: null, resource_cost: null }] });
+    expect(restored.customClasses.some((c) => c.row.spell_slots !== 'null')).toBe(true);
+    for (const bad of ['[]', '["2"]', '{}', '"2"']) {
+      expect(codeOf(() => parseBackup(tamper((b) => (b.data.customClasses[0].row.spell_slots = bad))))).toBe('invalid');
+    }
     for (const bad of ['{"base":99,"abilities":[]}', '{"base":10}', 'x']) {
       expect(codeOf(() => parseBackup(tamper((b) => (b.data.customClasses[0].row.unarmored_defense = bad))))).toBe('invalid');
     }

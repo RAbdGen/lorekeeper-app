@@ -1,6 +1,7 @@
 import { STEP_LOGIC, stepsWritten, type StepId, type WrittenStepId } from '@/features/creation';
 import type { CharacterEdition } from '@/db';
 import { AbilitiesStep } from './AbilitiesStep';
+import { AttacksStep } from './AttacksStep';
 import { BackgroundStep } from './BackgroundStep';
 import { EquipmentStep } from './EquipmentStep';
 import { ClassChoicesStep, ClassStep, SubclassStep } from './ClassSteps';
@@ -21,6 +22,7 @@ export const GUIDED_STEPS: Readonly<Record<WrittenStepId, GuidedStep>> = {
   featAndTool: { ...STEP_LOGIC.featAndTool, Component: FeatAndToolStep },
   languages: { ...STEP_LOGIC.languages, Component: LanguagesStep },
   equipment: { ...STEP_LOGIC.equipment, Component: EquipmentStep },
+  attacks: { ...STEP_LOGIC.attacks, Component: AttacksStep },
   abilities: { ...STEP_LOGIC.abilities, Component: AbilitiesStep },
   boosts: { ...STEP_LOGIC.boosts, Component: BoostsStep },
   raceBonuses: { ...STEP_LOGIC.raceBonuses, Component: RaceBonusesStep },

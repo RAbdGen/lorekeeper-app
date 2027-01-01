@@ -10,17 +10,19 @@ interface WikiCardProps {
   lines?: string[];
   /** Badges at the end of the title line. */
   badges?: ReactNode;
+  /** What the badges say, for screen readers. */
+  badgeLabel?: string;
   onPress: () => void;
 }
 
 /** A tappable row of the wiki (a section, a class, a feat): the look of a picker card. */
-export function WikiCard({ title, lines = [], badges, onPress }: WikiCardProps) {
+export function WikiCard({ title, lines = [], badges, badgeLabel, onPress }: WikiCardProps) {
   return (
     <PressableScale
       onPress={onPress}
       pressedScale={0.985}
       accessibilityRole="button"
-      accessibilityLabel={[title, ...lines].join(', ')}
+      accessibilityLabel={[title, badgeLabel, ...lines].filter(Boolean).join(', ')}
       style={styles.card}
     >
       <View style={styles.body}>

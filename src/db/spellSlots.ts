@@ -166,7 +166,7 @@ export async function shortRest(db: SqlDatabase, characterId: number): Promise<v
 /**
  * Long Rest: all lost Hit Points, every spell slot (Pact Magic included), every class resource and the uses of the features that recover
  * on a rest. Spent Hit Point Dice all come back in 2024 (SRD 5.2.1, "Long Rest"), up to half of the total (at
- * least one) in 2014 (SRD 5.1). Temporary Hit Points are reset to 0 (project decision for 2024).
+ * least one) in 2014 (SRD 5.1). A druid is back in its normal form. Temporary Hit Points are reset to 0 (project decision for 2024).
  */
 export async function longRest(db: SqlDatabase, characterId: number): Promise<void> {
   await transaction(db, () => recoverAll(db, characterId));
@@ -188,7 +188,7 @@ export async function startNewSession(db: SqlDatabase, characterId: number): Pro
 async function recoverAll(db: SqlDatabase, characterId: number): Promise<void> {
   const { edition, classes } = await requireLoaded(db, characterId);
   await db.runAsync(
-    `UPDATE characters SET hp_current = hp_max, hp_temp = 0, pact_slots_used = 0, death_save_successes = 0,
+    `UPDATE characters SET hp_current = hp_max, hp_temp = 0, wild_shape = 'null', pact_slots_used = 0, death_save_successes = 0,
             death_save_failures = 0, updated_at = ${NOW_SQL} WHERE id = ?`,
     [characterId],
   );

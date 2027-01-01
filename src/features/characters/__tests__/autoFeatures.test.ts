@@ -4,12 +4,15 @@ import { getOriginCatalog, makeLookup } from '../../origins';
 import { setCustomClasses } from '../../../rules/customClasses';
 import type { CustomClass } from '../../../db/customClasses';
 import { customClassInput } from '../../../test-utils/backupFixture';
+import { CLASS_IDS } from '../../../rules/classes';
+import { DEFAULT_ABILITY_SCORES } from '../../../rules/abilities';
+import { featureLimit, limitedFeatureKeys } from '../../../rules/featureLimits';
 import { toggleMetamagic } from '../../play/logic';
-import { autoFeatures, metamagicChoices, metamagicCost, metamagicOf, resourcePowers } from '../autoFeatures';
+import { autoFeatures, limitedFeatures, metamagicChoices, metamagicCost, metamagicOf, resourcePowers } from '../autoFeatures';
 
 const custom = (id: number, kind: CustomOrigin['kind'], extra: Partial<CustomOrigin> = {}): CustomOrigin => ({
   id, ref: `custom:${id}`, kind, classId: null, parentRef: null, edition: null,
-  name: { fr: `Option ${id}`, en: '' }, description: { fr: '', en: '' }, skills: [], createdAt: '', updatedAt: '',
+  name: { fr: `Option ${id}`, en: '' }, description: { fr: '', en: '' }, skills: [], spells: [], spellcasting: null, createdAt: '', updatedAt: '',
   features: [3, 6].map((level) => ({ id: `f${level}`, level, name: { fr: `Don ${level}`, en: '' }, description: { fr: 'Texte.', en: '' } })),
   ...extra,
 });
@@ -17,7 +20,7 @@ const lookup = makeLookup(getOriginCatalog(), [custom(1, 'subclass', { classId: 
 
 type Row = { classId: Character['classes'][number]['classId']; level: number; subclassRef?: string; subclass?: string };
 const sheet = (classes: Row[], extra: Partial<Character> = {}) => ({
-  edition: '2024' as const, species: '', speciesRef: null, speciesOptionRef: null, features: [] as CharacterFeature[], metamagic: [] as string[],
+  edition: '2024' as const, abilities: DEFAULT_ABILITY_SCORES, species: '', speciesRef: null, speciesOptionRef: null, features: [] as CharacterFeature[], metamagic: [] as string[],
   ...extra,
   level: classes.reduce((sum, c) => sum + c.level, 0),
   classes: classes.map((c, id) => ({ id, subclass: null, subclassRef: null, hitDiceUsed: 0, spellSaveDcOverride: null, spellAttackOverride: null, ...c })),
@@ -100,6 +103,59 @@ it('leaves out what the sheet already has, in either language', () => {
   expect(keys(character)).toEqual([]);
 });
 
+describe('limited features', () => {
+  const limitOf = (edition: '2024' | '2014', key: string, level: number, abilities = DEFAULT_ABILITY_SCORES) => {
+    const [owner] = key.split('#');
+    const classId = owner.startsWith('class:') ? owner.slice(6) : 'bard';
+    return featureLimit({ edition, level, abilities, classes: [{ classId, level, subclassRef: owner }], speciesRef: owner, speciesOptionRef: owner }, key);
+  };
+
+  it('all exist in the data, and say how they come back in their text', () => {
+    const file = getOriginCatalog().file;
+    for (const edition of ['2024', '2014'] as const) {
+      const classes = CLASS_IDS.map((classId, id) => ({ classId, level: 20, id }));
+      const everything = [
+        ...autoFeatures(sheet(classes, { edition }), lookup, 'en'),
+        ...file.subclasses.filter((s) => s.edition === edition).flatMap((s) => autoFeatures(sheet([{ classId: s.classId, level: 20, subclassRef: `srd:${edition}:${s.id}` }], { edition }), lookup, 'en')),
+        ...file.species.filter((s) => s.edition === edition).flatMap((s) =>
+          [null, ...s.options.map((o) => `srd:${edition}:${s.id}/${o.id}`)].flatMap((speciesOptionRef) =>
+            autoFeatures(sheet([{ classId: 'bard', level: 20 }], { edition, speciesRef: `srd:${edition}:${s.id}`, speciesOptionRef }), lookup, 'en'),
+          ),
+        ),
+      ].flatMap((g) => g.features);
+      for (const key of limitedFeatureKeys(edition)) {
+        const found = everything.find((f) => f.key === key);
+        expect([key, (found?.limits?.maxUses ?? 0) > 0]).toEqual([key, true]);
+        expect([key, /rest/i.test(found?.text ?? '')]).toEqual([key, true]);
+      }
+    }
+  });
+
+  it('follow the level, the abilities and the proficiency bonus', () => {
+    const uses = (edition: '2024' | '2014', key: string, levels: number[], abilities = DEFAULT_ABILITY_SCORES) => levels.map((l) => limitOf(edition, key, l, abilities)?.maxUses ?? 0);
+    expect(uses('2024', 'class:fighter#second-wind', [1, 3, 4, 9, 10, 20])).toEqual([2, 2, 3, 3, 4, 4]);
+    expect(uses('2014', 'class:fighter#second-wind', [1, 20])).toEqual([1, 1]);
+    expect(uses('2014', 'class:fighter#action-surge', [2, 16, 17])).toEqual([1, 1, 2]);
+    expect(uses('2024', 'class:fighter#indomitable', [9, 13, 17])).toEqual([1, 2, 3]);
+    expect(uses('2024', 'class:ranger#favored-enemy', [1, 5, 9, 13, 17])).toEqual([2, 3, 4, 5, 6]);
+    expect(uses('2014', 'class:warlock#mystic-arcanum', [11, 13, 15, 17])).toEqual([1, 2, 3, 4]);
+    expect(uses('2024', 'srd:2024:dwarf#stonecunning', [1, 5, 17])).toEqual([2, 3, 6]);
+    expect(uses('2014', 'srd:2014:tiefling#infernal-legacy', [2, 3, 5])).toEqual([0, 1, 2]);
+    const charming = { ...DEFAULT_ABILITY_SCORES, charisma: 18 };
+    expect(uses('2014', 'class:bard#bardic-inspiration', [1], charming)).toEqual([4]);
+    expect(uses('2014', 'class:bard#bardic-inspiration', [1], { ...charming, charisma: 8 })).toEqual([1]);
+    expect(uses('2014', 'class:paladin#divine-sense', [1], charming)).toEqual([5]);
+    expect([4, 5].map((l) => limitOf('2014', 'class:bard#bardic-inspiration', l)?.recovery)).toEqual(['long_rest', 'short_rest']);
+  });
+
+  it('stay when the sheet has a note of the same name, unless that one counts its uses', () => {
+    const fighter = (features: CharacterFeature[]) => limitedFeatures(sheet([{ classId: 'fighter', level: 1 }], { features }), lookup, 'fr').map((f) => f.key);
+    expect(fighter([])).toEqual(['class:fighter#second-wind']);
+    expect(fighter([own('Second souffle')])).toEqual(['class:fighter#second-wind']);
+    expect(fighter([own('Second souffle', { maxUses: 1 })])).toEqual([]);
+  });
+});
+
 describe('powers', () => {
   const costs = (character: ReturnType<typeof sheet>) => resourcePowers(character, lookup, 'fr').map((p) => [p.name, p.cost]);
 
@@ -118,6 +174,26 @@ describe('powers', () => {
     expect(ki(2).map((p) => p.cost)).toEqual([1, 1, 1]);
     expect(ki(2).every((p) => p.text.length > 40 && !p.text.startsWith(p.name))).toBe(true);
     expect(ki(20)).toHaveLength(8);
+  });
+
+  it.each(['fr', 'en'] as const)('lists the effects of Channel Divinity (%s)', (locale) => {
+    const of = (edition: '2014' | '2024', classId: 'cleric' | 'paladin', level: number, subclass: string) =>
+      resourcePowers(sheet([{ classId, level, subclassRef: `srd:${edition}:${subclass}` }], { edition }), lookup, locale);
+    const names = (powers: ReturnType<typeof of>) => powers.map((p) => p.name);
+    const fr = locale === 'fr';
+    const cleric14 = of('2014', 'cleric', 2, 'life-domain');
+    expect(names(cleric14)).toEqual(fr ? ['Renvoi des morts-vivants', 'Survivance'] : ['Turn Undead', 'Preserve Life']);
+    // Its second paragraph as well.
+    expect(cleric14[0].text.split('\n')).toHaveLength(2);
+    expect(of('2014', 'cleric', 1, 'life-domain')).toEqual([]);
+    expect(names(of('2024', 'cleric', 3, 'life-domain'))).toEqual(
+      fr ? ['Étincelle divine', 'Renvoi des morts-vivants', 'Survivance'] : ['Divine Spark', 'Turn Undead', 'Preserve Life'],
+    );
+    const paladin14 = of('2014', 'paladin', 3, 'oath-of-devotion');
+    expect(names(paladin14)).toEqual(fr ? ['Arme sacrée', 'Renvoi des impies'] : ['Sacred Weapon', 'Turn the Unholy']);
+    expect(paladin14.map((p) => p.text.split('\n').length)).toEqual([2, 2]);
+    expect(of('2024', 'paladin', 9, 'oath-of-devotion')).toHaveLength(3);
+    expect([...cleric14, ...paladin14].every((p) => p.cost === 1 && p.resource.endsWith('channel_divinity'))).toBe(true);
   });
 
   it('adds the features of a custom subclass that cost points, unless the sheet has its own with a cost', () => {

@@ -7,6 +7,7 @@ import { migrateDatabase } from '../../../db/migrate';
 import { createCustomSpell, listSpells } from '../../../db/spells';
 import { setCustomClasses } from '../../../rules/customClasses';
 import { SKILL_IDS } from '../../../rules/skills';
+import { defaultSlotTable } from '../../../rules/spellcasting';
 import { NodeSqliteDatabase } from '../../../test-utils/nodeSqlite';
 import { validateDraft } from '../../characters/form';
 import { getOriginCatalog, makeLookup } from '../../origins/catalog';
@@ -66,6 +67,15 @@ const make = async (over: CustomClassInput = input, level = 1) => {
 };
 
 describe('one of the user’s own classes', () => {
+  it('offers cantrips and spells from level 1 in 2014 when its own slots start there', async () => {
+    const half = { progression: 'half', ability: 'intelligence' } as const;
+    const at1 = async (spellcasting: CustomClassInput['spellcasting']) => spellCountsFor(ctx((await make({ ...caster, spellcasting })).choices, '2014'));
+    expect(await at1(half)).toMatchObject({ cantrips: 0, maxLevel: 0 });
+    const own = await at1({ ...half, slots: defaultSlotTable('half') });
+    expect(own).toMatchObject({ maxLevel: 1, open: true });
+    expect(own.cantrips).toBeGreaterThan(0);
+  });
+
   it.each(['2024', '2014'] as const)('gives the character its hit die, saves, skills and proficiencies (%s)', async (edition) => {
     const { classId, choices } = await make();
     const picked = reconcileChoices(ctx({ ...choices, classSkills: ['arcana', 'stealth'] }, edition));
@@ -158,5 +168,24 @@ describe('one of the user’s own classes', () => {
     const { id } = await createCharacterFromDraft(db, draftId, result.patch, deriveSpells(context));
     expect((await getCharacter(db, id))?.classes.map((c) => c.classId)).toEqual([classId]);
     expect((await listCharacterSpells(db, id, 'fr')).map((s) => [s.spell.slug, s.status, s.sourceClass])).toEqual([['custom-orb', 'prepared', classId]]);
+  });
+
+  it('offers the spell list of a subclass that gives spellcasting, in 2024 from level 3, and forgets the spells with it', async () => {
+    const sub = await createCustomOrigin(db, { kind: 'subclass', classId: 'fighter', name: { fr: 'Voie test', en: '' }, spellcasting: { ability: 'intelligence', list: 'wizard' } });
+    const base = setClassLevel(chooseClass(emptyChoices(), 'fighter'), 3);
+    const plain = ctx(base);
+    const chosen = ctx({ ...base, classes: [{ ...base.classes[0], subclass: { ref: sub.ref, label: 'Voie test' } }] });
+    expect(visibleSteps(plain, stepsWritten('2024'))).not.toContain('spells');
+    expect(visibleSteps(chosen, stepsWritten('2024'))).toContain('spells');
+    expect(spellCountsFor(chosen)).toMatchObject({ open: true, maxLevel: 1 });
+    expect(stepLogic('spells').errors(chosen)).toEqual([]);
+    const { cantrips, spells } = stepSpells(chosen, '', 'en');
+    expect([cantrips, spells].map((list) => list.length > 5)).toEqual([true, true]);
+    const picked = { ...chosen.choices, cantrips: [cantrips[0].slug], spells: [spells[0].slug] };
+    expect(reconcileChoices(ctx(picked))).toBe(picked);
+    expect(deriveSpells(ctx(picked)).map((s) => s.sourceClass)).toEqual(['fighter', 'fighter']);
+    for (const gone of [setClassLevel(picked, 2), { ...picked, classes: base.classes }]) {
+      expect(reconcileChoices(ctx(gone))).toMatchObject({ cantrips: [], spells: [] });
+    }
   });
 });

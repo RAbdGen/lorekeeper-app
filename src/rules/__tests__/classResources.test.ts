@@ -7,7 +7,7 @@ const maxes = (edition: '2024' | '2014', classId: ClassId, levels: number[]) => 
 describe('classResources', () => {
   it('gives nothing to the other classes, nor at level 1 to the Monk, Sorcerer and Druid', () => {
     for (const edition of ['2024', '2014'] as const) {
-      for (const classId of ['bard', 'cleric', 'fighter', 'ranger', 'rogue', 'warlock'] as const) {
+      for (const classId of ['bard', 'fighter', 'ranger', 'rogue', 'warlock'] as const) {
         expect(of(edition, classId, 5)).toEqual([]);
       }
       for (const classId of ['monk', 'sorcerer', 'druid'] as const) expect(of(edition, classId, 1)).toEqual([]);
@@ -29,6 +29,18 @@ describe('classResources', () => {
     expect(maxes('2014', 'barbarian', [1, 2, 3, 5, 6, 11, 12, 16, 17, 19])).toEqual([2, 2, 3, 3, 4, 4, 5, 5, 6, 6]);
     expect(maxes('2014', 'druid', [2, 20])).toEqual([2, 2]);
     expect(maxes('2014', 'paladin', [1, 5])).toEqual([5, 25]);
+  });
+
+  it('counts Channel Divinity for the Cleric and the Paladin', () => {
+    const of2 = (edition: '2024' | '2014', classId: 'cleric' | 'paladin', level: number) =>
+      of(edition, classId, level).find((r) => r.id.endsWith('channel_divinity'));
+    const max = (edition: '2024' | '2014', classId: 'cleric' | 'paladin', levels: number[]) => levels.map((l) => of2(edition, classId, l)?.max ?? 0);
+    expect(max('2014', 'cleric', [1, 2, 5, 6, 17, 18, 20])).toEqual([0, 1, 1, 2, 2, 3, 3]);
+    expect(max('2024', 'cleric', [1, 2, 6, 18])).toEqual([0, 2, 3, 4]);
+    expect(max('2014', 'paladin', [2, 3, 20])).toEqual([0, 1, 1]);
+    expect(max('2024', 'paladin', [2, 3, 11])).toEqual([0, 2, 3]);
+    expect(of2('2014', 'cleric', 2)).toMatchObject({ name: { en: 'Channel Divinity', fr: 'Conduit divin' }, recovery: { short: 'all' } });
+    expect(of2('2024', 'cleric', 2)?.recovery.short).toBe('one');
   });
 
   it('has no Rage counter for a 2014 Barbarian 20 (unlimited), but has one in 2024', () => {

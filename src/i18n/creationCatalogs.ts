@@ -109,6 +109,7 @@ export interface CreationCatalog {
         magicInitiate: string;
       };
       languages: { intro: string; common: string; commonBody: string; count: string };
+      attacks: { intro: string; /** `{{list}}`. */ given: string; simple: string; martial: string };
       equipment: {
         intro: string;
         classTitle: string;
@@ -138,6 +139,9 @@ export interface CreationCatalog {
         pickExcept: string;
         freeTitle: string;
         freeHelp: string;
+        /** The race is known, its subrace is not. */
+        subraceTitle: string;
+        subraceHelp: string;
         /** `{{name}}`. */
         increase: string;
         decrease: string;
@@ -178,6 +182,7 @@ export interface CreationCatalog {
         intro2014: string;
         /** One of the user's own classes: the app does not know its numbers. */
         introCustom: string;
+        introSubclass: string;
         noneCustom: string;
         /** `{{picked}}`. */
         cantripsOpen: string;
@@ -301,6 +306,7 @@ export const enCreation: CreationCatalog = {
       languages: 'Languages',
       languagesAndTools: 'Languages and tools',
       equipment: 'Equipment',
+      attacks: 'Attacks',
       abilities: 'Ability scores',
       boosts: 'Ability score increases',
       raceBonuses: 'Racial increases',
@@ -400,6 +406,12 @@ export const enCreation: CreationCatalog = {
         commonBody: 'Everyone speaks it, you do not choose it.',
         count: 'Languages: {{picked}} of {{count}}',
       },
+      attacks: {
+        intro: 'Choose the weapons your character uses: each one becomes an attack, worked out from their scores. You can change them on the sheet.',
+        given: 'Already there, from your equipment: {{list}}.',
+        simple: 'Simple weapons',
+        martial: 'Martial weapons',
+      },
       equipment: {
         intro: 'Your class and your background each offer a choice: a package of items with a little gold, or gold only to buy your own gear.',
         classTitle: 'Class equipment',
@@ -422,6 +434,8 @@ export const enCreation: CreationCatalog = {
         pickExcept: 'Except {{except}}.',
         freeTitle: 'Increases of your own race',
         freeHelp: 'This race is not in the SRD: type the increases it gives, as written where you found it. Leave them at 0 if you do not know yet.',
+        subraceTitle: 'Increases of your subrace',
+        subraceHelp: 'Those of the race are already counted above. This subrace is not in the SRD: type only the increases it adds, as written where you found it. Leave them at 0 if you do not know yet.',
         increase: 'Raise the increase of {{name}}',
         decrease: 'Lower the increase of {{name}}',
       },
@@ -452,6 +466,7 @@ export const enCreation: CreationCatalog = {
       spells: {
         intro2014: 'Your class tells how many cantrips (spells you can cast at will) and 1st-level spells you start with. Pick them from the list of your class. You can change them later on the sheet.',
         introCustom: 'The app does not know how many cantrips and spells your own class gives: choose yours among the spells attached to it, or none. You can change them later on the sheet.',
+        introSubclass: 'Your subclass casts spells. The app does not know how many it gives: choose yours in its spell list, or none. You can change them later on the sheet.',
         noneCustom: 'No spell of this class can be chosen here yet. Create one, or go on without.',
         cantripsOpen: 'Cantrips: {{picked}} chosen',
         spellsOpen: 'Spells: {{picked}} chosen (up to level {{level}})',
@@ -565,6 +580,7 @@ export const frCreation: CreationCatalog = {
       languages: 'Langues',
       languagesAndTools: 'Langues et outils',
       equipment: 'Équipement',
+      attacks: 'Attaques',
       abilities: 'Caractéristiques',
       boosts: 'Bonus de caractéristiques',
       raceBonuses: 'Bonus raciaux',
@@ -664,6 +680,12 @@ export const frCreation: CreationCatalog = {
         commonBody: 'Tout le monde le parle, vous ne le choisissez pas.',
         count: 'Langues : {{picked}} sur {{count}}',
       },
+      attacks: {
+        intro: 'Choisissez les armes de votre personnage : chacune devient une attaque, calculée selon ses caractéristiques. Vous pourrez les modifier sur la fiche.',
+        given: 'Déjà ajoutées, d’après votre équipement : {{list}}.',
+        simple: 'Armes courantes',
+        martial: 'Armes de guerre',
+      },
       equipment: {
         intro: 'Votre classe et votre historique proposent chacun un choix : un lot d’objets avec un peu d’or, ou de l’or seulement pour acheter votre propre matériel.',
         classTitle: 'Équipement de la classe',
@@ -686,6 +708,8 @@ export const frCreation: CreationCatalog = {
         pickExcept: 'Sauf {{except}}.',
         freeTitle: 'Augmentations de votre race',
         freeHelp: 'Cette race n’est pas dans le SRD : saisissez les augmentations qu’elle donne, telles qu’elles sont écrites là où vous l’avez trouvée. Laissez 0 si vous ne savez pas encore.',
+        subraceTitle: 'Augmentations de votre sous-race',
+        subraceHelp: 'Celles de la race sont déjà comptées ci-dessus. Cette sous-race n’est pas dans le SRD : saisissez seulement les augmentations qu’elle ajoute, telles qu’elles sont écrites là où vous l’avez trouvée. Laissez 0 si vous ne savez pas encore.',
         increase: 'Augmenter le bonus de {{name}}',
         decrease: 'Diminuer le bonus de {{name}}',
       },
@@ -715,6 +739,7 @@ export const frCreation: CreationCatalog = {
       },
       spells: {
         introCustom: 'L’application ne sait pas combien de sorts mineurs et de sorts donne votre classe perso : choisissez les vôtres parmi les sorts qui lui sont rattachés, ou aucun. Vous pourrez les changer plus tard sur la fiche.',
+        introSubclass: 'Votre sous-classe lance des sorts. L’application ne sait pas combien elle en donne : choisissez les vôtres dans sa liste de sorts, ou aucun. Vous pourrez les changer plus tard sur la fiche.',
         noneCustom: 'Aucun sort de cette classe ne peut encore être choisi ici. Créez-en un, ou continuez sans.',
         cantripsOpen: 'Sorts mineurs choisis : {{picked}}',
         spellsOpen: 'Sorts choisis : {{picked}} (jusqu’au niveau {{level}})',

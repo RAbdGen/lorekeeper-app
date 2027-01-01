@@ -1,9 +1,10 @@
 import { DEFAULT_ATTACK_BUILD } from '../rules/attacks';
+import { defaultSlotTable } from '../rules/spellcasting';
 import { addCharacterSpell } from '../db/characterSpells';
 import { createCharacter, setFeaturePinned, updateCharacter } from '../db/characters';
 import { spendClassResource } from '../db/classResources';
-import { createCustomClass, updateCustomClass, type CustomClassInput } from '../db/customClasses';
-import { createCustomOrigin, updateCustomOrigin } from '../db/customOrigins';
+import { createCustomClass, listCustomClasses, updateCustomClass, type CustomClassInput } from '../db/customClasses';
+import { createCustomOrigin, listCustomOrigins, updateCustomOrigin } from '../db/customOrigins';
 import { migrateDatabase } from '../db/migrate';
 import { MIGRATIONS } from '../db/migrations';
 import { createCustomSpell, createImportedSpell, getSpellBySlug, updateUserSpell, upsertSrdSpells } from '../db/spells';
@@ -157,6 +158,18 @@ export async function fillBackupDb(db: NodeSqliteDatabase): Promise<{ hero: numb
   if (version!.user_version >= 11) {
     const fire = { kind: 'dice', count: 2, sides: 6, type: 'fire' } as const;
     await updateCharacter(db, other.id, { attacks: [{ name: 'Flaming sword', build: { ...DEFAULT_ATTACK_BUILD, attackBonus: 1, damageBonus: fire } }] });
+  }
+  if (version!.user_version >= 14) {
+    const [cls] = await listCustomClasses(db);
+    const { spellcasting } = cls;
+    await updateCustomClass(db, cls.id, { ...cls, spellcasting: { ...spellcasting, slots: defaultSlotTable('half') } });
+  }
+  if (version!.user_version >= 15) {
+    const branch = (await listCustomOrigins(db)).find((o) => o.name.fr === 'Voie test')!;
+    await updateCustomOrigin(db, branch.id, {
+      spells: [{ slug: 'custom-sort-test', level: 3 }, { slug: 'test-bolt', level: 5 }],
+      spellcasting: { ability: 'charisma', list: branch.classId! },
+    });
   }
   if (version!.user_version >= 12) await updateCharacter(db, hero.id, { metamagic: ['quickened-spell', 'subtle-spell'] });
   return { hero: hero.id, other: other.id };

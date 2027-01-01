@@ -48,6 +48,7 @@ import {
   type OriginLookup,
 } from '@/features/origins';
 import { useBottomInset } from '@/hooks/useBottomInset';
+import { useHideNonSrd } from '@/hooks/useHideNonSrd';
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { useLocale, useT } from '@/i18n';
@@ -103,6 +104,15 @@ function sortedIndexOptions(lookup: OriginLookup, speciesRef: string, locale: 'e
   );
 }
 
+/** The same, without those the user hides, except the one chosen; all of them when the species has no other. */
+function useIndexOptions(lookup: OriginLookup, speciesRef: string, chosen: string | null) {
+  const { locale } = useLocale();
+  const [hide] = useHideNonSrd();
+  const all = sortedIndexOptions(lookup, speciesRef, locale);
+  const others = (findSpecies(lookup.catalog, speciesRef)?.options.length ?? 0) + customOptionsOf(lookup, speciesRef).length;
+  return hide && others > 0 ? all.filter((o) => o.ref === chosen) : all;
+}
+
 function customOptionsOf(lookup: OriginLookup, speciesRef: string): CustomOrigin[] {
   return [...lookup.customs.values()].filter((c) => c.kind === 'species_option' && c.parentRef === speciesRef);
 }
@@ -118,7 +128,7 @@ function SrdSpecies({ species, lookup, params }: { species: Species; lookup: Ori
   const { option, setOption, createOption, editOption } = useOptionChoice(params, ref);
 
   const customOptions = customOptionsOf(lookup, ref);
-  const indexOptions = sortedIndexOptions(lookup, ref, locale);
+  const indexOptions = useIndexOptions(lookup, ref, option);
   const srdOption = species.options.find((o) => `${ref}/${o.id}` === option) ?? null;
   const indexOption = indexOptions.find((o) => o.ref === option) ?? null;
   const customOption = customOptions.find((c) => c.ref === option) ?? null;
@@ -336,7 +346,7 @@ function IndexSpecies({ entry, lookup, params }: { entry: OfficialIndexEntry; lo
   const ref = `srd:${entry.edition}:${entry.id}`;
   const { pickMode, choose } = usePickFlow(stringParam(params.requestId), intParam(params.depth, 1));
   const { option, setOption, createOption, editOption } = useOptionChoice(params, ref);
-  const indexOptions = sortedIndexOptions(lookup, ref, locale);
+  const indexOptions = useIndexOptions(lookup, ref, option);
   const customOptions = customOptionsOf(lookup, ref);
   const indexOption = indexOptions.find((o) => o.ref === option) ?? null;
   const customOption = customOptions.find((c) => c.ref === option) ?? null;

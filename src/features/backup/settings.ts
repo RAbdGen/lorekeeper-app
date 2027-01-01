@@ -3,6 +3,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { getPreference, setLocalePreference } from '../../i18n/instance';
 import { readStoredThemeId, writeStoredThemeId } from '../../theme/storedTheme';
 import { readGrimoireEdition, saveGrimoireEdition } from '../spells/edition';
+import { readNonSrd, saveNonSrd } from '../origins/nonSrd';
 import { readPlayEffects, savePlayEffects } from '../play/logic';
 import type { BackupSettings } from './format';
 
@@ -13,6 +14,7 @@ export function readSettings(): BackupSettings {
     grimoireEdition: readGrimoireEdition(Storage),
     theme: readStoredThemeId(),
     playEffects: readPlayEffects(Storage),
+    nonSrd: readNonSrd(Storage),
   };
 }
 
@@ -29,4 +31,5 @@ export async function applySettings(settings: BackupSettings): Promise<void> {
   }
   if (settings.grimoireEdition) await saveGrimoireEdition(Storage, settings.grimoireEdition);
   if (settings.playEffects) await savePlayEffects(Storage, settings.playEffects);
+  if (settings.nonSrd) await saveNonSrd(Storage, settings.nonSrd);
 }

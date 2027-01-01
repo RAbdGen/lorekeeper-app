@@ -130,6 +130,8 @@ export interface SpellFilter {
   search?: string;
   /** Restrict to these spell ids. */
   ids?: readonly number[];
+  /** Restrict to these slugs. */
+  slugs?: readonly string[];
 }
 
 export interface CustomSpellInput extends Omit<SpellCore, 'slug'> {
@@ -492,9 +494,10 @@ export async function listSpells(db: SqlDatabase, filter: SpellFilter): Promise<
       `EXISTS (SELECT 1 FROM spell_classes c WHERE c.spell_id = s.id AND c.class = ${param(filter.classId)})`,
     );
   }
-  if (filter.ids !== undefined) {
-    if (filter.ids.length === 0) return [];
-    where.push(`s.id IN (${filter.ids.map((id) => param(id)).join(', ')})`);
+  for (const [column, values] of [['id', filter.ids], ['slug', filter.slugs]] as const) {
+    if (values === undefined) continue;
+    if (values.length === 0) return [];
+    where.push(`s.${column} IN (${values.map((value) => param(value)).join(', ')})`);
   }
   const search = filter.search?.trim();
   if (search) {

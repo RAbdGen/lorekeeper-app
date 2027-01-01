@@ -1,5 +1,7 @@
+import { ABILITIES, type Ability } from '../rules/abilities';
 import { RESOURCE_IDS, type SrdResourceId } from '../rules/classResources';
 import { isClassId, type ClassId } from '../rules/classes';
+import { setCustomSubclasses } from '../rules/customClasses';
 import { MAX_CHARACTER_LEVEL } from '../rules/proficiency';
 import { SKILL_IDS, type SkillId } from '../rules/skills';
 import { FEATURE_RECOVERIES, type FeatureRecovery } from './characters';
@@ -41,6 +43,20 @@ export interface CustomFeature {
   cost?: { resource: SrdResourceId | 'own'; amount: number };
 }
 
+/** A spell a subclass of the user gives, always prepared, from a level of its class on. */
+export interface SubclassSpell {
+  /** Slug of the spell. It may have been deleted since: it gives nothing then. */
+  slug: string;
+  level: number;
+}
+
+/** Spellcasting a subclass of the user gives to a class that has none (`spellcastingOf`). */
+export interface SubclassSpellcasting {
+  ability: Ability;
+  /** The class whose spells it picks from. */
+  list: ClassId;
+}
+
 export interface CustomOrigin {
   id: number;
   /** `custom:<id>`, the value stored on a character. */
@@ -59,6 +75,10 @@ export interface CustomOrigin {
   features: CustomFeature[];
   /** Skills a background gives; empty for the other kinds. */
   skills: SkillId[];
+  /** By level. Empty but for a subclass. */
+  spells: SubclassSpell[];
+  /** Null but for a subclass that gives it. */
+  spellcasting: SubclassSpellcasting | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -72,6 +92,9 @@ export interface NewCustomOriginInput {
   description?: Partial<LocalizedPair>;
   features?: readonly CustomFeature[];
   skills?: readonly SkillId[];
+  /** Of a subclass only. Missing: left as they are. */
+  spells?: readonly SubclassSpell[];
+  spellcasting?: SubclassSpellcasting | null;
 }
 
 /** `kind`, `classId` and `parentRef` never change (a character using the option would no longer fit). */
@@ -81,6 +104,9 @@ export interface CustomOriginPatch {
   description?: Partial<LocalizedPair>;
   features?: readonly CustomFeature[];
   skills?: readonly SkillId[];
+  /** Of a subclass only. Missing: left as they are. */
+  spells?: readonly SubclassSpell[];
+  spellcasting?: SubclassSpellcasting | null;
 }
 
 export interface CustomOriginFilter {
@@ -109,6 +135,9 @@ interface CustomOriginRow {
   /** Missing before schema 9 (tests of the older migrations). */
   features?: string;
   skills?: string;
+  /** Missing before schema 15. */
+  spells?: string;
+  spellcasting?: string;
   created_at: string;
   updated_at: string;
 }
@@ -147,12 +176,34 @@ export function parseList<T>(json: string | undefined, isItem: (value: unknown) 
   }
 }
 
+/** The JSON of a value that `isValid` accepts, or of null; undefined when the text is neither. */
+export function parseNullable<T>(json: string | undefined, isValid: (value: T) => boolean): T | null | undefined {
+  try {
+    const value = JSON.parse(json ?? 'null') as T | null;
+    return value === null || (typeof value === 'object' && isValid(value)) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The stored features of an option, null when the text is not a list of them. */
 export const parseCustomFeatures = (json: string | undefined): CustomFeature[] | null => parseList(json, isCustomFeature, (f) => f.id);
 
 /** A stored list of skills, null when the text is not one. */
 export const parseSkills = (json: string | undefined): SkillId[] | null =>
   parseList(json, (v): v is SkillId => (SKILL_IDS as readonly unknown[]).includes(v), (s) => s);
+
+const isSubclassSpell = (value: unknown): value is SubclassSpell => {
+  const { slug, level } = (value ?? {}) as SubclassSpell;
+  return typeof slug === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) && Number.isInteger(level) && level >= 1 && level <= MAX_CHARACTER_LEVEL;
+};
+
+/** The stored spells of a subclass, null when the text is not a list of them. */
+export const parseSubclassSpells = (json: string | undefined): SubclassSpell[] | null => parseList(json, isSubclassSpell, (s) => s.slug);
+
+/** The stored spellcasting of a subclass or null, undefined when the text is neither. */
+export const parseSubclassSpellcasting = (json: string | undefined) =>
+  parseNullable<SubclassSpellcasting>(json, (c) => ABILITIES.includes(c.ability) && typeof c.list === 'string' && isClassId(c.list));
 
 /** Checked, trimmed and by level, as stored. */
 export function featuresJson(features: readonly CustomFeature[]): string {
@@ -181,6 +232,37 @@ function skillsJson(kind: CustomOriginKind, skills: readonly SkillId[]): string 
   return json;
 }
 
+function subclassColumns({ spells, spellcasting }: Pick<CustomOriginPatch, 'spells' | 'spellcasting'>): { spells?: string; spellcasting?: string } {
+  const values: { spells?: string; spellcasting?: string } = {};
+  if (spells) {
+    values.spells = JSON.stringify(spells.map(({ slug, level }) => ({ slug, level })).sort((a, b) => a.level - b.level));
+    if (!parseSubclassSpells(values.spells)) throw invalid('Invalid spells');
+  }
+  if (spellcasting !== undefined) {
+    values.spellcasting = JSON.stringify(spellcasting && { ability: spellcasting.ability, list: spellcasting.list });
+    if (parseSubclassSpellcasting(values.spellcasting) === undefined) throw invalid('Invalid spellcasting');
+  }
+  return values;
+}
+
+/**
+ * The two columns of a subclass that name spells and a class, as another database (or a comparison) names them: a
+ * custom spell or class has another slug or id there. Null: it no longer exists, and is left out.
+ */
+export function remapSubclassColumns(
+  row: Readonly<Record<string, SqlValue>>,
+  spellOf: (slug: string) => string | null,
+  classOf: (classId: ClassId) => string | null,
+): { spells: string; spellcasting: string } {
+  const casting = parseSubclassSpellcasting(String(row.spellcasting));
+  const list = casting ? classOf(casting.list) : null;
+  const spells = (parseSubclassSpells(String(row.spells)) ?? []).flatMap(({ slug, level }) => {
+    const next = spellOf(slug);
+    return next === null ? [] : [{ slug: next, level }];
+  });
+  return { spells: JSON.stringify(spells), spellcasting: JSON.stringify(casting && list ? { ability: casting.ability, list } : null) };
+}
+
 function mapRow(row: CustomOriginRow): CustomOrigin {
   return {
     id: row.id,
@@ -193,6 +275,8 @@ function mapRow(row: CustomOriginRow): CustomOrigin {
     description: { fr: row.description_fr, en: row.description_en },
     features: parseCustomFeatures(row.features) ?? [],
     skills: parseSkills(row.skills) ?? [],
+    spells: parseSubclassSpells(row.spells) ?? [],
+    spellcasting: parseSubclassSpellcasting(row.spellcasting) ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -243,6 +327,11 @@ export async function listCustomOrigins(db: SqlDatabase, filter: CustomOriginFil
     params,
   );
   return rows.map(mapRow);
+}
+
+/** Reads the subclasses again for the rules (`src/rules/customClasses.ts`). Every write here does it. */
+export async function loadCustomSubclasses(db: SqlDatabase): Promise<void> {
+  setCustomSubclasses(await listCustomOrigins(db, { kind: 'subclass' }));
 }
 
 /**
@@ -307,16 +396,21 @@ export async function createCustomOrigin(db: SqlDatabase, input: NewCustomOrigin
     id = run.lastInsertRowId;
     await writeDetails(db, id, input.kind, input);
   });
+  await loadCustomSubclasses(db);
   const created = await getCustomOrigin(db, id);
   if (!created) throw notFound('Custom origin', id);
   return created;
 }
 
 /** The lists of an option, those given only. No transaction. */
-async function writeDetails(db: SqlDatabase, id: number, kind: CustomOriginKind, { features, skills }: Pick<CustomOriginPatch, 'features' | 'skills'>) {
+async function writeDetails(db: SqlDatabase, id: number, kind: CustomOriginKind, patch: CustomOriginPatch) {
+  const { features, skills } = patch;
   if (kind === 'background' && features && features.length > 0) throw invalid('A background has no features');
   if (features) await db.runAsync('UPDATE custom_origins SET features = ? WHERE id = ?', [featuresJson(features), id]);
   if (skills) await db.runAsync('UPDATE custom_origins SET skills = ? WHERE id = ?', [skillsJson(kind, skills), id]);
+  const magic = Object.entries(subclassColumns(patch));
+  if (kind !== 'subclass' && magic.length > 0) throw invalid('Only a subclass gives spells');
+  for (const [column, value] of magic) await db.runAsync(`UPDATE custom_origins SET ${column} = ? WHERE id = ?`, [value, id]);
 }
 
 /** Renames, describes or changes the edition of an option; the characters using it follow (they hold its ref). */
@@ -348,6 +442,7 @@ export async function updateCustomOrigin(db: SqlDatabase, id: number, patch: Cus
     );
     await writeDetails(db, id, row.kind, patch);
   });
+  await loadCustomSubclasses(db);
   const updated = await getCustomOrigin(db, id);
   if (!updated) throw notFound('Custom origin', id);
   return updated;
@@ -435,6 +530,7 @@ export async function deleteCustomOrigin(
     await db.runAsync('DELETE FROM custom_origins WHERE id = ?', [id]);
     deleted = origin;
   });
+  await loadCustomSubclasses(db);
   if (!deleted) throw notFound('Custom origin', id);
   return deleted;
 }

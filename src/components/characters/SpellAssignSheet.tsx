@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Chip } from '@/components/spells';
 import { BottomSheet, Button, Text } from '@/components/ui';
 import { CHARACTER_SPELL_STATUSES, type CharacterSpell, type CharacterSpellStatus, type Locale } from '@/db';
-import { defaultSourceClass, defaultStatus } from '@/features/characters';
+import { defaultSourceClass, defaultStatus, type SheetClass } from '@/features/characters';
 import type { SpellEntry } from '@/features/spells';
 import { useClassName } from '@/hooks/useClassName';
 import { useT } from '@/i18n';
@@ -14,7 +14,7 @@ import { schoolColors, spacing } from '@/theme';
 interface SpellAssignSheetProps {
   entry: SpellEntry | null;
   locale: Locale;
-  characterClasses: readonly ClassId[];
+  characterClasses: readonly SheetClass[];
   /** The character's entries for this spell (one per source class). */
   existing: readonly CharacterSpell[];
   onClose: () => void;
@@ -92,7 +92,7 @@ function AssignBody({
           {t('spellPicker.sourceClass')}
         </Text>
         <View style={styles.chips}>
-          {characterClasses.map((classId) => (
+          {characterClasses.map(({ classId }) => (
             <Chip
               key={classId}
               label={classLabel(classId)}

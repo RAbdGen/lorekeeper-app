@@ -13,7 +13,7 @@ beforeEach(async () => {
 });
 afterEach(() => db.close());
 
-const create = (edition: CharacterEdition, classes: { classId: 'monk' | 'sorcerer' | 'barbarian' | 'paladin' | 'druid' | 'wizard' | 'fighter'; level: number }[]) =>
+const create = (edition: CharacterEdition, classes: { classId: 'monk' | 'sorcerer' | 'barbarian' | 'cleric' | 'paladin' | 'druid' | 'wizard' | 'fighter'; level: number }[]) =>
   createCharacter(db, { name: 'Tamsin', edition, hpMax: 30, classes });
 
 const state = async (id: number) => (await getClassResources(db, id)).map((r) => [r.id, r.used, r.max]);
@@ -43,7 +43,7 @@ it('spends a chosen amount of a Lay on Hands pool of 25 for a level 5 Paladin', 
   const [pool] = await spendClassResource(db, id, 'lay_on_hands', 10);
   expect(pool).toMatchObject({ kind: 'pool', max: 25, used: 10, available: 15 });
   await expect(spendClassResource(db, id, 'lay_on_hands', 16)).rejects.toMatchObject({ code: 'no_resource_available' });
-  expect(await state(id)).toEqual([['lay_on_hands', 10, 25]]);
+  expect(await state(id)).toEqual([['lay_on_hands', 10, 25], ['paladin_channel_divinity', 0, 1]]);
 });
 
 it('holds the used count to a lowered maximum', async () => {
@@ -63,7 +63,8 @@ it('gives back what a Short Rest gives back: all, one, or nothing', async () => 
   const sorc = (await create('2024', [{ classId: 'sorcerer', level: 4 }])).id;
   const monk = (await create('2014', [{ classId: 'monk', level: 4 }])).id;
   const paladin = (await create('2024', [{ classId: 'paladin', level: 4 }])).id;
-  const spent: [number, 'wild_shape' | 'rage' | 'sorcery_points' | 'focus_points' | 'lay_on_hands', number][] = [
+  const cleric = (await create('2014', [{ classId: 'cleric', level: 6 }])).id;
+  const spent: [number, 'channel_divinity' | 'paladin_channel_divinity' | 'wild_shape' | 'rage' | 'sorcery_points' | 'focus_points' | 'lay_on_hands', number][] = [
     [druid24, 'wild_shape', 3],
     [druid14, 'wild_shape', 2],
     [barb24, 'rage', 3],
@@ -71,16 +72,19 @@ it('gives back what a Short Rest gives back: all, one, or nothing', async () => 
     [sorc, 'sorcery_points', 4],
     [monk, 'focus_points', 4],
     [paladin, 'lay_on_hands', 12],
+    [paladin, 'paladin_channel_divinity', 2],
+    [cleric, 'channel_divinity', 2],
   ];
   for (const [id, resource, amount] of spent) await spendClassResource(db, id, resource, amount);
-  for (const [id] of spent) await shortRest(db, id);
+  for (const id of new Set(spent.map(([x]) => x))) await shortRest(db, id);
   expect(await state(druid24)).toEqual([['wild_shape', 2, 3]]);
   expect(await state(druid14)).toEqual([['wild_shape', 0, 2]]);
   expect(await state(barb24)).toEqual([['rage', 2, 3]]);
   expect(await state(barb14)).toEqual([['rage', 3, 3]]);
   expect(await state(sorc)).toEqual([['sorcery_points', 4, 4]]);
   expect(await state(monk)).toEqual([['focus_points', 0, 4]]);
-  expect(await state(paladin)).toEqual([['lay_on_hands', 12, 20]]);
+  expect(await state(paladin)).toEqual([['lay_on_hands', 12, 20], ['paladin_channel_divinity', 1, 2]]);
+  expect(await state(cleric)).toEqual([['channel_divinity', 0, 2]]);
   for (const [id] of spent) await longRest(db, id);
   for (const [id] of spent) expect((await state(id))[0][1]).toBe(0);
 });
@@ -96,11 +100,13 @@ it('applies the rests to each class of a multiclass character', async () => {
   expect(await state(id)).toEqual([
     ['focus_points', 0, 2],
     ['lay_on_hands', 15, 15],
+    ['paladin_channel_divinity', 0, 2],
   ]);
   await longRest(db, id);
   expect(await state(id)).toEqual([
     ['focus_points', 0, 2],
     ['lay_on_hands', 0, 15],
+    ['paladin_channel_divinity', 0, 2],
   ]);
 });
 
