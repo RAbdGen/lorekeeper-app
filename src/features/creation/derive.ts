@@ -1,6 +1,8 @@
 import type { SpellBySlug } from '../../db/characterSpells';
 import type { Locale } from '../../db/spells';
-import { ABILITIES } from '../../rules/abilities';
+import { ABILITIES, type Ability } from '../../rules/abilities';
+import { isSrdClassId } from '../../rules/classes';
+import { getCustomClasses } from '../../rules/customClasses';
 import { SKILL_IDS } from '../../rules/skills';
 import {
   dropMissingCustomRefs,
@@ -87,7 +89,9 @@ function classFields(ctx: StepContext, locale: Locale): Pick<CharacterDraft, 'ab
   const { choices } = ctx;
   const chosen = primaryClass(choices);
   // The saving throws are the same in both editions (checked against the SRD 5.1, see `classSkillChoice`).
-  const cls = chosen ? srdClass(chosen.classId) : null;
+  // The features of one of the user's own classes are not copied: `autoFeatures` shows them from the class.
+  const own = chosen ? getCustomClasses().get(chosen.classId) : undefined;
+  const saves: readonly Ability[] = !chosen ? [] : isSrdClassId(chosen.classId) ? srdClass(chosen.classId).savingThrows : (own?.savingThrows ?? []);
   const scores = finalScores(ctx);
   const empty = emptyDraft('ft');
   const training = chosen ? classTraining(chosen.classId, locale) : { weapon: [], armor: [] };
@@ -95,10 +99,14 @@ function classFields(ctx: StepContext, locale: Locale): Pick<CharacterDraft, 'ab
     // Ability scores not set yet stay at 10, as in the empty form.
     abilities: Object.fromEntries(ABILITIES.map((a) => [a, String(scores[a] ?? 10)])) as CharacterDraft['abilities'],
     savingThrows: Object.fromEntries(
-      ABILITIES.map((a) => [a, { proficient: cls?.savingThrows.includes(a) ?? false, override: '' }]),
+      ABILITIES.map((a) => [a, { proficient: saves.includes(a), override: '' }]),
     ) as CharacterDraft['savingThrows'],
   };
-  if (ctx.edition === '2014') return common;
+  if (ctx.edition === '2014') {
+    // The texts of the user's own class are the same in both editions; the SRD weapon lists are 2024 ones.
+    if (!own) return common;
+    return { ...common, proficiencies: { ...empty.proficiencies, weapon: training.weapon.join(', '), armor: training.armor.join(', '), tool: own.tools } };
+  }
   return {
     ...common,
     proficiencies: {
@@ -109,7 +117,7 @@ function classFields(ctx: StepContext, locale: Locale): Pick<CharacterDraft, 'ab
       language: [COMMON_LANGUAGE, ...choices.languages.flatMap((id) => STANDARD_LANGUAGES.find((l) => l.id === id)?.name ?? [])]
         .map((name) => localized(name, locale))
         .join(', '),
-      tool: [...backgroundTools(ctx).fixed.map((name) => localized(name, locale)), choices.backgroundTool.trim()].filter(Boolean).join(', '),
+      tool: [...backgroundTools(ctx).fixed.map((name) => localized(name, locale)), choices.backgroundTool.trim(), own?.tools].filter(Boolean).join(', '),
     },
     features: choiceFeatures(ctx, locale),
   };

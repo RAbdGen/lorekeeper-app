@@ -5,8 +5,10 @@ import { loadSrdSpells } from '../../data/srdSpells';
 import type { CharacterEdition } from '../../db/characters';
 import type { Locale, SrdSpellInput } from '../../db/spells';
 import { ABILITIES, abilityModifier, type Ability } from '../../rules/abilities';
-import type { SrdClassId } from '../../rules/classes';
+import { isSrdClassId, type ClassId, type SrdClassId } from '../../rules/classes';
+import { getCustomClasses } from '../../rules/customClasses';
 import { SKILL_IDS, type SkillId } from '../../rules/skills';
+import { effectiveSpellSlots } from '../../rules/spellcasting';
 import { findBackground, findCustom, findOriginFeat } from '../origins/catalog';
 import type { GuidedChoices } from './choices';
 import type { StepContext } from './plan';
@@ -50,9 +52,13 @@ const WEAPON_PROPERTY: Record<'finesse' | 'light', LocalizedText> = {
 
 /**
  * The weapons and armor a 2024 class trains, one entry each for the sheet's lists (no comma: the form splits on them).
- * The wording is the SRD 5.2.1 one, as on the class page.
+ * The wording is the SRD 5.2.1 one, as on the class page; one of the user's own classes has its texts.
  */
-export function classTraining(classId: SrdClassId, locale: Locale): { weapon: string[]; armor: string[] } {
+export function classTraining(classId: ClassId, locale: Locale): { weapon: string[]; armor: string[] } {
+  if (!isSrdClassId(classId)) {
+    const own = getCustomClasses().get(classId);
+    return { weapon: own?.weapons ? [own.weapons] : [], armor: own?.armor ? [own.armor] : [] };
+  }
   const { weapons, armor } = srdClass(classId);
   const pick = (text: LocalizedText) => text[locale];
   const props = weapons.martialProperties.map((p) => pick(WEAPON_PROPERTY[p]));
@@ -92,16 +98,23 @@ const SKILLS_2014: Partial<Record<SrdClassId, SkillId[]>> = {
 };
 
 /** The skills a class gives to pick, in the rules of the edition. */
-export function classSkillChoice(edition: CharacterEdition, classId: SrdClassId): SkillChoice {
+export function classSkillChoice(edition: CharacterEdition, classId: ClassId): SkillChoice {
+  if (!isSrdClassId(classId)) {
+    // The same in both editions; no list means any skill.
+    const own = getCustomClasses().get(classId)?.skills;
+    return { count: own?.count ?? 0, from: own?.from.length ? [...own.from] : [...SKILL_IDS] };
+  }
   const { skills } = srdClass(classId);
   const from = edition === '2014' ? SKILLS_2014[classId] : undefined;
   return from ? { count: skills.count, from } : skills;
 }
 
 /** The class the guided creation walks through: the first row. */
-export function primaryClass({ classes: rows }: GuidedChoices): { classId: SrdClassId; level: number } | null {
+export function primaryClass({ classes: rows }: GuidedChoices): { classId: ClassId; level: number } | null {
   const row = rows[0];
-  return row?.classId ? { classId: row.classId, level: row.level } : null;
+  // One of the user's own deleted since it was chosen is no class: `reconcileChoices` then clears it.
+  if (!row?.classId || !(isSrdClassId(row.classId) || getCustomClasses().has(row.classId))) return null;
+  return { classId: row.classId, level: row.level };
 }
 
 /** A class choice the SRD data structures: one option of a feature, a feat, or some options of a list. */
@@ -121,9 +134,9 @@ const fromOption = (o: FeatureOption) => ({ id: o.id, name: o.name, text: o.text
  * (Divine Order, Primal Order), the Fighting Style feat, and the lists whose count is a column of the class
  * table (Eldritch Invocations). Metamagic, Weapon Mastery, Expertise and the like are not here.
  */
-export function classChoiceSpecs(classId: SrdClassId, level: number, edition: CharacterEdition = '2024'): ClassChoiceSpec[] {
-  // No 2014 class features in the data: they are noted on the sheet.
-  if (edition === '2014') return [];
+export function classChoiceSpecs(classId: ClassId, level: number, edition: CharacterEdition = '2024'): ClassChoiceSpec[] {
+  // No 2014 class features in the data: they are noted on the sheet. The user's own classes have no options.
+  if (edition === '2014' || !isSrdClassId(classId)) return [];
   const cls = srdClass(classId);
   const row = cls.levels.find((l) => l.level === level);
   const specs: ClassChoiceSpec[] = [];
@@ -160,7 +173,12 @@ export interface SpellCounts {
   spells: number;
   /** Highest spell level of the slots; 0 when there are none. */
   maxLevel: number;
+  /** One of the user's own classes: the app does not know its numbers, so any pick is right, none included. */
+  open?: boolean;
 }
+
+/** The most cantrips, or spells, a draft holds: what an `open` count allows. */
+export const MAX_SPELL_PICKS = 40;
 
 /** What the class table gives at `level`, and the extra cantrip of the order the character chose. */
 export function spellCounts(classId: SrdClassId, level: number, options: Readonly<Record<string, readonly string[]>>): SpellCounts {
@@ -179,7 +197,7 @@ export function spellCounts(classId: SrdClassId, level: number, options: Readonl
  * whole list, the ability whose modifier + level (at least one) is the number prepared each day. Paladin and
  * Ranger have no spells at level 1.
  */
-const SPELLS_2014_LEVEL_1: Partial<Record<SrdClassId, { cantrips: number } & ({ known: number } | { book: number } | { prepare: Ability })>> = {
+const SPELLS_2014_LEVEL_1: Partial<Record<ClassId, { cantrips: number } & ({ known: number } | { book: number } | { prepare: Ability })>> = {
   bard: { cantrips: 2, known: 4 },
   cleric: { cantrips: 3, prepare: 'wisdom' },
   druid: { cantrips: 2, prepare: 'wisdom' },
@@ -196,6 +214,11 @@ const SPELLS_2014_LEVEL_1: Partial<Record<SrdClassId, { cantrips: number } & ({ 
 export function spellCountsFor(ctx: StepContext): SpellCounts {
   const chosen = primaryClass(ctx.choices);
   if (!chosen) return { cantrips: 0, spells: 0, maxLevel: 0 };
+  if (!isSrdClassId(chosen.classId)) {
+    const { slots, pact } = effectiveSpellSlots([chosen], ctx.edition);
+    const maxLevel = pact ? pact.slotLevel : slots.reduce((top, n, i) => (n > 0 ? i + 1 : top), 0);
+    return maxLevel > 0 ? { cantrips: MAX_SPELL_PICKS, spells: MAX_SPELL_PICKS, maxLevel, open: true } : { cantrips: 0, spells: 0, maxLevel: 0 };
+  }
   if (ctx.edition === '2024') return spellCounts(chosen.classId, chosen.level, ctx.choices.classOptions);
   const rule = SPELLS_2014_LEVEL_1[chosen.classId];
   if (!rule || chosen.level !== 1) return { cantrips: 0, spells: 0, maxLevel: 0 };
@@ -205,7 +228,7 @@ export function spellCountsFor(ctx: StepContext): SpellCounts {
 }
 
 /** How a 2014 spell is kept on the sheet: prepared by a class that prepares from its list, known otherwise (the spellbook included). */
-export const spellStatus2014 = (classId: SrdClassId): 'known' | 'prepared' => {
+export const spellStatus2014 = (classId: ClassId): 'known' | 'prepared' => {
   const rule = SPELLS_2014_LEVEL_1[classId];
   return rule && 'prepare' in rule ? 'prepared' : 'known';
 };
@@ -213,7 +236,7 @@ export const spellStatus2014 = (classId: SrdClassId): 'known' | 'prepared' => {
 let spellList: SrdSpellInput[] | null = null;
 let spellList2014: SrdSpellInput[] | null = null;
 /** The SRD spells of a class in the rules of the edition (`srd51-` slugs for 2014), in no useful order: see `stepSpells` for a list on screen. */
-export function classSpells(classId: SrdClassId, edition: CharacterEdition = '2024'): SrdSpellInput[] {
+export function classSpells(classId: ClassId, edition: CharacterEdition = '2024'): SrdSpellInput[] {
   const all = edition === '2014' ? (spellList2014 ??= loadSrd51Spells()) : (spellList ??= loadSrdSpells());
   return all.filter((s) => s.classes.includes(classId) && (s.edition ?? '2024') === edition);
 }
@@ -284,6 +307,18 @@ export function acquiredSkills(ctx: StepContext): { source: 'background' | 'spec
 }
 
 export const originSkills = (ctx: StepContext): SkillId[] => acquiredSkills(ctx).flatMap((from) => from.skills);
+
+/**
+ * How many class skills are asked: the number of the class, or less when its list (one of the user's own classes
+ * may be short) has not that many left. The skills picked for a race do not count: that pick can be changed.
+ */
+export function requiredClassSkills(ctx: StepContext): number {
+  const chosen = primaryClass(ctx.choices);
+  if (!chosen) return 0;
+  const { count, from } = classSkillChoice(ctx.edition, chosen.classId);
+  const given = originSkills({ ...ctx, choices: { ...ctx.choices, raceSkills: [] } });
+  return Math.min(count, from.filter((s) => !given.includes(s)).length);
+}
 
 export interface BackgroundTools {
   fixed: LocalizedText[];

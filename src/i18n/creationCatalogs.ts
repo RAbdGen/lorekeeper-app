@@ -92,8 +92,11 @@ export interface CreationCatalog {
         requires: string;
         notGuided: string;
         notGuided2014: string;
+        /** One of the user's own classes that has no skill to pick. */
+        noSkills: string;
       };
-      subclass: { intro: string };
+      /** `none`: a class of the user without any subclass. */
+      subclass: { intro: string; none: string };
       featAndTool: {
         intro: string;
         featTitle: string;
@@ -118,6 +121,8 @@ export interface CreationCatalog {
         gold: string;
         noItems: string;
         customBackground: string;
+        /** One of the user's own classes has no package. */
+        customClass: string;
         /** `{{class}}`, `{{background}}`, `{{gold}}`. */
         summary: string;
         saved: string;
@@ -171,6 +176,13 @@ export interface CreationCatalog {
       spells: {
         intro: string;
         intro2014: string;
+        /** One of the user's own classes: the app does not know its numbers. */
+        introCustom: string;
+        noneCustom: string;
+        /** `{{picked}}`. */
+        cantripsOpen: string;
+        /** `{{picked}}`, `{{level}}`. */
+        spellsOpen: string;
         /** `{{ability}}`. */
         prepareNote2014: string;
         spellbookNote2014: string;
@@ -368,8 +380,9 @@ export const enCreation: CreationCatalog = {
         requires: 'Requires: {{text}}',
         notGuided: 'Some choices of your class are not guided yet (weapon masteries, Expertise, Metamagic, tools): note them on the sheet once it is created.',
         notGuided2014: 'The choices of your class beyond its skills (tools, fighting style and the like) are not guided yet: note them on the sheet once it is created.',
+        noSkills: 'Your class has no skill to choose.',
       },
-      subclass: { intro: 'At this level your class asks for a subclass: a specialty that adds its own features. Choose one, or create your own.' },
+      subclass: { intro: 'At this level your class asks for a subclass: a specialty that adds its own features. Choose one, or create your own.', none: 'Your class has no subclass yet: create one, or go on without.' },
       featAndTool: {
         intro: 'Your background gives you an Origin feat and a tool proficiency. They come with it: you only have to read them.',
         featTitle: 'Origin feat',
@@ -396,6 +409,7 @@ export const enCreation: CreationCatalog = {
         gold: '{{gold}} GP',
         noItems: 'No items.',
         customBackground: 'Your own background lists no items: note them on the sheet.',
+        customClass: 'Your own class gives no starting package: note its equipment on the sheet.',
         summary: 'Class {{class}} · Background {{background}} · {{gold}} GP',
         saved: 'The items are written in the Equipment field of the sheet, the gold in its coins.',
       },
@@ -437,6 +451,10 @@ export const enCreation: CreationCatalog = {
       },
       spells: {
         intro2014: 'Your class tells how many cantrips (spells you can cast at will) and 1st-level spells you start with. Pick them from the list of your class. You can change them later on the sheet.',
+        introCustom: 'The app does not know how many cantrips and spells your own class gives: choose yours among the spells attached to it, or none. You can change them later on the sheet.',
+        noneCustom: 'No spell of this class can be chosen here yet. Create one, or go on without.',
+        cantripsOpen: 'Cantrips: {{picked}} chosen',
+        spellsOpen: 'Spells: {{picked}} chosen (up to level {{level}})',
         prepareNote2014: 'Your class prepares its spells from its whole list: as many as your {{ability}} modifier plus your level, at least one. Choose your first ones here; you will change them on the sheet.',
         spellbookNote2014: 'You fill your spellbook with six 1st-level spells. Which of them you prepare each day is set on the sheet.',
         intro: 'Your class tells how many cantrips (spells you can cast at will) and spells you start with. Pick them from the list of your class. You can change them later on the sheet.',
@@ -626,8 +644,9 @@ export const frCreation: CreationCatalog = {
         requires: 'Prérequis : {{text}}',
         notGuided: 'Certains choix de votre classe ne sont pas encore guidés (maîtrises d’armes, expertise, métamagie, outils) : notez-les sur la fiche une fois le personnage créé.',
         notGuided2014: 'Les choix de votre classe au-delà de ses compétences (outils, style de combat et autres) ne sont pas encore guidés : notez-les sur la fiche une fois le personnage créé.',
+        noSkills: 'Votre classe n’a aucune compétence à choisir.',
       },
-      subclass: { intro: 'À ce niveau, votre classe demande une sous-classe : une spécialité qui apporte ses propres capacités. Choisissez-en une, ou créez la vôtre.' },
+      subclass: { intro: 'À ce niveau, votre classe demande une sous-classe : une spécialité qui apporte ses propres capacités. Choisissez-en une, ou créez la vôtre.', none: 'Votre classe n’a pas encore de sous-classe : créez-en une, ou continuez sans.' },
       featAndTool: {
         intro: 'Votre historique vous donne un don d’origine et la maîtrise d’un outil. Ils viennent avec lui : vous n’avez qu’à les lire.',
         featTitle: 'Don d’origine',
@@ -654,6 +673,7 @@ export const frCreation: CreationCatalog = {
         gold: '{{gold}} po',
         noItems: 'Aucun objet.',
         customBackground: 'Votre historique perso ne liste aucun objet : notez-les sur la fiche.',
+        customClass: 'Votre classe perso ne donne aucun lot de départ : notez son équipement sur la fiche.',
         summary: 'Classe {{class}} · Historique {{background}} · {{gold}} po',
         saved: 'Les objets sont écrits dans le champ Équipement de la fiche, l’or dans ses pièces.',
       },
@@ -694,6 +714,10 @@ export const frCreation: CreationCatalog = {
         unknownBackground: 'Cet historique n’est pas dans le SRD : choisissez les caractéristiques convenues avec votre table.',
       },
       spells: {
+        introCustom: 'L’application ne sait pas combien de sorts mineurs et de sorts donne votre classe perso : choisissez les vôtres parmi les sorts qui lui sont rattachés, ou aucun. Vous pourrez les changer plus tard sur la fiche.',
+        noneCustom: 'Aucun sort de cette classe ne peut encore être choisi ici. Créez-en un, ou continuez sans.',
+        cantripsOpen: 'Sorts mineurs choisis : {{picked}}',
+        spellsOpen: 'Sorts choisis : {{picked}} (jusqu’au niveau {{level}})',
         intro2014: 'Votre classe indique combien de sorts mineurs (lançables à volonté) et de sorts de niveau 1 vous avez au départ. Choisissez-les dans la liste de votre classe. Vous pourrez les changer plus tard sur la fiche.',
         prepareNote2014: 'Votre classe prépare ses sorts dans toute sa liste : autant que votre modificateur de {{ability}} plus votre niveau, au moins un. Choisissez les premiers ici ; vous les changerez sur la fiche.',
         spellbookNote2014: 'Vous remplissez votre grimoire de six sorts de niveau 1. Ceux que vous préparez chaque jour se règlent sur la fiche.',

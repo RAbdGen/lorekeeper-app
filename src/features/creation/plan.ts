@@ -1,7 +1,8 @@
 import type { CharacterEdition } from '../../db/characters';
 import type { SpellSummary } from '../../db/spells';
 import { effectiveSpellSlots } from '../../rules/spellcasting';
-import type { SrdClassId } from '../../rules/classes';
+import { isSrdClassId, type ClassId } from '../../rules/classes';
+import { getCustomClasses, type CustomClasses } from '../../rules/customClasses';
 import { findBackground, findSpecies, findSpeciesOption, type OriginLookup } from '../origins/catalog';
 import type { GuidedChoices } from './choices';
 
@@ -33,6 +34,8 @@ export interface StepContext {
   lookup: OriginLookup;
   /** The user's own spells, of every class. Absent: not read (yet), so those already chosen are left alone. */
   customSpells?: readonly CustomSpell[];
+  /** The rules read the user's own classes in memory; the screen passes them so that the context changes with them. */
+  customClasses?: CustomClasses;
 }
 
 export type CustomSpell = Pick<SpellSummary, 'slug' | 'name' | 'level' | 'school' | 'classes'>;
@@ -44,16 +47,20 @@ export interface PlannedStep {
 }
 
 /** The classes already chosen, with their level. */
-const chosenClasses = ({ choices }: StepContext): { classId: SrdClassId; level: number }[] =>
+const chosenClasses = ({ choices }: StepContext): { classId: ClassId; level: number }[] =>
   choices.classes.flatMap(({ classId, level }) => (classId ? [{ classId, level }] : []));
 
 const hasClass = (ctx: StepContext) => chosenClasses(ctx).length > 0;
 
 /** A class high enough to have its subclass, in the rules of the character. */
 const hasSubclass = (ctx: StepContext) =>
-  chosenClasses(ctx).some(({ classId, level }) =>
-    ctx.lookup.catalog.file.subclasses.some((s) => s.classId === classId && s.edition === ctx.edition && s.firstLevel <= level),
-  );
+  chosenClasses(ctx).some(({ classId, level }) => {
+    if (isSrdClassId(classId)) {
+      return ctx.lookup.catalog.file.subclasses.some((s) => s.classId === classId && s.edition === ctx.edition && s.firstLevel <= level);
+    }
+    const own = getCustomClasses().get(classId);
+    return own !== undefined && level >= own.subclassLevel;
+  });
 
 /** Casts spells at these levels: a 2014 paladin does not at level 1. */
 function hasSpells(ctx: StepContext): boolean {
