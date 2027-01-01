@@ -23,6 +23,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Espèces, races et sous-races perso : ajoutez des sorts accordés et, en 2014, des bonus aux caractéristiques.',
         'Les listes de choix ont un élément par ligne, et les alignements sont dans un tableau.',
         'Création guidée : le score final de chaque caractéristique est affiché en grand.',
+        'Grimoire : un filtre « Perso » montre seulement vos sorts. Ils apparaissent aussi dans Réglages > Mes options perso.',
         'En 2014, « Impact divin » du clerc s’appelle « Frappe divine ».',
       ],
       en: [
@@ -32,6 +33,7 @@ export const CHANGELOG: readonly [ChangelogEntry, ...ChangelogEntry[]] = [
         'Your own species, races and subraces: add the spells they grant and, in 2014, ability increases.',
         'Lists of choices have one item per line, and the alignments are in a table.',
         'Guided creation: the final score of each ability is shown large.',
+        'Grimoire: a "Custom" filter shows only your own spells. They are also in Settings > My options.',
         'In French, the 2014 Divine Strike of the cleric has its usual name.',
       ],
     },
