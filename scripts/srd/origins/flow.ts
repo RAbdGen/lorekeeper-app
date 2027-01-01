@@ -53,7 +53,7 @@ export type Node =
     }
   | { kind: 'table'; caption: string | null; rows: string[][]; page: number; lines: PdfLine[]; sidebarTitled: boolean };
 
-const isHeadingRed = (color: string): boolean => /^#(88191f|9[34][0-9a-f]{4})$/i.test(color);
+export const isHeadingRed = (color: string): boolean => /^#(88191f|9[34][0-9a-f]{4})$/i.test(color);
 
 /** SRD 5.2.1 (English and French): red GillSans headings, GillSans tables. */
 export function layout52(lang: 'en' | 'fr'): DocLayout {

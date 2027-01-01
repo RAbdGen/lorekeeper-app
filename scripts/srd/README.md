@@ -73,3 +73,22 @@ What the pages need that the 2024 build does not (`read.ts`, `names.ts`):
 Blocking checks: 12 classes, same features in both languages at the same levels (row by row), levels 1 to 20, hit dice, proficiency bonus and spell slots equal to `src/rules`, subclass levels equal to those of `srd-origins.json`, level named by a feature's text among those of the table, options and prerequisites matched one to one, same bullets and table shapes, no empty field, no page number, footer (the French "usage personnel" one included), cut word or half sentence. The report also lists, to be read by a human, the words the text layer may have cut or glued.
 
 Source defects: the French PDF has no "Armes" line for the sorcerer (p. 25); the wizard's is used, after checking that the English lists are identical. Sidebars (druids and the gods, breaking your oath...) are left out.
+
+## Beasts: `scripts/srd/beasts/`
+
+```sh
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/srd/beasts/build.ts
+```
+
+Generates `src/data/srd-beasts.json` (the creatures of type Beast of the SRD 5.2.1 and of the SRD 5.1, in English and French, one entry per edition, read through `src/data/beasts.ts`) and `srd-beasts.meta.json`, with the same prerequisites, pinned PDFs and fail-closed behaviour as the other builds. `SRD_BEASTS_DUMP=/some/file` writes the data even when a check failed.
+
+Only the bestiary is read ("Animals" in 5.2.1; "Monsters" and the appendix of miscellaneous creatures in 5.1), by the type printed under the name. Stat blocks of spells and magic items (Giant Insect, the Ebony Fly's Giant Fly) are not creatures. Swarms of Beasts are kept, marked `swarm`.
+
+What the layout imposes (`read.ts`, `names.ts`):
+
+- the French PDFs sort beasts and actions alphabetically in French, so the languages are paired by name (`ENGLISH_NAMES`, `ENTRY_NAMES`) and every number is then compared;
+- SRD 5.1 prints the description of a creature under its stat block, in the same type: it is cut off after the last entry, and the report lists each cut (the same creatures in both languages, checked).
+
+Blocking checks: 90 beasts (2024) and 92 (2014), the same in English and French; size, Armor Class, Hit Points, speeds (metres to feet, 0.3 m a foot), scores, skills, challenge, attacks and the numbers of every text equal between the languages; printed modifiers, saving throws and dice averages consistent; every attack read; no unknown line in a header, no empty, unfinished or glued text, no page header or footer.
+
+Source defects: the French SRD 5.1 prints the Giant Elk twice (p. 409 and 435, identical) and gives the Swarm of Ravens a reach of "5 m" where the English has "5 ft." (corrected to 1,50 m). "1 inch" of the 2024 Octopus is "2,5 cm" in French. The attack damage data only holds what every hit deals: conditional damage (charge, Bloodied or halved swarm, saving throw) is in the text.

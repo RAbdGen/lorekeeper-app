@@ -70,6 +70,17 @@ The armor, weapons (with their properties and mastery properties), tools, advent
 
 Changes made to the material: the text was extracted from the PDFs by `scripts/srd/equipment/` and reformatted for display (hyphenation at line ends removed, tables split into structured fields, prices, weights, damage dice and ranges read as printed in each language, one unit typo of the French text corrected: "m3" read as "m³", other typos kept as printed). The starting equipment of the classes and of the backgrounds is linked to these entries by a stable English identifier; the four items of the 2014 Acolyte (SRD 5.1) that the 5.2.1 chapter does not contain are listed as exceptions and are not embedded. Magic items, mounts, vehicles, services and crafting are left out. No other attribution to Wizards of the Coast is given, as the SRD asks.
 
+## Beasts (`src/data/srd-beasts.json`)
+
+The creatures of type Beast embedded in the app come from the "Animals" chapter of the English and French PDFs of the SRD 5.2.1 (2024 rules, attribution above) and from the "Monsters" chapter and the appendix of miscellaneous creatures of the SRD 5.1 (2014 rules, attribution above):
+
+- `SRD_CC_v5.2.1.pdf`, SHA-256 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`
+- `FR_SRD_CC_v5.2.1.pdf`, SHA-256 `480604d949a3bb77f639cf31c1e9e1e7ebb04ae481d943db662ba546828d94bf`
+- `SRD_CC_v5.1.pdf`, SHA-256 `2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0`
+- `SRD_CC_v5.1_FR.pdf`, SHA-256 `f5cdd4d34c8e61f9c2db5cbaeaf7c75f245a3de001136b7e9037a653c7aa1ccc`
+
+Changes made to the material: the text was extracted from the PDFs by `scripts/srd/beasts/` and reformatted as structured data (hyphenation at line ends and stray characters after hyphens removed, values and attacks split into fields, distances of speeds also stored in feet, the descriptions printed under the 2014 stat blocks and their variant sidebars left out, one reach of the French SRD 5.1 corrected from "5 m" to "1,50 m"; wording, units and other typos as printed). No other attribution to Wizards of the Coast is given, as the SRD asks.
+
 ## 5e-bits/5e-database (build tooling)
 
 The build scripts `scripts/srd/` use the spell index of [5e-bits/5e-database](https://github.com/5e-bits/5e-database) (files `src/2024/en/5e-SRD-Spells.json` for the SRD 5.2.1 and `src/2014/en/5e-SRD-Spells.json` for the SRD 5.1, MIT licence) to obtain the stable English slug of each spell (`magic-missile`) and to cross-check level, ritual, concentration and components against the PDF. Its descriptions are not used: they lose table rows and punctuation. Its `fr-FR` files are not used at all (not the official French text, licence unknown). Source commit:

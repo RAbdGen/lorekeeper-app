@@ -1,0 +1,26 @@
+{
+  "version": "5.2.1+5.1+d02e10241908",
+  "counts": {
+    "2014": 92,
+    "2024": 90,
+    "swarms": 12
+  },
+  "sources": [
+    {
+      "pdf": "SRD_CC_v5.1.pdf",
+      "sha256": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0"
+    },
+    {
+      "pdf": "SRD_CC_v5.1_FR.pdf",
+      "sha256": "f5cdd4d34c8e61f9c2db5cbaeaf7c75f245a3de001136b7e9037a653c7aa1ccc"
+    },
+    {
+      "pdf": "SRD_CC_v5.2.1.pdf",
+      "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87"
+    },
+    {
+      "pdf": "FR_SRD_CC_v5.2.1.pdf",
+      "sha256": "480604d949a3bb77f639cf31c1e9e1e7ebb04ae481d943db662ba546828d94bf"
+    }
+  ]
+}
