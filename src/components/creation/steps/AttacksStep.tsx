@@ -5,12 +5,10 @@ import { Text } from '@/components/ui';
 import { packageWeapons, toggled } from '@/features/creation';
 import { localized } from '@/features/origins';
 import { sortByLabel, useLocale, useT } from '@/i18n';
-import { weaponsOf } from '@/rules';
+import { WEAPON_GROUPS, weaponGroup, weaponsOf } from '@/rules';
 import { spacing } from '@/theme';
 import { Heading, Intro } from './parts';
 import type { StepProps } from './types';
-
-const CATEGORIES = ['simple', 'martial'] as const;
 
 /** The weapons of the character: each becomes an attack of the sheet. Those of the packages are there already. */
 export function AttacksStep({ ctx, update }: StepProps) {
@@ -27,11 +25,11 @@ export function AttacksStep({ ctx, update }: StepProps) {
           {t('creation.guide.attacks.given', { list: given.map(nameOf).join(', ') })}
         </Text>
       ) : null}
-      {CATEGORIES.map((category) => (
-        <View key={category} style={styles.list}>
-          <Heading>{t(`creation.guide.attacks.${category}`)}</Heading>
+      {WEAPON_GROUPS.map((group) => (
+        <View key={group} style={styles.list}>
+          <Heading>{t(`characterForm.weaponGroup.${group}`)}</Heading>
           <View style={styles.chips}>
-            {sortByLabel(weapons.filter((w) => w.category === category && !given.includes(w.id)), (w) => localized(w.name, locale), locale).map((w) => (
+            {sortByLabel(weapons.filter((w) => weaponGroup(w) === group && !given.includes(w.id)), (w) => localized(w.name, locale), locale).map((w) => (
               <Chip
                 key={w.id}
                 label={`${localized(w.name, locale)} · ${w.damage.dice}`}

@@ -26,6 +26,8 @@ export interface AttackBonus {
   mode: 'always' | 'lasting' | 'once';
   /** Only one of the same group at a time. */
   group?: string;
+  /** Read in the text of a feature or a spell of the user (`textBonus.ts`): to check before counting on it. */
+  read?: boolean;
   /** False: not something the sheet says the character has (a spell of an ally). */
   mine: boolean;
 }
@@ -256,7 +258,7 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
   if (source.speciesRef === 'srd:2014:half-orc' && melee && weaponDie) add({ id: 'savage_attacks', name: text('Savage Attacks', 'Sauvagerie'), critical: weaponDie, mode: 'always' });
   if (has(NAMES.irresistible)) add({ id: 'irresistible_offense', name: NAMES.irresistible, critical: flat(Math.max(scores.strength, scores.dexterity)), mode: 'always' });
 
-  addSpells(source, { add, beast: beast !== undefined });
+  addSpells(source, { add, beast: beast !== undefined, unarmed: unknown });
 
   const champion = levelWith('champion');
   return {
@@ -267,7 +269,7 @@ export function attackBonuses(source: BonusSource, target: BonusTarget): AttackB
 }
 
 /** Spells that change the attacks: those the character has, and those an ally may have cast on it. */
-function addSpells(source: BonusSource, { add, beast }: { add: (bonus: Omit<AttackBonus, 'mine'> & { mine?: boolean }) => void; beast: boolean }) {
+function addSpells(source: BonusSource, { add, beast, unarmed }: { add: (bonus: Omit<AttackBonus, 'mine'> & { mine?: boolean }) => void; beast: boolean; unarmed: boolean }) {
   const { edition, level, classes, spell } = source;
   const own = (slug: string, bonus: (of: RulesEdition) => Omit<AttackBonus, 'mine' | 'id'> | null) => {
     const of = spell(slug);
@@ -295,6 +297,10 @@ function addSpells(source: BonusSource, { add, beast }: { add: (bonus: Omit<Atta
         ? { name: text('True Strike', 'Coup au but'), damage: diceFormula(level >= 17 ? 3 : level >= 11 ? 2 : 1, 6), type: 'radiant', mode: 'once' }
         : null,
     );
+  }
+  // A natural weapon, so an attack typed by hand.
+  if (unarmed && spell('alter-self') === '2014') {
+    add({ id: 'alter-self', name: text('Alter Self', 'Modification d’apparence'), attack: flat(1), damage: flat(1), type: null, mode: 'lasting' });
   }
   if (spell('conjure-minor-elementals') === '2024') {
     for (const slot of [4, 5, 6, 7, 8, 9]) {

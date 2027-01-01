@@ -34,12 +34,15 @@ import { ProficienciesSection } from './form/ProficienciesSection';
 import { SavesSection } from './form/SavesSection';
 import { SkillsSection } from './form/SkillsSection';
 import { SpellcastingSection } from './form/SpellcastingSection';
+import { SpellsSection } from './form/SpellsSection';
 import { StorySection } from './form/StorySection';
 import { FormSection } from './form/parts';
 import { styles } from './form/styles';
 import { OPEN_BY_DEFAULT, derive, sectionOf, type SectionId, type Update } from './form/types';
 
 interface CharacterFormProps {
+  /** Null for a character not saved yet. */
+  characterId?: number | null;
   initial: CharacterDraft;
   unit: SpeedUnit;
   submitLabel: string;
@@ -52,7 +55,7 @@ interface CharacterFormProps {
  * failed save opens every section with an error and lists them above the
  * save button.
  */
-export function CharacterForm({ initial, unit, submitLabel, onSubmit, onCancel }: CharacterFormProps) {
+export function CharacterForm({ characterId = null, initial, unit, submitLabel, onSubmit, onCancel }: CharacterFormProps) {
   const { t } = useT();
   const { locale } = useLocale();
   const insets = useSafeAreaInsets();
@@ -179,6 +182,9 @@ export function CharacterForm({ initial, unit, submitLabel, onSubmit, onCancel }
         </FormSection>
         <FormSection id="spellcasting" title={t('characterForm.sectionSpellcasting')} open={open} onToggle={toggle}>
           <SpellcastingSection {...sectionProps} />
+        </FormSection>
+        <FormSection id="spells" title={t('characterForm.sectionSpells')} open={open} onToggle={toggle}>
+          <SpellsSection characterId={characterId} />
         </FormSection>
         <FormSection id="features" title={t('characterForm.sectionFeatures')} open={open} onToggle={toggle}>
           <FeaturesSection {...sectionProps} />

@@ -13,6 +13,7 @@ export * from './skills';
 export * from './spellcasting';
 export * from './slotRecovery';
 export * from './srd';
+export * from './textBonus';
 export * from './vitals';
 export * from './weapons';
 export * from './wildShape';

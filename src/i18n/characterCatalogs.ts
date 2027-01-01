@@ -18,6 +18,7 @@
  */
 import type { CharacterSpellStatus } from '../db/characterSpells';
 import type { DamageType } from '../rules/attacks';
+import type { WeaponGroup } from '../rules/weapons';
 import type { Coin, FeatureRecovery, FeatureSource, ProficiencyKind } from '../db/characters';
 import type { FormErrorCode } from '../features/characters/form';
 import type { SkillId } from '../rules/skills';
@@ -238,6 +239,12 @@ export interface CharacterCatalog {
     damageTypeNone: string;
     addAttack: string;
     pickWeapon: string;
+    weaponGroup: Record<WeaponGroup, string>;
+    sectionSpells: string;
+    spellsNone: string;
+    spellsNew: string;
+    spellsManage: string;
+    spellsHint: string;
     attackBonusHint: string;
     removeAttack: string;
     proficienciesHint: string;
@@ -533,6 +540,12 @@ export const enCharacters: CharacterCatalog = {
     damageTypeNone: 'Not set',
     addAttack: 'Custom attack',
     pickWeapon: 'Choose a weapon',
+    weaponGroup: { simple_melee: 'Simple melee weapons', simple_ranged: 'Simple ranged weapons', martial_melee: 'Martial melee weapons', martial_ranged: 'Martial ranged weapons' },
+    sectionSpells: 'Spells',
+    spellsNone: 'No spells yet.',
+    spellsNew: 'Save the character first: its spells are then added here, or from its sheet.',
+    spellsManage: 'Add or remove spells',
+    spellsHint: 'They are saved as you choose them. If you just changed the class, save first to see its spells.',
     attackBonusHint: 'Sneak Attack, Rage and Divine Smite need no attack of their own: play mode offers them when you roll.',
     removeAttack: 'Remove this attack',
     proficienciesHint: 'Separate entries with commas.',
@@ -839,6 +852,12 @@ export const frCharacters: CharacterCatalog = {
     damageTypeNone: 'Non précisé',
     addAttack: 'Attaque personnalisée',
     pickWeapon: 'Choisir une arme',
+    weaponGroup: { simple_melee: 'Armes courantes de corps à corps', simple_ranged: 'Armes courantes à distance', martial_melee: 'Armes de guerre de corps à corps', martial_ranged: 'Armes de guerre à distance' },
+    sectionSpells: 'Sorts',
+    spellsNone: 'Aucun sort pour l’instant.',
+    spellsNew: 'Enregistrez d’abord le personnage : ses sorts s’ajoutent ensuite ici, ou depuis sa fiche.',
+    spellsManage: 'Ajouter ou retirer des sorts',
+    spellsHint: 'Ils sont enregistrés dès que vous les choisissez. Si vous venez de changer la classe, enregistrez d’abord pour voir ses sorts.',
     attackBonusHint: 'Attaque sournoise, rage et châtiment divin n’ont pas besoin d’une attaque à part : le mode Jeu les propose au moment du jet.',
     removeAttack: 'Retirer cette attaque',
     proficienciesHint: 'Séparez les entrées par des virgules.',

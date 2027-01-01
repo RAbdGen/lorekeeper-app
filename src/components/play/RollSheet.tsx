@@ -5,6 +5,7 @@ import Animated, { FadeIn, ReduceMotion, useReducedMotion } from 'react-native-r
 import { Chip } from '@/components/spells';
 import { BottomSheet, Button, Icon, PressableScale, Text, TextField } from '@/components/ui';
 import { skillGroups, type SheetNumbers } from '@/features/characters';
+import type { RollEntry } from '@/features/play';
 import { useClassName } from '@/hooks/useClassName';
 import { useLocale, useT } from '@/i18n';
 import {
@@ -22,6 +23,7 @@ import {
   type D20Roll,
   type DiceFormula,
   type FormulaRoll,
+  type LowDice,
   type RollMode,
   type SlotLevel,
   type SlotStrike,
@@ -29,12 +31,16 @@ import {
 import { colors, hitTarget, radii, spacing } from '@/theme';
 import { Die, ROLL_MS, STAGGER_MS } from './Die';
 
+export type DamageLine = DiceFormula & { type?: string };
+
 /** What to roll: a d20 with its bonus (null: no attack roll), then the damage of an attack. */
 export interface RollSubject {
   title: string;
   bonus: number | null;
   /** `type`: the damage type, said on the buttons. */
-  damage: (DiceFormula & { type?: string })[];
+  damage: DamageLine[];
+  /** The lines of `damage` are all dealt by a hit. Otherwise (a text typed by hand, "1d8/1d10+3") each is a choice. */
+  cumulative?: boolean;
   /** What can be added to an attack (`sheetAttackBonuses`). */
   extras?: AttackBonuses & {
     /** Ids of the bonuses left on by the attack before. */
@@ -56,7 +62,39 @@ export interface SmiteSlot {
   available: number;
 }
 
-type Shown = { kind: 'd20'; roll: D20Roll } | { kind: 'dice'; roll: FormulaRoll; formula: DiceFormula; label: string };
+/** One part per damage type: resistances apply to each. */
+type Shown = { kind: 'd20'; roll: D20Roll } | { kind: 'dice'; label: string; parts: { formula: DiceFormula; type?: string; roll: FormulaRoll }[] };
+
+const totalOf = (shown: Shown): number => (shown.kind === 'd20' ? shown.roll.total : shown.parts.reduce((sum, p) => sum + p.roll.total, 0));
+
+const plus = (value: number) => (value === 0 ? '' : ` ${value > 0 ? '+' : '−'} ${Math.abs(value)}`);
+const thrown = (dice: FormulaRoll['dice'], after = false) =>
+  dice.map((d, i) => `${d.sign === -1 ? '− ' : after || i > 0 ? '+ ' : ''}(${d.values.join(', ')})`).join(' ');
+
+/** How the total was made, one line per damage type: "d20 (3, 17) + 5", "8 tranchants : (5) + 3". */
+function detailOf(shown: Shown): string[] {
+  if (shown.kind === 'd20') {
+    const { dice, bonus, extra } = shown.roll;
+    return [`d20 (${dice.join(', ')})${plus(bonus)}${extra ? ` ${thrown(extra, true)}` : ''}`];
+  }
+  const made = ({ roll }: (typeof shown.parts)[number]) => `${thrown(roll.dice)}${plus(roll.constant)}`.trim();
+  return shown.parts.length === 1 ? [`${shown.label} : ${made(shown.parts[0])}`] : shown.parts.map((p) => `${p.roll.total} ${p.type ?? ''} : ${made(p)}`);
+}
+
+const lineText = ({ type, ...formula }: DamageLine) => (type ? `${formatFormula(formula)} ${type}` : formatFormula(formula));
+const linesText = (lines: readonly DamageLine[]) => lines.map(lineText).join(' + ');
+
+const rollLines = (lines: readonly DamageLine[], low?: LowDice): Shown => ({
+  kind: 'dice',
+  label: linesText(lines),
+  parts: lines.map(({ type, ...formula }) => ({ formula, type, roll: rollFormula(formula, false, undefined, low) })),
+});
+
+/** The lines with one more, added to the line of the same type when there is one. */
+function withLine(lines: readonly DamageLine[], added: DamageLine): DamageLine[] {
+  const at = lines.findIndex((l) => l.type === added.type);
+  return at < 0 ? [...lines, added] : lines.map((l, i) => (i === at ? { ...addFormulas(l, [added]), type: l.type } : l));
+}
 
 interface RollSheetProps {
   /** Null: opens on the rolls of `ability`, or on the list of everything to roll. */
@@ -68,12 +106,15 @@ interface RollSheetProps {
   /** The dice roll on screen; without it the result is there at once. */
   effects: boolean;
   onClose: () => void;
-  /** Each roll once it landed, as a sentence, with the die kept for a d20. */
-  onRolled: (text: string, natural: number | null) => void;
+  /** Each roll once it landed, with the die kept for a d20. */
+  onRolled: (roll: { title: string; total: number; detail: string; natural: number | null }) => void;
+  /** The rolls of the character, the newest first. */
+  history: readonly RollEntry[];
+  onClearHistory: () => void;
 }
 
 /** Rolls the dice of the character. Nothing is written: there is nothing to undo. Mounted only while open. */
-export function RollSheet({ subject: initial, ability: initialAbility, numbers, smiteSlots, effects, onClose, onRolled }: RollSheetProps) {
+export function RollSheet({ subject: initial, ability: initialAbility, numbers, smiteSlots, effects, onClose, onRolled, history, onClearHistory }: RollSheetProps) {
   const { t } = useT();
   const [subject, setSubject] = useState(initial);
   const [ability, setAbility] = useState(initialAbility ?? null);
@@ -87,8 +128,9 @@ export function RollSheet({ subject: initial, ability: initialAbility, numbers, 
   const land = ({ id, title, shown }: { id: number; title: string; shown: Shown }) => {
     setLanded(id);
     const natural = shown.kind === 'd20' ? shown.roll.natural : null;
+    onRolled({ title, total: totalOf(shown), detail: detailOf(shown).join(' · '), natural });
+    // After: what a death save did is the message that stays.
     if (subject?.once && natural !== null) subject.once.onLanded(natural);
-    else onRolled(t('play.roll.result', { name: title, total: shown.roll.total }), natural);
   };
   const open = (next: RollSubject | null) => {
     setCurrent(null);
@@ -101,6 +143,7 @@ export function RollSheet({ subject: initial, ability: initialAbility, numbers, 
         {current ? (
           <Result key={current.id} shown={current.shown} criticalFrom={subject?.extras?.criticalFrom} note={subject?.once?.note} animated={animated} onLanded={() => land(current)} />
         ) : null}
+        <History rolls={history} onClear={onClearHistory} />
         {subject?.once ? (
           <Button label={t('grimoire.close')} onPress={onClose} block />
         ) : subject ? (
@@ -139,8 +182,8 @@ function thrownDice(shown: Shown): { sides: number; value: number; dropped: bool
     const kept = dice.indexOf(natural);
     return dice.map((value, i) => ({ sides: 20, value, dropped: i !== kept }));
   }
-  return shown.roll.dice
-    .flatMap((term, i) => term.values.map((value) => ({ sides: shown.formula.terms[i].sides, value, dropped: false })))
+  return shown.parts
+    .flatMap(({ roll, formula }) => roll.dice.flatMap((term, i) => term.values.map((value) => ({ sides: formula.terms[i].sides, value, dropped: false }))))
     .slice(0, MAX_DRAWN);
 }
 
@@ -157,7 +200,7 @@ interface ResultProps {
 /** The dice, then the total and how it was made: "d20 (3, 17) + 5". Mounted again for each roll. */
 function Result({ shown, criticalFrom = 20, note, animated, onLanded }: ResultProps) {
   const { t } = useT();
-  const { roll } = shown;
+  const rolled = totalOf(shown);
   const dice = thrownDice(shown);
   const [landed, setLanded] = useState(!animated);
   const told = useRef(false);
@@ -188,29 +231,25 @@ function Result({ shown, criticalFrom = 20, note, animated, onLanded }: ResultPr
   const natural = shown.kind === 'd20' ? shown.roll.natural : null;
   const special =
     natural === null ? null : note ? note(natural) : natural === 20 ? t('play.roll.natural20') : natural >= criticalFrom ? t('play.roll.criticalHit') : natural === 1 ? t('play.roll.natural1') : null;
-  const plus = (value: number) => (value === 0 ? '' : ` ${value > 0 ? '+' : '−'} ${Math.abs(value)}`);
-  const thrown = (dice: FormulaRoll['dice'], after: boolean) =>
-    dice.map((d, i) => `${d.sign === -1 ? '− ' : after || i > 0 ? '+ ' : ''}(${d.values.join(', ')})`).join(' ');
-  const detail =
-    shown.kind === 'd20'
-      ? `d20 (${shown.roll.dice.join(', ')})${plus(shown.roll.bonus)}${shown.roll.extra ? ` ${thrown(shown.roll.extra, true)}` : ''}`
-      : `${shown.label} : ${thrown(shown.roll.dice, false)}${plus(shown.roll.constant)}`;
+  const detail = detailOf(shown);
   const best = natural !== null && natural >= criticalFrom;
   const tone = best ? 'accent' : natural === 1 ? 'danger' : 'text';
   const size = dice.length > 6 ? 48 : dice.length > 2 ? 64 : 92;
   const total = (
     <>
       <Text variant="display" color={tone}>
-        {roll.total}
+        {rolled}
       </Text>
       {special ? (
         <Text variant="bodyStrong" color={tone}>
           {special}
         </Text>
       ) : null}
-      <Text variant="small" color="textMuted" style={styles.centered}>
-        {detail}
-      </Text>
+      {detail.map((line, i) => (
+        <Text key={i} variant="small" color="textMuted" style={styles.centered}>
+          {line}
+        </Text>
+      ))}
     </>
   );
   return (
@@ -226,7 +265,7 @@ function Result({ shown, criticalFrom = 20, note, animated, onLanded }: ResultPr
           style={styles.total}
           accessible
           accessibilityLiveRegion="polite"
-          accessibilityLabel={[roll.total, special, detail].filter((x) => x !== null).join(', ')}
+          accessibilityLabel={[rolled, special, ...detail].filter((x) => x !== null).join(', ')}
         >
           {total}
         </Animated.View>
@@ -271,8 +310,10 @@ function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject;
   const [on, setOn] = useState<ReadonlySet<string>>(() => new Set(extras?.on));
   const [more, setMore] = useState(false);
   const [free, setFree] = useState({ attack: '', damage: '' });
-  const critical = shown?.kind === 'd20' && shown.roll.natural >= (extras?.criticalFrom ?? 20);
-  const withType = (dice: string, type?: string) => (type ? `${dice} ${type}` : dice);
+  // Of the last attack roll: still true once the damage of the weapon is rolled, for a strike that follows.
+  const [critical, setCritical] = useState(false);
+  const now = shown?.kind === 'd20' ? shown.roll.natural >= (extras?.criticalFrom ?? 20) : critical;
+  if (now !== critical) setCritical(now);
 
   const bonuses = extras?.bonuses ?? [];
   const active = bonuses.filter((b) => b.mode === 'always' || on.has(b.id));
@@ -281,22 +322,18 @@ function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject;
   const d20 = addFormulas({ terms: [], constant: bonus ?? 0 }, [...active.flatMap((b) => b.attack ?? []), ...(freeAttack ? [freeAttack] : [])]);
   const low = active.find((b) => b.lowDice)?.lowDice;
   const criticals = active.flatMap((b) => b.critical ?? []);
-  // One line per damage type, as resistances apply to each; the first one is that of the weapon.
-  const lines = subject.damage.map((part) => ({ ...part }));
-  if (lines.length > 0) {
-    const dice = active.findLast((b) => b.dice)?.dice;
-    if (dice) lines[0].terms = [{ ...dice, sign: 1 }, ...lines[0].terms.slice(1)];
-    if (freeDamage) Object.assign(lines[0], addFormulas(lines[0], [freeDamage]));
-    for (const { damage, type } of active) {
-      if (!damage) continue;
-      const label = type === 'choice' ? t('play.roll.typeChoice') : type ? t(`damageType.${type}`).toLowerCase() : lines[0].type;
-      const line = lines.find((l, i) => l.type === label && (type || i === 0));
-      if (line) Object.assign(line, addFormulas(line, [damage]));
-      else lines.push({ ...damage, type: label });
-    }
-  }
-  const roll = (formula: DiceFormula, type?: string, lowDice = low) =>
-    onShow({ kind: 'dice', roll: rollFormula(formula, false, undefined, lowDice), formula, label: withType(formatFormula(formula), type) });
+  const dice = active.findLast((b) => b.dice)?.dice;
+  // What a hit deals, one line per damage type; the first is that of the weapon. Several only for a text typed by hand.
+  const hits = (subject.cumulative ? [subject.damage] : subject.damage.map((line) => [line]))
+    .filter((hit) => hit.length > 0)
+    .map(([weapon, ...rest]) => {
+      let lines: DamageLine[] = [dice ? { ...weapon, terms: [{ ...dice, sign: 1 }, ...weapon.terms.slice(1)] } : weapon, ...rest];
+      if (freeDamage) lines = withLine(lines, { ...freeDamage, type: weapon.type });
+      for (const { damage, type } of active) {
+        if (damage) lines = withLine(lines, { ...damage, type: type === 'choice' ? t('play.roll.typeChoice') : type ? t(`damageType.${type}`).toLowerCase() : weapon.type });
+      }
+      return { lines, critical: lines.map((l, i): DamageLine => ({ ...criticalFormula(l, i === 0 ? criticals : []), type: l.type })) };
+    });
 
   const toggle = (b: AttackBonus) => {
     const next = !on.has(b.id);
@@ -317,7 +354,8 @@ function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject;
     </View>
   );
   const always = bonuses.filter((b) => b.mode === 'always');
-  const mine = bonuses.filter((b) => b.mode !== 'always' && b.mine);
+  const mine = bonuses.filter((b) => b.mode !== 'always' && b.mine && !b.read);
+  const read = bonuses.filter((b) => b.read);
   const others = bonuses.filter((b) => b.mode !== 'always' && !b.mine);
   const othersOn = others.filter((b) => on.has(b.id)).length;
   return (
@@ -344,22 +382,30 @@ function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject;
         </Text>
       ) : null}
       {mine.length > 0 ? chips(mine) : null}
-      {lines.map((formula, i) => {
-        const double = criticalFormula(formula, i === 0 ? criticals : []);
+      {read.length > 0 ? (
+        <>
+          <Text variant="caption" color="textMuted">
+            {t('play.roll.readInText')}
+          </Text>
+          {chips(read)}
+        </>
+      ) : null}
+      {hits.map((hit, i) => {
+        const wide = hit.lines.length > 1;
         return (
-          <View key={i} style={styles.row}>
+          <View key={i} style={wide ? styles.stack : styles.row}>
             <Button
-              label={t('play.roll.damage', { dice: withType(formatFormula(formula), formula.type) })}
+              label={t('play.roll.damage', { dice: linesText(hit.lines) })}
               variant={bonus === null ? 'primary' : 'secondary'}
-              onPress={() => roll(formula, formula.type)}
-              style={styles.half}
+              onPress={() => onShow(rollLines(hit.lines, low))}
+              style={wide ? undefined : styles.half}
             />
             {bonus === null ? null : (
               <Button
-                label={t('play.roll.critical', { dice: withType(formatFormula(double), formula.type) })}
+                label={t('play.roll.critical', { dice: linesText(hit.critical) })}
                 variant={critical ? 'primary' : 'secondary'}
-                onPress={() => roll(double, formula.type)}
-                style={styles.half}
+                onPress={() => onShow(rollLines(hit.critical, low))}
+                style={wide ? undefined : styles.half}
               />
             )}
           </View>
@@ -394,7 +440,7 @@ function Subject({ subject, smiteSlots, shown, onShow }: { subject: RollSubject;
               {chips(others)}
             </>
           ) : null}
-          {extras.strikes.length > 0 ? <Strikes strikes={extras.strikes} onSpend={extras.onSpend} slots={smiteSlots} critical={critical} onRoll={roll} /> : null}
+          {extras.strikes.length > 0 ? <Strikes strikes={extras.strikes} onSpend={extras.onSpend} slots={smiteSlots} critical={critical} hits={hits} onRoll={(lines) => onShow(rollLines(lines, low))} /> : null}
         </>
       ) : null}
     </>
@@ -406,11 +452,16 @@ interface StrikesProps {
   onSpend: (strike: SlotStrike, slot: SmiteSlot) => void;
   slots: SmiteSlot[];
   critical: boolean;
-  onRoll: (formula: DiceFormula, type: string) => void;
+  /** What the weapon deals with its bonuses: rolled with the strike. */
+  hits: readonly { lines: DamageLine[]; critical: DamageLine[] }[];
+  onRoll: (lines: DamageLine[]) => void;
 }
 
-/** Divine Smite and the like: which one, which slot, then the damage. Rolling it spends the slot. */
-function Strikes({ strikes, onSpend, slots, critical, onRoll }: StrikesProps) {
+/**
+ * Divine Smite and the like: which one, which slot, then the damage of the weapon and of the strike at once. Rolling it
+ * spends the slot. The strike alone is for a weapon damage already rolled.
+ */
+function Strikes({ strikes, onSpend, slots, critical, hits, onRoll }: StrikesProps) {
   const { t } = useT();
   const { locale } = useLocale();
   const [strikeId, setStrikeId] = useState(strikes[0].id);
@@ -421,19 +472,22 @@ function Strikes({ strikes, onSpend, slots, critical, onRoll }: StrikesProps) {
   const usable = slots.filter((s) => s.available > 0 && s.level >= strike.minLevel && (!strike.pactOnly || s.kind === 'pact'));
   const slot = usable.find((s) => keyOf(s) === picked) ?? usable[0];
   const type = t(`damageType.${strike.type}`).toLowerCase();
-  const button = (double: boolean) => {
+  const line = (double: boolean): DamageLine => {
     const plain = strike.damage(slot.level, fiend && strike.fiend);
-    const formula = double ? criticalFormula(plain) : plain;
+    return { ...(double ? criticalFormula(plain) : plain), type };
+  };
+  const spend = (lines: DamageLine[]) => {
+    onSpend(strike, slot);
+    onRoll(lines);
+  };
+  const button = (hit: (typeof hits)[number], double: boolean) => {
+    const lines = withLine(double ? hit.critical : hit.lines, line(double));
     return (
       <Button
-        label={t(double ? 'play.roll.critical' : 'play.roll.damage', { dice: `${formatFormula(formula)} ${type}` })}
+        label={t(double ? 'play.roll.critical' : 'play.roll.damage', { dice: linesText(lines) })}
         // It spends a slot: never the button that stands out, but after a Critical Hit.
         variant={double && critical ? 'primary' : 'secondary'}
-        onPress={() => {
-          onSpend(strike, slot);
-          onRoll(formula, type);
-        }}
-        style={styles.half}
+        onPress={() => spend(lines)}
       />
     );
   };
@@ -463,16 +517,59 @@ function Strikes({ strikes, onSpend, slots, critical, onRoll }: StrikesProps) {
             ))}
             {strike.fiend ? <Chip label={t('play.roll.smiteFiend')} selected={fiend} onPress={() => setFiend((v) => !v)} /> : null}
           </View>
-          <View style={styles.row}>
-            {button(false)}
-            {button(true)}
-          </View>
+          {hits.map((hit, i) => (
+            <View key={i} style={styles.stack}>
+              {button(hit, false)}
+              {button(hit, true)}
+            </View>
+          ))}
+          <Button
+            label={t('play.roll.strikeAlone', { dice: lineText(line(critical)) })}
+            variant="ghost"
+            onPress={() => spend([line(critical)])}
+          />
         </>
       ) : (
         <Text variant="small" color="textMuted">
           {t('play.noSlotLeft')}
         </Text>
       )}
+    </>
+  );
+}
+
+const SHOWN_ROLLS = 30;
+
+/** The last rolls, folded: who forgot a total finds it here. */
+function History({ rolls, onClear }: { rolls: readonly RollEntry[]; onClear: () => void }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  if (rolls.length === 0) return null;
+  const time = (at: number) => {
+    const date = new Date(at);
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  };
+  return (
+    <>
+      <Button label={t('play.roll.history')} icon={open ? 'minus' : 'plus'} variant="ghost" onPress={() => setOpen((v) => !v)} block />
+      {open ? (
+        <>
+          {rolls.slice(0, SHOWN_ROLLS).map((r) => (
+            <View key={`${r.at}-${r.title}-${r.total}`} style={styles.line} accessible>
+              <View style={styles.flex}>
+                <Text variant="body">{r.title}</Text>
+                <Text variant="caption" color="textMuted">
+                  {`${time(r.at)} · ${r.detail}`}
+                </Text>
+              </View>
+              <Text variant="bodyStrong" color="accent">
+                {r.total}
+              </Text>
+            </View>
+          ))}
+          <Button label={t('play.roll.clearHistory')} variant="ghost" onPress={onClear} block />
+        </>
+      ) : null}
     </>
   );
 }
@@ -522,7 +619,7 @@ function FreeDice({ onShow }: { onShow: (shown: Shown, title: string) => void })
             onPress={() => {
               const formula: DiceFormula = { terms: [{ count, sides, sign: 1 }], constant: bonus };
               const label = formatFormula(formula);
-              onShow({ kind: 'dice', roll: rollFormula(formula), formula, label }, label);
+              onShow(rollLines([formula]), label);
             }}
             style={styles.die}
           />
@@ -660,6 +757,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   centered: { textAlign: 'center' },
   row: { flexDirection: 'row', gap: spacing.sm },
+  stack: { gap: spacing.sm },
   half: { flex: 1, paddingHorizontal: spacing.xs },
   result: {
     alignItems: 'center',

@@ -115,6 +115,11 @@ export interface PlayCatalogText {
       smitePact: string;
       smiteFiend: string;
       strikes: string;
+      /** `{{dice}}`. */
+      strikeAlone: string;
+      readInText: string;
+      history: string;
+      clearHistory: string;
       criticalHit: string;
       /** `{{value}}`. */
       toHit: string;
@@ -328,11 +333,15 @@ export const enPlay: PlayCatalogText = {
       others: 'Another roll',
       d20: 'Roll d20 {{bonus}}',
       advantage: 'Advantage',
-      smiteHint: 'After a hit: rolling the damage spends the slot.',
+      smiteHint: 'After a hit: rolls the damage of the weapon and of the strike, and spends the slot.',
       smiteSlot: 'Level {{level}} ({{available}})',
       smitePact: 'Pact, level {{level}} ({{available}})',
       smiteFiend: 'Fiend or Undead +1d8',
       strikes: 'Strikes paid with a slot',
+      readInText: 'Read in the text of your features and spells, to check:',
+      strikeAlone: 'Without the weapon: {{dice}}',
+      history: 'Roll history',
+      clearHistory: 'Clear the history',
       criticalHit: 'Critical hit',
       toHit: '{{value}} to hit',
       toHitAndDamage: '{{value}} to hit and damage',
@@ -542,11 +551,15 @@ export const frPlay: PlayCatalogText = {
       others: 'Un autre jet',
       d20: 'Lancer d20 {{bonus}}',
       advantage: 'Avantage',
-      smiteHint: 'Après une touche : lancer les dégâts dépense l’emplacement.',
+      smiteHint: 'Après une touche : lance les dégâts de l’arme et du châtiment, et dépense l’emplacement.',
       smiteSlot: 'Niveau {{level}} ({{available}})',
       smitePact: 'Pacte, niveau {{level}} ({{available}})',
       smiteFiend: 'Fiélon ou mort-vivant +1d8',
       strikes: 'Frappes payées d’un emplacement',
+      readInText: 'Lu dans le texte de vos capacités et sorts, à vérifier :',
+      strikeAlone: 'Sans l’arme : {{dice}}',
+      history: 'Historique des jets',
+      clearHistory: 'Effacer l’historique',
       criticalHit: 'Coup critique',
       toHit: '{{value}} pour toucher',
       toHitAndDamage: '{{value}} toucher et dégâts',

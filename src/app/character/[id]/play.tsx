@@ -64,6 +64,7 @@ import { useCharacterSheet, type CharacterSheetData } from '@/hooks/useCharacter
 import { useNavigationGuard } from '@/hooks/useNavigationGuard';
 import { useOriginLookup } from '@/hooks/useOriginLookup';
 import { usePlayEffects } from '@/hooks/usePlayEffects';
+import { useRollHistory } from '@/hooks/useRollHistory';
 import { useScreenExit } from '@/hooks/useScreenExit';
 import { useLocale, useT } from '@/i18n';
 import {
@@ -123,7 +124,7 @@ function vibrate(feel: Feel) {
 }
 
 function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () => void; onLeave: () => void }) {
-  const { character: own, sheetSpells, slots, resources, featureUses } = data;
+  const { character: own, sheetSpells, spellTexts, slots, resources, featureUses } = data;
   const { t } = useT();
   const { locale } = useLocale();
   const db = useSQLiteContext();
@@ -144,6 +145,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   const [rolling, setRolling] = useState<{ subject: RollSubject | null; ability?: Ability } | null>(null);
   /** Ids of the bonuses left on from one attack to the next: a Rage lasts. */
   const [lasting, setLasting] = useState<ReadonlySet<string>>(new Set());
+  const rollHistory = useRollHistory(own.id);
   const [burst, setBurst] = useState<{ key: number; name: string; color: string } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [undoCount, setUndoCount] = useState(0);
@@ -299,7 +301,7 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
   ];
 
   const attackExtras = (target: BonusTarget): RollSubject['extras'] => ({
-    ...sheetAttackBonuses(character, sheetSpells, target, lookup, locale),
+    ...sheetAttackBonuses(character, sheetSpells, spellTexts, target, lookup, locale),
     on: lasting,
     onToggle: (bonus, on) => {
       if (bonus.mode === 'lasting') setLasting((ids) => new Set(on ? [...ids, bonus.id] : [...ids].filter((id) => id !== bonus.id)));
@@ -464,20 +466,6 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           />
         </TileRow>
 
-        {pinnedRules.length + pinnedOwn.length > 0 ? (
-          <SheetSection title={t('play.pin.title')}>
-            {pinnedOwn.map(ownFeature)}
-            {pinnedRules.map(ruleFeature)}
-          </SheetSection>
-        ) : null}
-
-        {limited.length + limitedOwn.length > 0 ? (
-          <SheetSection title={t('play.uses.title')}>
-            {limitedOwn.map(ownFeature)}
-            {limited.map(ruleFeature)}
-          </SheetSection>
-        ) : null}
-
         {[numbers.abilities.slice(0, 3), numbers.abilities.slice(3)].map((row) => (
           <TileRow key={row[0].ability}>
             {row.map((a) => (
@@ -491,106 +479,6 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
             ))}
           </TileRow>
         ))}
-
-        {beast ? (
-          <SheetSection title={t('play.shape.now', { name: localized(beast.name, locale) })}>
-            <Text variant="small" color="textMuted" style={styles.padded}>
-              {`${beastLine(beast)}. ${t('play.shape.noSpells')}`}
-            </Text>
-            {beast.actions.flatMap(({ name, attack }) =>
-              attack ? (
-                <PressableScale
-                  key={name.en}
-                  onPress={() =>
-                    setRolling({
-                      subject: {
-                        title: localized(name, locale),
-                        bonus: attack.bonus,
-                        damage: attack.damage.map((d) => ({
-                          ...(findDice(d.dice)[0] ?? { terms: [], constant: d.average }),
-                          type: t(`damageType.${d.type}`).toLowerCase(),
-                        })),
-                        extras: attackExtras({ weapon: null, ability: undefined, dice: null, beast: attack.kind === 'ranged' ? 'ranged' : 'melee' }),
-                      },
-                    })
-                  }
-                  pressedScale={0.985}
-                  accessibilityRole="button"
-                  accessibilityHint={t('play.roll.hint')}
-                  style={styles.line}
-                >
-                  <View style={styles.flex}>
-                    <Text variant="body">{localized(name, locale)}</Text>
-                    <Text variant="caption" color="textMuted">
-                      {attack.damage.map((d) => `${d.dice} ${t(`damageType.${d.type}`).toLowerCase()}`).join(' + ')}
-                    </Text>
-                  </View>
-                  <Text variant="bodyStrong" color="accent">
-                    {formatModifier(attack.bonus)}
-                  </Text>
-                </PressableScale>
-              ) : (
-                []
-              ),
-            )}
-            <BeastEntries entries={[...beast.actions, ...beast.bonusActions, ...beast.reactions, ...beast.traits]} />
-            <Button label={t('play.shape.leave')} onPress={() => act(t('play.shape.left'), () => leaveWildShape(db, own.id))} block />
-          </SheetSection>
-        ) : null}
-
-        {!beast && character.attacks.length > 0 ? (
-          <SheetSection title={t('sheet.attacks')}>
-            {character.attacks.map((a) => {
-              const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
-              return (
-                <PressableScale
-                  key={a.id}
-                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls, extras: attackExtras(attackTarget(a, character.edition)) } })}
-                  // Neither a bonus nor dice: nothing to roll.
-                  disabled={line.bonus === null && line.rolls.length === 0}
-                  pressedScale={0.985}
-                  accessibilityRole="button"
-                  accessibilityHint={t('play.roll.hint')}
-                  style={styles.line}
-                >
-                  <View style={styles.flex}>
-                    <Text variant="body">{a.name}</Text>
-                    {line.damage !== '' ? (
-                      <Text variant="caption" color="textMuted">
-                        {line.damage}
-                      </Text>
-                    ) : null}
-                  </View>
-                  <Text variant="bodyStrong" color="accent">
-                    {line.bonus === null ? t('sheet.noAttackRoll') : formatModifier(line.bonus)}
-                  </Text>
-                </PressableScale>
-              );
-            })}
-          </SheetSection>
-        ) : null}
-
-        {shownSlots.length > 0 || slots.pact ? (
-          <SheetSection title={t('sheet.spellSlots')}>
-            {shownSlots.map((s) => (
-              <SlotTrack
-                key={s.level}
-                label={t('sheet.slotLevel', { level: s.level })}
-                max={s.max}
-                used={s.used}
-                a11yLabel={t('sheet.slotsLabel', { used: s.used, max: s.max, level: s.level })}
-              />
-            ))}
-            {slots.pact ? (
-              <SlotTrack
-                label={`${t('sheet.pactSlots')} · ${slots.pact.level}`}
-                max={slots.pact.max}
-                used={slots.pact.used}
-                a11yLabel={`${t('sheet.pactSlots')}, ${t('sheet.slotsLabel', { used: slots.pact.used, max: slots.pact.max, level: slots.pact.level })}`}
-              />
-            ) : null}
-          </SheetSection>
-        ) : null}
 
         {resources.length > 0 ? (
           <SheetSection title={t('play.resources.title')}>
@@ -633,6 +521,121 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
                     <Button label={t('play.convert.open')} compact onPress={() => setConverting(r)} style={styles.convert} />
                   ) : null}
                 </View>
+              );
+            })}
+          </SheetSection>
+        ) : null}
+
+        {shownSlots.length > 0 || slots.pact ? (
+          <SheetSection title={t('sheet.spellSlots')}>
+            {shownSlots.map((s) => (
+              <SlotTrack
+                key={s.level}
+                label={t('sheet.slotLevel', { level: s.level })}
+                max={s.max}
+                used={s.used}
+                a11yLabel={t('sheet.slotsLabel', { used: s.used, max: s.max, level: s.level })}
+              />
+            ))}
+            {slots.pact ? (
+              <SlotTrack
+                label={`${t('sheet.pactSlots')} · ${slots.pact.level}`}
+                max={slots.pact.max}
+                used={slots.pact.used}
+                a11yLabel={`${t('sheet.pactSlots')}, ${t('sheet.slotsLabel', { used: slots.pact.used, max: slots.pact.max, level: slots.pact.level })}`}
+              />
+            ) : null}
+          </SheetSection>
+        ) : null}
+
+        {limited.length + limitedOwn.length > 0 ? (
+          <SheetSection title={t('play.uses.title')}>
+            {limitedOwn.map(ownFeature)}
+            {limited.map(ruleFeature)}
+          </SheetSection>
+        ) : null}
+
+        {pinnedRules.length + pinnedOwn.length > 0 ? (
+          <SheetSection title={t('play.pin.title')}>
+            {pinnedOwn.map(ownFeature)}
+            {pinnedRules.map(ruleFeature)}
+          </SheetSection>
+        ) : null}
+
+        {beast ? (
+          <SheetSection title={t('play.shape.now', { name: localized(beast.name, locale) })}>
+            <Text variant="small" color="textMuted" style={styles.padded}>
+              {`${beastLine(beast)}. ${t('play.shape.noSpells')}`}
+            </Text>
+            {beast.actions.flatMap(({ name, attack }) =>
+              attack ? (
+                <PressableScale
+                  key={name.en}
+                  onPress={() =>
+                    setRolling({
+                      subject: {
+                        title: localized(name, locale),
+                        bonus: attack.bonus,
+                        cumulative: true,
+                        damage: attack.damage.map((d) => ({
+                          ...(findDice(d.dice)[0] ?? { terms: [], constant: d.average }),
+                          type: t(`damageType.${d.type}`).toLowerCase(),
+                        })),
+                        extras: attackExtras({ weapon: null, ability: undefined, dice: null, beast: attack.kind === 'ranged' ? 'ranged' : 'melee' }),
+                      },
+                    })
+                  }
+                  pressedScale={0.985}
+                  accessibilityRole="button"
+                  accessibilityHint={t('play.roll.hint')}
+                  style={styles.line}
+                >
+                  <View style={styles.flex}>
+                    <Text variant="body">{localized(name, locale)}</Text>
+                    <Text variant="caption" color="textMuted">
+                      {attack.damage.map((d) => `${d.dice} ${t(`damageType.${d.type}`).toLowerCase()}`).join(' + ')}
+                    </Text>
+                  </View>
+                  <Text variant="bodyStrong" color="accent">
+                    {formatModifier(attack.bonus)}
+                  </Text>
+                </PressableScale>
+              ) : (
+                []
+              ),
+            )}
+            <BeastEntries entries={[...beast.actions, ...beast.bonusActions, ...beast.reactions, ...beast.traits]} />
+            <Button label={t('play.shape.leave')} onPress={() => act(t('play.shape.left'), () => leaveWildShape(db, own.id))} block />
+          </SheetSection>
+        ) : null}
+
+        {!beast && character.attacks.length > 0 ? (
+          <SheetSection title={t('sheet.attacks')}>
+            {character.attacks.map((a) => {
+              const line = attackLine(a, character.abilities, numbers.proficiencyBonus);
+              return (
+                <PressableScale
+                  key={a.id}
+                  onPress={() => setRolling({ subject: { title: a.name, bonus: line.bonus, damage: line.rolls, cumulative: a.build !== null, extras: attackExtras(attackTarget(a, character.edition)) } })}
+                  // Neither a bonus nor dice: nothing to roll.
+                  disabled={line.bonus === null && line.rolls.length === 0}
+                  pressedScale={0.985}
+                  accessibilityRole="button"
+                  accessibilityHint={t('play.roll.hint')}
+                  style={styles.line}
+                >
+                  <View style={styles.flex}>
+                    <Text variant="body">{a.name}</Text>
+                    {line.damage !== '' ? (
+                      <Text variant="caption" color="textMuted">
+                        {line.damage}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text variant="bodyStrong" color="accent">
+                    {line.bonus === null ? t('sheet.noAttackRoll') : formatModifier(line.bonus)}
+                  </Text>
+                </PressableScale>
               );
             })}
           </SheetSection>
@@ -792,8 +795,11 @@ function Play({ data, reload, onLeave }: { data: CharacterSheetData; reload: () 
           smiteSlots={smiteSlots}
           effects={effects}
           onClose={() => setRolling(null)}
-          onRolled={(text, natural) => {
-            setMessage(text);
+          history={rollHistory.rolls}
+          onClearHistory={rollHistory.clear}
+          onRolled={({ title, total, detail, natural }) => {
+            setMessage(t('play.roll.result', { name: title, total }));
+            rollHistory.add({ title, total, detail });
             if (natural === 20) feel('cast');
             if (natural === 1) feel('hit');
           }}

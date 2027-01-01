@@ -24,6 +24,11 @@ const inEdition = (weapon: Weapon, edition: RulesEdition): Weapon => {
 export const weaponsOf = (edition: RulesEdition): Weapon[] =>
   loadSrdEquipment().weapons.filter((w) => parseDice(w.damage.dice) !== null).map((w) => inEdition(w, edition));
 
+/** As the SRD table sorts them. */
+export const WEAPON_GROUPS = ['simple_melee', 'simple_ranged', 'martial_melee', 'martial_ranged'] as const;
+export type WeaponGroup = (typeof WEAPON_GROUPS)[number];
+export const weaponGroup = ({ category, kind }: Pick<Weapon, 'category' | 'kind'>): WeaponGroup => `${category}_${kind}`;
+
 export const findWeapon = (id: string | undefined): Weapon | null => (id === undefined ? null : (loadSrdEquipment().weapons.find((w) => w.id === id) ?? null));
 
 /** Strength for a melee weapon, Dexterity for a ranged one, the better of the two with Finesse (Strength when equal: Rage needs it). */

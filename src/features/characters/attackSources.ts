@@ -7,6 +7,7 @@ import { attackBonuses, type AttackBonus, type AttackBonuses, type BonusTarget }
 import type { AttackBuild, DamageDice } from '../../rules/attacks';
 import { bonusFormula, type FeatureBonus } from '../../rules/featureBonus';
 import type { RulesEdition } from '../../rules/spellcasting';
+import { textBonuses } from '../../rules/textBonus';
 import { weaponsOf } from '../../rules/weapons';
 import type { OriginLookup } from '../origins/catalog';
 import { normalizeText } from '../spells/normalize';
@@ -25,11 +26,12 @@ export function attackTarget({ build, damage }: { build: AttackBuild | null; dam
 
 /**
  * What can be added to an attack: by the rules (`attackBonuses`), by the features typed on the sheet, and by those of
- * the user's own options at their level.
+ * the user's own options at their level. What their texts say without a bonus entered is read as a hint.
  */
 export function sheetAttackBonuses(
   character: Sheet,
   spells: readonly Pick<CharacterSpell, 'spell'>[],
+  spellTexts: Readonly<Record<string, string>>,
   target: BonusTarget,
   lookup: OriginLookup,
   locale: Locale,
@@ -64,11 +66,31 @@ export function sheetAttackBonuses(
       },
     ];
   };
+  const groups = autoFeatures(character, lookup, locale);
   const own = [
     ...character.features.flatMap((f) => (f.bonus ? typed(`own:${f.id}`, f.name, f.bonus, character.level - 1) : [])),
-    ...autoFeatures(character, lookup, locale).flatMap((g) => g.features.flatMap((f) => (f.bonus ? typed(f.key, f.name, f.bonus.value, f.bonus.gained) : []))),
+    ...groups.flatMap((g) => g.features.flatMap((f) => (f.bonus ? typed(f.key, f.name, f.bonus.value, f.bonus.gained) : []))),
   ];
-  return { ...found, bonuses: [...own, ...found.bonuses] };
+  // What nobody entered as a bonus, but that a text of the user says. Not for a name the rules already count.
+  const counted = new Set([...found.bonuses, ...found.strikes].flatMap(({ name }) => [normalizeText(name.fr), normalizeText(name.en)]));
+  const read = (id: string, name: string, text: string): AttackBonus[] =>
+    counted.has(normalizeText(name))
+      ? []
+      : textBonuses(text, character.abilities).map(({ attack, damage, type }, i) => ({
+          id: `text:${id}:${i}`,
+          name: { fr: name, en: name },
+          ...(attack && { attack }),
+          ...(damage && { damage, type }),
+          mode: 'lasting',
+          mine: true,
+          read: true,
+        }));
+  const fromTexts = [
+    ...character.features.flatMap((f) => (f.bonus ? [] : read(`own:${f.id}`, f.name, f.description))),
+    ...groups.flatMap((g) => g.features.flatMap((f) => (f.custom && !f.bonus ? read(f.key, f.name, f.text) : []))),
+    ...spells.flatMap(({ spell: { slug, name } }) => (spellTexts[slug] ? read(slug, name, spellTexts[slug]) : [])),
+  ];
+  return { ...found, bonuses: [...own, ...found.bonuses, ...fromTexts] };
 }
 
 function fits({ weapons }: FeatureBonus, { weapon, beast }: BonusTarget): boolean {
